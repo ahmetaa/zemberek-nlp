@@ -100,7 +100,9 @@ public class TurkishDictionaryLoader {
   }
 
   public static RootLexicon load(Iterable<String> dictionaryLines) {
-    TextLexiconProcessor processor = new TextLexiconProcessor();
+    TextLexiconProcessor processor = dictionaryLines instanceof Collection<?> c
+        ? new TextLexiconProcessor(new RootLexicon(c.size()))
+        : new TextLexiconProcessor();
     for (String s : dictionaryLines) {
       try {
         processor.processLine(s);
@@ -200,14 +202,15 @@ public class TurkishDictionaryLoader {
 
     static final TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
 
-    RootLexicon rootLexicon = new RootLexicon();
+    final RootLexicon rootLexicon;
     List<LineData> lateEntries = Lists.newArrayList();
 
     public TextLexiconProcessor() {
+      this(new RootLexicon());
     }
 
     public TextLexiconProcessor(RootLexicon lexicon) {
-      rootLexicon = lexicon;
+      this.rootLexicon = lexicon;
     }
 
     public boolean processLine(String line) throws IOException {
