@@ -17,36 +17,12 @@ Input Sentence
 
 ## How It Works
 
-1. **Morphological Disambiguation & UD v2 MWT Projection**
-   Turkish is an agglutinative language where a single orthographic word frequently corresponds to multiple Universal Dependencies syntactic words (e.g., bound copular enclitics like `başlıyorlarmış -> başlıyorlar + mış` or derivational `-ki` like `Evdeki -> Evde + ki`). Before neural scoring, Zemberek disambiguates the sentence with `TurkishMorphology` and projects each word via `ConlluFormatter.projectSentence` into UD v2 Multi-Word Token (MWT) spans and syntactic tokens annotated with `LEMMA`, `UPOS`, `XPOS`, and morphological `FEATS` (case, possessive, tense/aspect/modality, polarity, voice, etc.).
-
-2. **Morphology-Aware Token Representation**
-   Rather than relying on a huge surface-form vocabulary that fragments across Turkish inflections, each syntactic token (plus a synthetic `<ROOT>` node at position `0`) combines five compact embeddings (bundled `medium` preset, ~4.48M parameters):
-   - **Lemma embedding (`96d`):** Turkish-locale lowercased lemmas (`21,375` entries).
-   - **Character CNN (`96d`):** `24d` character embeddings passed through parallel 1D convolutions of kernel widths `2, 3, 4` (`32` filters each) with ReLU and max-pooling over valid character windows to capture suffix structure, capitalization, numbers, and out-of-vocabulary words.
-   - **UD tag & feature embeddings:** `UPOS` (`24d`), `XPOS` (`24d`), and a mean-pooled bag of `Key=Value` morphological `FEATS` (`48d`, `72` features).
-   - The concatenated `288d` vector is projected through `Linear(288 -> 256) + LayerNorm + ReLU`.
-
-3. **Contextual Sequence Encoding (2-Layer BiGRU)**
-   A 2-layer bidirectional GRU (`hidden = 224` per direction, `448d` output) encodes left-to-right and right-to-left syntactic context across the sentence.
-
-4. **Deep Biaffine Arc & Relation Scoring**
-   Following Dozat & Manning (2017), four dedicated single-layer MLPs with `LeakyReLU(0.1)` project each contextual token state $h_i$ into specialized dependent and head representations for arcs (`224d`) and relation labels (`96d`). Every directed candidate edge $(j \to i)$ is scored with a biaffine transformation (including bias augmentation):
-   $$s_{\text{arc}}(i, j) = [r^{\text{arc-dep}}_i;\, 1]^\top \, U_{\text{arc}} \, [r^{\text{arc-head}}_j;\, 1]$$
-   Once the winning head $h(i)$ of each token $i$ is decoded, a label-specific biaffine tensor $U_{\text{rel}}$ scores all `47` UD dependency relations on $(i, h(i))$ directly—avoiding full $O(N^2 \cdot |L|)$ label tensor computation at inference time.
-
-5. **Exact Non-Projective Single-Root MST Decoding**
-   Turkish allows flexible constituent ordering (scrambling, extraposition, topicalization) that produces non-projective dependency trees. Instead of greedy argmax (which can produce cycles or multiple roots) or projective dynamic programming, `ChuLiuEdmonds.decodeSingleRoot` computes the exact maximum spanning arborescence over the `(N+1) x (N+1)` arc score matrix using the Chu–Liu/Edmonds algorithm with a single-root constraint ensuring exactly one token attaches to `<ROOT>`.
-
-6. **Teacher–Student Knowledge Distillation (`BERTurk -> BiGRU`)**
-   To approach Transformer accuracy inside a `4.21 MB` CPU model, the bundled model is trained in three stages:
-   - **Feature Alignment:** Gold `UD_Turkish-BOUN` sentences are aligned with Zemberek's exact morphological output (`UdConlluAligner`) so training and runtime features match.
-   - **Transformer Teacher:** A Deep Biaffine teacher backed by `BERTurk` (`dbmdz/bert-base-turkish-cased`, `445 MB`) is fine-tuned on the aligned `UD_Turkish-BOUN` train split (`82.96%` test UAS / `75.65%` LAS).
-   - **Confidence-Filtered Silver Distillation:** The teacher parses ~109k diverse unlabeled Turkish sentences (Turkish Wikipedia, Turkish C4 web/news/essays, and raw texts from public Turkish UD treebanks), retaining `78,138` high-confidence trees (`min_conf = 0.85`). The compact `medium` BiGRU student is trained jointly on `3x` oversampled gold `UD_Turkish-BOUN` + `0.6x`-weighted silver trees, gaining `+4.36` UAS / `+5.42` LAS over supervised-only training.
-
-7. **Per-Row INT8 Quantization & Pure-Java FMA Runtime (`ZDEP` v1)**
-   - Weights are stored in a custom gzipped binary format (`ZDEP` v1) with symmetric per-row INT8 quantization ($\text{scale}_r = \max_c |W_{r,c}| / 127$), shrinking the model from `15.95 MB` (FP32) to `4.21 MB` (INT8) while preserving `99.56%` UAS / `99.48%` LAS / `100.00%` Root parity against PyTorch FP32.
-   - On load (`~107 ms`), compute matrices unpack once to row-major `float[]` (while embedding tables stay compact in INT8) so JVM C2 auto-vectorizes 4-way unrolled `Math.fma` dot products (`~695 tok/s` single-threaded CPU). All model weights are immutable and per-sentence scratch buffers are pooled via `ThreadLocal` for thread-safe, low-GC inference.
+1. **Morphology & UD v2 Splitting:** Zemberek first disambiguates the sentence and projects it into Universal Dependencies tokens via `ConlluFormatter`, splitting agglutinative multi-word tokens (e.g. `başlıyorlarmış -> başlıyorlar + mış`, `Evdeki -> Evde + ki`) and attaching `LEMMA`, `UPOS`, `XPOS`, and morphological `FEATS`.
+2. **Compact Turkish Token Features:** Instead of a huge surface-word vocabulary, each token is encoded from five compact signals (~4.48M params total): lowercased lemma embeddings, a small character CNN (for suffixes, casing, and OOV words), `UPOS`/`XPOS` embeddings, and mean-pooled morphological `FEATS`.
+3. **BiGRU + Deep Biaffine Scoring:** A 2-layer bidirectional GRU reads left-to-right and right-to-left sentence context. Following Dozat & Manning (2017), dedicated arc and label MLPs feed into biaffine scorers that score every candidate `(dependent, head)` edge and then predict the UD relation label on each selected arc.
+4. **Exact Non-Projective Decoding:** Because Turkish word order is flexible and frequently non-projective, `ChuLiuEdmonds.decodeSingleRoot` computes the exact maximum spanning tree rooted at `<ROOT>`—guaranteeing a valid, cycle-free, single-root tree.
+5. **Teacher–Student Distillation:** To get near-Transformer accuracy in a `4.21 MB` model, a `BERTurk` (`dbmdz/bert-base-turkish-cased`) Deep Biaffine teacher was trained on Zemberek-aligned `UD_Turkish-BOUN`, used to silver-label ~78k high-confidence sentences from diverse Turkish corpora, and distilled into the compact BiGRU student (`+4.36` UAS / `+5.42` LAS over supervised-only training).
+6. **INT8 Storage & Fast Pure-Java CPU Inference:** Weights are stored in a gzipped per-row INT8 format (`ZDEP` v1, shrinking `15.95 MB` FP32 to `4.21 MB` with `99.5%` FP32 parity). At load time (`~85–110 ms`), compute matrices unpack once to `float[]` for C2-vectorized `Math.fma` dot products, using `ThreadLocal` scratch buffers for thread-safe, low-GC parsing.
 
 ## Benchmark (`UD_Turkish-BOUN` Test, 979 sents / 12,210 tokens)
 
@@ -77,7 +53,7 @@ TurkishDependencyParser parser = TurkishDependencyParser.createWithDefaults(morp
 // TurkishDependencyParser parser = TurkishDependencyParser.fromModelFile(morphology, Paths.get("/path/to/model.bin.gz"));
 
 DependencyTree tree = parser.parse(
-    "Prof. Dr. Fethi Bey saat 14.30'da Türkiye'ye döndü.");
+    "Küçük sarı kuş yavaşça penceremin kenarına kondu.");
 
 for (DependencyNode node : tree.getNodes()) {
   System.out.printf("%d\t%s\t%s\t%s\t%d\t%s%n",

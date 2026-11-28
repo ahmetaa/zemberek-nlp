@@ -69,6 +69,10 @@
 
   const DEP_PRESETS = [
     {
+      label: "Simple Clause",
+      text: "Küçük sarı kuş yavaşça penceremin kenarına kondu."
+    },
+    {
       label: "News & Entities",
       text: "Prof. Dr. Fethi Bey saat 14.30'da Türkiye'ye döndü."
     },
