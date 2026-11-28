@@ -1,13 +1,10 @@
 package zemberek.morphology.lexicon;
 
 import com.google.common.io.ByteStreams;
-import java.io.BufferedOutputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -20,10 +17,8 @@ import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.RootAttribute;
 import zemberek.core.turkish.SecondaryPos;
 import zemberek.core.turkish.Turkish;
-import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.lexicon.proto.LexiconProto;
 import zemberek.morphology.lexicon.proto.LexiconProto.Dictionary;
-import zemberek.morphology.lexicon.tr.TurkishDictionaryLoader;
 
 public class DictionarySerializer {
 
@@ -47,13 +42,6 @@ public class DictionarySerializer {
   public static RootLexicon load(Path path) throws IOException {
     byte[] bytes = Files.readAllBytes(path);
     return getDictionaryItems(bytes);
-  }
-
-  public static void createDefaultDictionary(Path path) throws IOException {
-    RootLexicon lexicon = RootLexicon.builder()
-        .addTextDictionaryResources(TurkishDictionaryLoader.DEFAULT_DICTIONARY_RESOURCES)
-        .build();
-    save(lexicon, path);
   }
 
   private static RootLexicon getDictionaryItems(byte[] bytes)
@@ -94,45 +82,6 @@ public class DictionarySerializer {
       Files.delete(outPath);
     }
     Files.write(outPath, dictionary.toByteArray(), StandardOpenOption.CREATE);
-  }
-
-  public static void main(String[] args) throws IOException {
-    createDefaultDictionary(Paths.get("morphology/src/main/resources/tr/lexicon.bin"));
-    serializeDeserializeTest();
-  }
-
-  private static void serializeDeserializeTest() throws IOException {
-    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
-    RootLexicon lexicon = morphology.getLexicon();
-    Dictionary.Builder builder = Dictionary.newBuilder();
-    for (DictionaryItem item : lexicon.getAllItems()) {
-      builder.addItems(convertToProto(item));
-    }
-    Dictionary dictionary = builder.build();
-    System.out.println("Total size of serialized dictionary: " + dictionary.getSerializedSize());
-    Path f = Files.createTempFile("lexicon", ".bin");
-    BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(f.toFile()));
-    bos.write(dictionary.toByteArray());
-    bos.close();
-
-    long start = System.currentTimeMillis();
-    byte[] serialized = Files.readAllBytes(f);
-    long end = System.currentTimeMillis();
-    Log.info("Dictionary loaded in %d ms.", (end - start));
-
-    start = System.currentTimeMillis();
-    Dictionary readDictionary = Dictionary.parseFrom(serialized);
-    end = System.currentTimeMillis();
-    Log.info("Dictionary deserialized in %d ms.", (end - start));
-    System.out.println("Total size of read dictionary: " + readDictionary.getSerializedSize());
-
-    start = System.currentTimeMillis();
-    RootLexicon loadedLexicon = new RootLexicon(readDictionary.getItemsCount());
-    for (LexiconProto.DictionaryItem item : readDictionary.getItemsList()) {
-      loadedLexicon.add(convertToDictionaryItem(item));
-    }
-    end = System.currentTimeMillis();
-    Log.info("RootLexicon generated in %d ms.", (end - start));
   }
 
   private static LexiconProto.DictionaryItem convertToProto(DictionaryItem item) {
