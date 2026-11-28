@@ -56,6 +56,18 @@ Input Sentence
 | **Bundled Default (`dep_boun_medium_int8`)** | **`4.21 MB`** | **Pure Java (0 deps)** | **`80.54%`** | **`73.26%`** | **`87.84%`** | **`23.39%`** |
 | BERTurk Teacher (reference) | `445 MB` | PyTorch GPU | `82.96%` | `75.65%` | — | — |
 
+### Runtime Speed & Latency (Single-Threaded CPU, Java 21)
+
+Measured on real `UD_Turkish-BOUN` prose (`979` sentences, `~12.5` UD tokens/sentence average) using the bundled `dep_boun_medium_int8.bin.gz` model (`~85–110 ms` one-time load):
+
+| Stage / Environment | Sentences / sec | Tokens / sec | Avg Latency / Sentence |
+| :--- | :---: | :---: | :---: |
+| Morphology + Disambiguation + UD Projection (`Xeon @ 2.30 GHz`) | `~5,390 sent/s` | `~68,140 tok/s` | `0.19 ms` |
+| **End-to-End Dependency Parse** (`parser.parse(text)`, `Xeon @ 2.30 GHz`) | **`~45 sent/s`** | **`~570 tok/s`** | **`22.0 ms`** |
+| **Neural Parser Throughput** (`Colab Xeon CPU`, `UD_Turkish-BOUN` test) | **`~56 sent/s`** | **`~695 tok/s`** | **`18.0 ms`** |
+
+> **Notes:** Morphological analysis and CoNLL-U projection account for `< 1%` of end-to-end runtime; nearly all time is spent in the 2-layer BiGRU and biaffine matrix multiplications. Because model weights are immutable and scratch buffers are `ThreadLocal`, throughput scales linearly across threads when parsing sentences concurrently, and modern desktop/Apple Silicon CPUs typically run 2–3× faster per thread than a 2.30 GHz cloud Xeon.
+
 ## Usage
 
 ```java
