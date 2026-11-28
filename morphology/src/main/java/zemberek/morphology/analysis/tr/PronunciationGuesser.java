@@ -77,19 +77,41 @@ public class PronunciationGuesser {
   }
 
   public String replaceEnglishSpecificChars(String w) {
-    StringBuilder sb = new StringBuilder(w.length());
+    StringBuilder sb = null;
     for (int i = 0, n = w.length(); i < n; i++) {
       char c = w.charAt(i);
       switch (c) {
-        case 'w' -> sb.append('v');
-        case 'q' -> sb.append('k');
-        case 'x' -> sb.append("ks");
-        case '-', '\'' -> {
+        case 'w' -> {
+          if (sb == null) {
+            sb = new StringBuilder(n).append(w, 0, i);
+          }
+          sb.append('v');
         }
-        default -> sb.append(c);
+        case 'q' -> {
+          if (sb == null) {
+            sb = new StringBuilder(n).append(w, 0, i);
+          }
+          sb.append('k');
+        }
+        case 'x' -> {
+          if (sb == null) {
+            sb = new StringBuilder(n).append(w, 0, i);
+          }
+          sb.append("ks");
+        }
+        case '-', '\'' -> {
+          if (sb == null) {
+            sb = new StringBuilder(n).append(w, 0, i);
+          }
+        }
+        default -> {
+          if (sb != null) {
+            sb.append(c);
+          }
+        }
       }
     }
-    return sb.toString();
+    return sb == null ? w : sb.toString();
   }
 
   private static final TurkishSyllableExtractor extractorForAbbrv = TurkishSyllableExtractor.STRICT;

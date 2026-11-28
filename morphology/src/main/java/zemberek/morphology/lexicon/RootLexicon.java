@@ -29,7 +29,7 @@ public class RootLexicon implements Iterable<DictionaryItem> {
 
   private enum Singleton {
     Instance;
-    RootLexicon defaultLexicon = defaultBinaryLexicon();
+    RootLexicon defaultLexicon = defaultTextLexicon();
   }
 
   public static RootLexicon getDefault() {
@@ -220,11 +220,6 @@ public class RootLexicon implements Iterable<DictionaryItem> {
 
     RootLexicon lexicon = new RootLexicon();
 
-    public Builder addBinaryDictionary(Path dictionaryPath) throws IOException {
-      lexicon.addAll(DictionarySerializer.load(dictionaryPath).getAllItems());
-      return this;
-    }
-
     public Builder addDefaultLexicon() {
       if(lexicon.size()==0) {
         lexicon = getDefault();
@@ -306,15 +301,16 @@ public class RootLexicon implements Iterable<DictionaryItem> {
     }
   }
 
-  private static RootLexicon defaultBinaryLexicon() {
+  private static RootLexicon defaultTextLexicon() {
     try {
       Stopwatch stopwatch = Stopwatch.createStarted();
-      RootLexicon lexicon = DictionarySerializer.loadFromResources("/tr/lexicon.bin");
-      Log.info("Dictionary generated in %d ms", stopwatch.elapsed(TimeUnit.MILLISECONDS));
+      RootLexicon lexicon = TurkishDictionaryLoader.loadDefaultDictionaries();
+      Log.info("Default lexicon loaded from text dictionaries in %d ms (%d items)",
+          stopwatch.elapsed(TimeUnit.MILLISECONDS), lexicon.size());
       return lexicon;
     } catch (IOException e) {
       throw new RuntimeException(
-          "Cannot load default binary dictionary. Reason:" + e.getMessage(), e);
+          "Cannot load default text dictionaries. Reason: " + e.getMessage(), e);
     }
   }
 }
