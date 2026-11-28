@@ -36,6 +36,9 @@ public class DictionarySerializer {
 
   public static RootLexicon loadFromResources(String resourcePathString) throws IOException {
     try (InputStream is = DictionarySerializer.class.getResourceAsStream(resourcePathString)) {
+      if (is == null) {
+        throw new IOException("Binary dictionary resource not found: " + resourcePathString);
+      }
       byte[] bytes = ByteStreams.toByteArray(is);
       return getDictionaryItems(bytes);
     }

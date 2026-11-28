@@ -30,7 +30,6 @@ import zemberek.normalization.NoisyWordsLexiconGenerator.WalkResult;
 import zemberek.normalization.NoisyWordsLexiconGenerator.WalkScore;
 import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.analysis.RuleBasedAnalyzer;
-import zemberek.morphology.lexicon.DictionarySerializer;
 import zemberek.morphology.lexicon.RootLexicon;
 import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
 
@@ -67,11 +66,10 @@ public class RandomWalkFunctionalTest {
         .build();
   }
 
-  TurkishMorphology getInformalMorphology() throws IOException {
-    RootLexicon lexicon = DictionarySerializer.loadFromResources("/tr/lexicon.bin");
+  TurkishMorphology getInformalMorphology() {
     return TurkishMorphology
         .builder()
-        .setLexicon(lexicon)
+        .setLexicon(RootLexicon.getDefault())
         .disableUnidentifiedTokenAnalyzer()
         .useInformalAnalysis()
         .disableCache()
