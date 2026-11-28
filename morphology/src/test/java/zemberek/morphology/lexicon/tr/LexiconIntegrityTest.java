@@ -150,4 +150,16 @@ public class LexiconIntegrityTest {
       Assert.assertEquals("Expected single lexical analysis for bare " + singleItem, 1L, lexicalCount);
     }
   }
+
+  @Test
+  public void fethiShouldParseAsProperNoun() {
+    TurkishMorphology morph = TurkishMorphology.createWithDefaults();
+    for (String form : new String[] {"Fethi", "Fethi'ye", "Fethi'nin", "Fethi'yi"}) {
+      boolean hasProperNoun = morph.analyze(form).getAnalysisResults().stream()
+          .anyMatch(sa -> !sa.isUnknown() && !sa.isRuntime()
+              && sa.getDictionaryItem().secondaryPos == zemberek.core.turkish.SecondaryPos.ProperNoun
+              && "Fethi".equals(sa.getDictionaryItem().lemma));
+      Assert.assertTrue("Expected lexical ProperNoun parse for: " + form, hasProperNoun);
+    }
+  }
 }
