@@ -362,9 +362,11 @@ def cmd_train(args: argparse.Namespace) -> None:
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            prev_scale = scaler.get_scale()
             scaler.step(optimizer)
             scaler.update()
-            scheduler.step()
+            if scaler.get_scale() >= prev_scale:
+                scheduler.step()
 
             total_loss += float(loss.item())
             n_steps += 1

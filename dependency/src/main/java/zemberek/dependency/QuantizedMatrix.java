@@ -78,6 +78,27 @@ final class QuantizedMatrix {
     return new QuantizedMatrix(rows, cols, DTYPE_INT8, null, q, sc);
   }
 
+  /**
+   * Returns a full-precision {@code FP32} view of this matrix (dequantizing INT8 rows once at load
+   * time) so hot-path compute layers avoid byte-to-float widening and benefit from pipelined FMA.
+   */
+  QuantizedMatrix unpackToFloat() {
+    if (dtype == DTYPE_FP32) {
+      return this;
+    }
+    float[] f = new float[rows * cols];
+    byte[] q = qData;
+    float[] sc = scales;
+    for (int r = 0; r < rows; r++) {
+      int base = r * cols;
+      float s = sc[r];
+      for (int c = 0; c < cols; c++) {
+        f[base + c] = q[base + c] * s;
+      }
+    }
+    return new QuantizedMatrix(rows, cols, DTYPE_FP32, f, null, null);
+  }
+
   /** Copies row {@code r} into {@code out[outOff .. outOff + cols)}. */
   void rowToFloat(int r, float[] out, int outOff) {
     int base = r * cols;
@@ -109,6 +130,27 @@ final class QuantizedMatrix {
     }
   }
 
+  /** 4-way unrolled float dot product breaking FP reduction latency chains for HotSpot C2. */
+  private static float dot4(float[] a, int aOff, float[] b, int bOff, int len) {
+    float s0 = 0f;
+    float s1 = 0f;
+    float s2 = 0f;
+    float s3 = 0f;
+    int limit = len - 3;
+    int c = 0;
+    for (; c < limit; c += 4) {
+      s0 = Math.fma(a[aOff + c], b[bOff + c], s0);
+      s1 = Math.fma(a[aOff + c + 1], b[bOff + c + 1], s1);
+      s2 = Math.fma(a[aOff + c + 2], b[bOff + c + 2], s2);
+      s3 = Math.fma(a[aOff + c + 3], b[bOff + c + 3], s3);
+    }
+    float sum = (s0 + s1) + (s2 + s3);
+    for (; c < len; c++) {
+      sum = Math.fma(a[aOff + c], b[bOff + c], sum);
+    }
+    return sum;
+  }
+
   /** Computes {@code out[outOff .. outOff + rows) = W * x[xOff .. xOff + cols)}. */
   void matVec(float[] x, int xOff, float[] out, int outOff) {
     int rCount = rows;
@@ -116,12 +158,7 @@ final class QuantizedMatrix {
     if (dtype == DTYPE_FP32) {
       float[] f = fData;
       for (int r = 0; r < rCount; r++) {
-        int base = r * cCount;
-        float sum = 0f;
-        for (int c = 0; c < cCount; c++) {
-          sum += f[base + c] * x[xOff + c];
-        }
-        out[outOff + r] = sum;
+        out[outOff + r] = dot4(f, r * cCount, x, xOff, cCount);
       }
     } else {
       byte[] q = qData;
@@ -144,12 +181,7 @@ final class QuantizedMatrix {
     if (dtype == DTYPE_FP32) {
       float[] f = fData;
       for (int r = 0; r < rCount; r++) {
-        int base = r * cCount;
-        float sum = bias[r];
-        for (int c = 0; c < cCount; c++) {
-          sum += f[base + c] * x[xOff + c];
-        }
-        out[outOff + r] = sum;
+        out[outOff + r] = dot4(f, r * cCount, x, xOff, cCount) + bias[r];
       }
     } else {
       byte[] q = qData;
@@ -179,7 +211,7 @@ final class QuantizedMatrix {
         }
         int base = r * cCount;
         for (int c = 0; c < cCount; c++) {
-          out[outOff + c] += xr * f[base + c];
+          out[outOff + c] = Math.fma(xr, f[base + c], out[outOff + c]);
         }
       }
     } else {
@@ -206,12 +238,10 @@ final class QuantizedMatrix {
     if (dtype == DTYPE_FP32) {
       float[] f = fData;
       for (int r = 0; r < rCount; r++) {
-        int base = r * cCount;
-        float rowDot = 0f;
-        for (int c = 0; c < cCount; c++) {
-          rowDot += f[base + c] * v[c];
+        float ur = u[r];
+        if (ur != 0f) {
+          total = Math.fma(ur, dot4(f, r * cCount, v, 0, cCount), total);
         }
-        total += u[r] * rowDot;
       }
     } else {
       byte[] q = qData;

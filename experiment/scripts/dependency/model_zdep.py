@@ -665,7 +665,9 @@ def _write_matrix(buf: bytearray, mat: np.ndarray, quantize_int8: bool) -> None:
     else:
         max_abs = np.max(np.abs(mat2d), axis=1)  # [rows]
         scales = np.where(max_abs > 0.0, max_abs / 127.0, 0.0).astype(np.float32)
-        inv_scales = np.where(max_abs > 0.0, 127.0 / max_abs, 0.0).astype(np.float32)
+        inv_scales = np.divide(
+            127.0, max_abs, out=np.zeros_like(max_abs, dtype=np.float32), where=max_abs > 0.0
+        )
         q = np.clip(np.rint(mat2d * inv_scales[:, None]), -127, 127).astype(np.int8)
         buf.extend(struct.pack(">bii", DTYPE_INT8, rows, cols))
         buf.extend(scales.astype(">f4").tobytes())

@@ -664,14 +664,16 @@ public final class BiaffineDependencyModel {
       } catch (ArithmeticException e) {
         throw new IOException("CharCNN kernel width overflow at index " + i, e);
       }
-      charConvW[i] = checkShape(QuantizedMatrix.read(in), charNumFilters, kWidth, "charConvW[" + i + "]");
+      charConvW[i] = checkShape(QuantizedMatrix.read(in), charNumFilters, kWidth, "charConvW[" + i + "]")
+          .unpackToFloat();
       charConvB[i] = checkLen(readFloatArray(in), charNumFilters, "charConvB[" + i + "]");
     }
     QuantizedMatrix uposEmb = checkShape(QuantizedMatrix.read(in), uposVocab.length, uposDim, "uposEmb");
     QuantizedMatrix xposEmb = checkShape(QuantizedMatrix.read(in), xposVocab.length, xposDim, "xposEmb");
     QuantizedMatrix featEmb = checkShape(QuantizedMatrix.read(in), featVocab.length, featDim, "featEmb");
 
-    QuantizedMatrix inputProjW = checkShape(QuantizedMatrix.read(in), inputProjDim, rawInputDim, "inputProjW");
+    QuantizedMatrix inputProjW = checkShape(QuantizedMatrix.read(in), inputProjDim, rawInputDim, "inputProjW")
+        .unpackToFloat();
     float[] inputProjB = checkLen(readFloatArray(in), inputProjDim, "inputProjB");
     float[] inputLnGamma = checkLen(readFloatArray(in), inputProjDim, "inputLnGamma");
     float[] inputLnBeta = checkLen(readFloatArray(in), inputProjDim, "inputLnBeta");
@@ -680,24 +682,28 @@ public final class BiaffineDependencyModel {
     GruDirectionWeights[] gruBwd = new GruDirectionWeights[gruLayers];
     for (int l = 0; l < gruLayers; l++) {
       int layerInDim = (l == 0) ? inputProjDim : encOutDim;
-      gruFwd[l] = validateGruWeights(GruDirectionWeights.read(in), gruGateDim, layerInDim, gruHidden, "gruFwd[" + l + "]");
-      gruBwd[l] = validateGruWeights(GruDirectionWeights.read(in), gruGateDim, layerInDim, gruHidden, "gruBwd[" + l + "]");
+      gruFwd[l] = unpackGru(
+          validateGruWeights(GruDirectionWeights.read(in), gruGateDim, layerInDim, gruHidden, "gruFwd[" + l + "]"));
+      gruBwd[l] = unpackGru(
+          validateGruWeights(GruDirectionWeights.read(in), gruGateDim, layerInDim, gruHidden, "gruBwd[" + l + "]"));
     }
 
-    QuantizedMatrix arcDepW = checkShape(QuantizedMatrix.read(in), arcMlpDim, encOutDim, "arcDepW");
+    QuantizedMatrix arcDepW = checkShape(QuantizedMatrix.read(in), arcMlpDim, encOutDim, "arcDepW").unpackToFloat();
     float[] arcDepB = checkLen(readFloatArray(in), arcMlpDim, "arcDepB");
-    QuantizedMatrix arcHeadW = checkShape(QuantizedMatrix.read(in), arcMlpDim, encOutDim, "arcHeadW");
+    QuantizedMatrix arcHeadW = checkShape(QuantizedMatrix.read(in), arcMlpDim, encOutDim, "arcHeadW").unpackToFloat();
     float[] arcHeadB = checkLen(readFloatArray(in), arcMlpDim, "arcHeadB");
-    QuantizedMatrix arcBiaffine = checkShape(QuantizedMatrix.read(in), arcMlpDim + 1, arcMlpDim + 1, "arcBiaffine");
+    QuantizedMatrix arcBiaffine = checkShape(QuantizedMatrix.read(in), arcMlpDim + 1, arcMlpDim + 1, "arcBiaffine")
+        .unpackToFloat();
 
-    QuantizedMatrix relDepW = checkShape(QuantizedMatrix.read(in), relMlpDim, encOutDim, "relDepW");
+    QuantizedMatrix relDepW = checkShape(QuantizedMatrix.read(in), relMlpDim, encOutDim, "relDepW").unpackToFloat();
     float[] relDepB = checkLen(readFloatArray(in), relMlpDim, "relDepB");
-    QuantizedMatrix relHeadW = checkShape(QuantizedMatrix.read(in), relMlpDim, encOutDim, "relHeadW");
+    QuantizedMatrix relHeadW = checkShape(QuantizedMatrix.read(in), relMlpDim, encOutDim, "relHeadW").unpackToFloat();
     float[] relHeadB = checkLen(readFloatArray(in), relMlpDim, "relHeadB");
     QuantizedMatrix[] relBiaffine = new QuantizedMatrix[labelVocab.length];
     for (int c = 0; c < labelVocab.length; c++) {
       relBiaffine[c] = checkShape(
-          QuantizedMatrix.read(in), relMlpDim + 1, relMlpDim + 1, "relBiaffine[" + c + "]");
+          QuantizedMatrix.read(in), relMlpDim + 1, relMlpDim + 1, "relBiaffine[" + c + "]")
+          .unpackToFloat();
     }
 
     return new BiaffineDependencyModel(
@@ -863,6 +869,11 @@ public final class BiaffineDependencyModel {
     checkShape(w.weightHh, gateDim, hidden, name + ".weightHh");
     checkLen(w.biasHh, gateDim, name + ".biasHh");
     return w;
+  }
+
+  private static GruDirectionWeights unpackGru(GruDirectionWeights w) {
+    return new GruDirectionWeights(
+        w.weightIh.unpackToFloat(), w.biasIh, w.weightHh.unpackToFloat(), w.biasHh);
   }
 
   /** Reusable per-thread scratch buffers to keep per-sentence heap allocation minimal. */
