@@ -248,6 +248,7 @@ def main() -> None:
     ap.add_argument("--gold-repeat", type=int, default=3, help="Gold upsampling factor when silver is used")
     ap.add_argument("--embeddings", default=None, help="Optional FastText `.vec` file for lemma init")
     ap.add_argument("--preset", choices=list(PRESETS.keys()), default="medium")
+    ap.add_argument("--resume", default=None, help="Optional checkpoint .pt to fine-tune/resume from")
     ap.add_argument("--epochs", type=int, default=35)
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--lr", type=float, default=2e-3)
@@ -258,7 +259,7 @@ def main() -> None:
 
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"[info] Device: {device} | Preset: {args.preset}")
+    print(f"[info] Device: {device} | Preset: {args.preset} | Resume: {args.resume}")
 
     train_sents = read_conllu(args.train)
     dev_sents = read_conllu(args.dev)
@@ -270,22 +271,30 @@ def main() -> None:
         f"test={len(test_sents)}, silver={len(silver_sents)}"
     )
 
-    cfg, max_lemmas = PRESETS[args.preset]
-    vocabs = ZdepVocabs.build(
-        train_sents, max_lemmas=max_lemmas, extra_sentences=silver_sents if silver_sents else None
-    )
+    if args.resume:
+        ckpt_in = torch.load(args.resume, map_location=device, weights_only=False)
+        cfg = ckpt_in["cfg"]
+        vocabs = ckpt_in["vocabs"]
+        model = ZdepBiaffineParser(cfg, vocabs).to(device)
+        model.load_state_dict(ckpt_in["state_dict"])
+        print(f"[info] Resumed weights/vocabs from {args.resume}")
+    else:
+        cfg, max_lemmas = PRESETS[args.preset]
+        vocabs = ZdepVocabs.build(
+            train_sents, max_lemmas=max_lemmas, extra_sentences=silver_sents if silver_sents else None
+        )
+        model = ZdepBiaffineParser(cfg, vocabs).to(device)
+        if args.embeddings:
+            init_emb = load_fasttext_vec(args.embeddings, vocabs, cfg.lemma_dim)
+            if init_emb is not None:
+                with torch.no_grad():
+                    model.lemma_emb.weight.copy_(torch.from_numpy(init_emb).to(device))
+
     print(
         f"[info] Vocabs: lemmas={len(vocabs.lemmas)}, chars={len(vocabs.chars)}, "
         f"upos={len(vocabs.upos)}, xpos={len(vocabs.xpos)}, "
         f"feats={len(vocabs.feats)}, labels={len(vocabs.labels)}"
     )
-
-    model = ZdepBiaffineParser(cfg, vocabs).to(device)
-    if args.embeddings:
-        init_emb = load_fasttext_vec(args.embeddings, vocabs, cfg.lemma_dim)
-        if init_emb is not None:
-            with torch.no_grad():
-                model.lemma_emb.weight.copy_(torch.from_numpy(init_emb).to(device))
 
     total_params = sum(p.numel() for p in model.parameters())
     print(f"[info] Model parameters: {total_params:,} (~{total_params / 1e6:.2f}M)")
@@ -322,6 +331,13 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     best_ckpt = out_dir / "best_student.pt"
     best_las = -1.0
+    if args.resume:
+        init_uas, init_las, init_exact, _, _ = evaluate(model, dev_sents, enc_dev, device)
+        best_las = init_las
+        torch.save({"state_dict": model.state_dict(), "cfg": cfg, "vocabs": vocabs}, best_ckpt)
+        print(
+            f"[resume baseline] dev UAS={init_uas:.2f}% LAS={init_las:.2f}% Exact={init_exact:.2f}%"
+        )
 
     for epoch in range(1, args.epochs + 1):
         t0 = time.time()
