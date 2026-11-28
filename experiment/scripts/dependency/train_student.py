@@ -215,10 +215,11 @@ def compute_loss(
     tok_weights = sample_weights.unsqueeze(1).expand(B, T)
 
     arc_mask = gold_heads >= 0
+    # Never apply label_smoothing to arc_scores because padded head positions and self-loops
+    # are masked to -1e9 (label smoothing would assign eps/T target mass to -1e9 -> ~1e7 loss!).
     arc_losses = F.cross_entropy(
         arc_scores[arc_mask],
         gold_heads[arc_mask],
-        label_smoothing=label_smoothing,
         reduction="none",
     )
     arc_w = tok_weights[arc_mask]

@@ -453,8 +453,8 @@ class ZdepBiaffineParser(nn.Module):
             nn.init.normal_(emb.weight, mean=0.0, std=0.1)
             with torch.no_grad():
                 emb.weight[0].zero_()
-        nn.init.xavier_uniform_(self.arc_biaffine)
-        nn.init.xavier_uniform_(self.rel_biaffine)
+        nn.init.normal_(self.arc_biaffine, mean=0.0, std=0.02)
+        nn.init.normal_(self.rel_biaffine, mean=0.0, std=0.02)
 
     def forward(
         self,
