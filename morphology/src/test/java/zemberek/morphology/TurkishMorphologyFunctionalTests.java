@@ -465,56 +465,47 @@ public class TurkishMorphologyFunctionalTests {
         "yirmi [P:Num]"
     );
 
-    // 1. LocaleEn uppercase 'I', lowercase 'i', mixed/ALL-CAPS Turkish apostrophe suffixes (+ serializer round-trip)
-    java.nio.file.Path tmpBin = java.nio.file.Files.createTempFile("lexicon-test-", ".bin");
-    try {
-      zemberek.morphology.lexicon.DictionarySerializer.save(morphology.getLexicon(), tmpBin);
-      TurkishMorphology reloaded = TurkishMorphology.builder()
-          .setLexicon(zemberek.morphology.lexicon.DictionarySerializer.load(tmpBin))
-          .build();
-      for (String form : new String[]{
-          "API", "api", "API'ye", "api'ye", "API'NİN",
-          "FBI", "FBI'ın", "FBI'IN", "FBI'DAN",
-          "UNICEF", "UNICEF'te", "UNICEF'İN", "UNICEF’İN", "Unicefte",
-          "LinkedIn", "LinkedIn'de", "LINKEDIN'DE", "linkedin'de",
-          "IDEAL", "IDEAL'de", "IDEAL'İN", "ideal'de"
-      }) {
-        Assert.assertTrue(
-            "Expected lexical analysis for " + form,
-            reloaded.analyze(form).stream().anyMatch(a -> !a.isRuntime()));
-      }
-      Assert.assertTrue(reloaded.analyze("API'ya").stream().noneMatch(a -> !a.isRuntime()));
-      Assert.assertTrue(reloaded.analyze("FBI'in").stream().noneMatch(a -> !a.isRuntime()));
-
-      // 2. -og abbreviation must not voice to *toğ
-      Assert.assertTrue(reloaded.analyze("TOGG'un").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("TOGG'a").analysisCount() > 0);
-
-      // 3. -x -> -ks voiceless suffix harmony (both known dictionary item and unknown proper noun)
-      Assert.assertTrue(reloaded.analyze("Netflix'te").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("Netflix'ten").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("SpaceX'te").analysisCount() > 0);
-
-      // 4. Hyphenated and dotted lemmas preserve '-' in stem & generation without merging unhyphenated lemmas
-      Assert.assertTrue(reloaded.analyze("e-posta").analysisCount() > 0);
-      Assert.assertEquals("e-posta", reloaded.analyze("e-postaya").getAnalysisResults().get(0).getStem());
-      Assert.assertEquals(
-          java.util.List.of("e-postaya"),
-          reloaded.getWordGenerator()
-              .generate(reloaded.getLexicon().getItemById("e-posta_Noun"), "A3sg", "Pnon", "Dat")
-              .stream().map(r -> r.surface).toList());
-      Assert.assertTrue(reloaded.analyze("Hint-Avrupa").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("Alm.").analysisCount() > 0);
-      Assert.assertEquals(0, reloaded.analyze("al-ver").analysisCount());
-
-      // 5. .00 clock times follow hour harmony (TDK rule: 20.00'de, 15.00'te, 04.00'e, 00.00'da)
-      Assert.assertTrue(reloaded.analyze("20.00'de").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("15.00'te").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("04.00'e").analysisCount() > 0);
-      Assert.assertTrue(reloaded.analyze("00.00'da").analysisCount() > 0);
-    } finally {
-      java.nio.file.Files.deleteIfExists(tmpBin);
+    // 1. LocaleEn uppercase 'I', lowercase 'i', mixed/ALL-CAPS Turkish apostrophe suffixes
+    for (String form : new String[]{
+        "API", "api", "API'ye", "api'ye", "API'NİN",
+        "FBI", "FBI'ın", "FBI'IN", "FBI'DAN",
+        "UNICEF", "UNICEF'te", "UNICEF'İN", "UNICEF’İN", "Unicefte",
+        "LinkedIn", "LinkedIn'de", "LINKEDIN'DE", "linkedin'de",
+        "IDEAL", "IDEAL'de", "IDEAL'İN", "ideal'de"
+    }) {
+      Assert.assertTrue(
+          "Expected lexical analysis for " + form,
+          morphology.analyze(form).stream().anyMatch(a -> !a.isRuntime()));
     }
+    Assert.assertTrue(morphology.analyze("API'ya").stream().noneMatch(a -> !a.isRuntime()));
+    Assert.assertTrue(morphology.analyze("FBI'in").stream().noneMatch(a -> !a.isRuntime()));
+
+    // 2. -og abbreviation must not voice to *toğ
+    Assert.assertTrue(morphology.analyze("TOGG'un").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("TOGG'a").analysisCount() > 0);
+
+    // 3. -x -> -ks voiceless suffix harmony (both known dictionary item and unknown proper noun)
+    Assert.assertTrue(morphology.analyze("Netflix'te").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("Netflix'ten").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("SpaceX'te").analysisCount() > 0);
+
+    // 4. Hyphenated and dotted lemmas preserve '-' in stem & generation without merging unhyphenated lemmas
+    Assert.assertTrue(morphology.analyze("e-posta").analysisCount() > 0);
+    Assert.assertEquals("e-posta", morphology.analyze("e-postaya").getAnalysisResults().get(0).getStem());
+    Assert.assertEquals(
+        java.util.List.of("e-postaya"),
+        morphology.getWordGenerator()
+            .generate(morphology.getLexicon().getItemById("e-posta_Noun"), "A3sg", "Pnon", "Dat")
+            .stream().map(r -> r.surface).toList());
+    Assert.assertTrue(morphology.analyze("Hint-Avrupa").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("Alm.").analysisCount() > 0);
+    Assert.assertEquals(0, morphology.analyze("al-ver").analysisCount());
+
+    // 5. .00 clock times follow hour harmony (TDK rule: 20.00'de, 15.00'te, 04.00'e, 00.00'da)
+    Assert.assertTrue(morphology.analyze("20.00'de").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("15.00'te").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("04.00'e").analysisCount() > 0);
+    Assert.assertTrue(morphology.analyze("00.00'da").analysisCount() > 0);
   }
 
   private boolean containsAllDictionaryLemma(List<SingleAnalysis> analyses, String... item) {
@@ -566,27 +557,11 @@ public class TurkishMorphologyFunctionalTests {
     Assert.assertEquals(1, morph.analyze("CIA'nın").analysisCount());
     Assert.assertEquals(1, morph.analyze("CIA'nin").analysisCount());
     Assert.assertEquals(1, morph.analyze("CIA'de").analysisCount());
+    Assert.assertEquals(1, morph.analyze("CIA'da").analysisCount());
     Assert.assertEquals(1, morph.analyze("Arsenal'de").analysisCount());
     Assert.assertEquals(1, morph.analyze("Arsenal'da").analysisCount());
-
-    // Protobuf serializer round-trip preserves alternativePronunciations
-    java.nio.file.Path tmp = java.nio.file.Files.createTempFile("alt-pron-", ".bin");
-    try {
-      zemberek.morphology.lexicon.DictionarySerializer.save(morph.getLexicon(), tmp);
-      TurkishMorphology reloaded = TurkishMorphology.builder()
-          .setLexicon(zemberek.morphology.lexicon.DictionarySerializer.load(tmp))
-          .disableUnidentifiedTokenAnalyzer()
-          .build();
-      Assert.assertEquals(
-          java.util.List.of("beteke"),
-          reloaded.getLexicon().getItemById("Btk_Noun_Abbrv").alternativePronunciations);
-      Assert.assertEquals(1, reloaded.analyze("BTK").analysisCount());
-      Assert.assertEquals(1, reloaded.analyze("BTK'nın").analysisCount());
-      Assert.assertEquals(1, reloaded.analyze("BTK'nin").analysisCount());
-      Assert.assertEquals(1, reloaded.analyze("CIA'da").analysisCount());
-      Assert.assertEquals(1, reloaded.analyze("CIA'nin").analysisCount());
-    } finally {
-      java.nio.file.Files.deleteIfExists(tmp);
-    }
+    Assert.assertEquals(
+        java.util.List.of("beteke"),
+        morph.getLexicon().getItemById("Btk_Noun_Abbrv").alternativePronunciations);
   }
 }

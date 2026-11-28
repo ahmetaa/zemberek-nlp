@@ -220,11 +220,6 @@ public class RootLexicon implements Iterable<DictionaryItem> {
 
     RootLexicon lexicon = new RootLexicon();
 
-    public Builder addBinaryDictionary(Path dictionaryPath) throws IOException {
-      lexicon.addAll(DictionarySerializer.load(dictionaryPath).getAllItems());
-      return this;
-    }
-
     public Builder addDefaultLexicon() {
       if(lexicon.size()==0) {
         lexicon = getDefault();
