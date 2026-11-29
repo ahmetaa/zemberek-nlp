@@ -67,6 +67,41 @@
     }
   ];
 
+  const MORPH_PRESETS = [
+    {
+      label: "Ambiguous & Clitics",
+      text: "Yarın ben de geleceğim ama saat 7'de orada olur musun bilmiyorum."
+    },
+    {
+      label: "Derivations & Voice",
+      text: "Kitaplarımızdan birini okutturamadıklarımız ağlayacaktı."
+    },
+    {
+      label: "MWT Copulas & -ki",
+      text: "Dün İstanbul'daydı ama evdeki belgelerin seninkiyle aynı olduğunu söyledi."
+    },
+    {
+      label: "Participles & Clause",
+      text: "Fakülteyi bitirenler yeni kurulan araştırma merkezinde görevlendirildiler."
+    },
+    {
+      label: "Entities & Numerals",
+      text: "Prof. Dr. Fethi Bey 2026'da TBMM'ye sunulan 3'üncü raporu inceledi."
+    }
+  ];
+
+  const DEFAULT_MORPH_FORMATS = [
+    { id: "zemberek", label: "Zemberek (Default)", description: "" }
+  ];
+
+  const CORE_MORPH_FORMAT_IDS = [
+    "zemberek",
+    "oflazer_metu",
+    "conllu_boun",
+    "apertium",
+    "unimorph"
+  ];
+
   const DEP_PRESETS = [
     {
       label: "Simple Clause",
@@ -108,8 +143,10 @@
 
   const state = {
     deascMetaById: {},
+    morphFormatsMeta: DEFAULT_MORPH_FORMATS.slice(),
     lastResponse: null,
     lastDeascResponse: null,
+    lastMorphResponse: null,
     lastDepResponse: null,
     selectedLineIdx: 0,
     selectedTokenIdx: null,
@@ -170,9 +207,24 @@
   const deascVariantDetailBody = document.getElementById("deascVariantDetailBody");
 
   // Morphology, Dependency & Tokenizer DOM
+  const morphPresetButtons = document.getElementById("morphPresetButtons");
   const morphInput = document.getElementById("morphInput");
   const morphResults = document.getElementById("morphResults");
   const morphLatencyBadge = document.getElementById("morphLatencyBadge");
+  const morphStatsBadge = document.getElementById("morphStatsBadge");
+  const morphToDepBtn = document.getElementById("morphToDepBtn");
+  const clearMorphBtn = document.getElementById("clearMorphBtn");
+  const copyMorphBtn = document.getElementById("copyMorphBtn");
+  const morphFormatChips = document.getElementById("morphFormatChips");
+  const morphFormatCountNote = document.getElementById("morphFormatCountNote");
+  const morphFormatLiveStatus = document.getElementById("morphFormatLiveStatus");
+  const morphFmtDefaultBtn = document.getElementById("morphFmtDefaultBtn");
+  const morphFmtCoreBtn = document.getElementById("morphFmtCoreBtn");
+  const morphFmtAllBtn = document.getElementById("morphFmtAllBtn");
+  const morphShowAltsToggle = document.getElementById("morphShowAltsToggle");
+  const morphShowExportToggle = document.getElementById("morphShowExportToggle");
+  const morphExportSection = document.getElementById("morphExportSection");
+  const morphExportBlocks = document.getElementById("morphExportBlocks");
   const depPresetButtons = document.getElementById("depPresetButtons");
   const depInput = document.getElementById("depInput");
   const depLatencyBadge = document.getElementById("depLatencyBadge");
@@ -242,13 +294,21 @@
   }
 
   function bindCopyButton(btn, getText) {
+    let copyTimer = null;
+    const orig = btn.textContent;
     btn.addEventListener("click", async () => {
       const outText = getText();
       if (!outText) return;
-      await navigator.clipboard.writeText(outText);
-      const orig = btn.textContent;
-      btn.textContent = "Copied!";
-      setTimeout(() => {
+      clearTimeout(copyTimer);
+      try {
+        await navigator.clipboard.writeText(outText);
+        btn.textContent = "Copied!";
+        announcePolite(morphFormatLiveStatus, "Copied to clipboard.");
+      } catch {
+        btn.textContent = "Copy failed";
+        announcePolite(morphFormatLiveStatus, "Copy failed.");
+      }
+      copyTimer = setTimeout(() => {
         btn.textContent = orig;
       }, 1100);
     });
@@ -313,6 +373,10 @@
     runDeasciify();
   });
 
+  initPresets(MORPH_PRESETS, morphPresetButtons, morphInput, () => {
+    runMorphology();
+  });
+
   initPresets(DEP_PRESETS, depPresetButtons, depInput, () => {
     runDependency();
   });
@@ -330,6 +394,10 @@
       (info.deasciifiers || []).forEach((d) => {
         state.deascMetaById[d.id] = d;
       });
+      if (Array.isArray(info.morphFormats) && info.morphFormats.length > 0) {
+        state.morphFormatsMeta = info.morphFormats;
+        renderMorphFormatCheckboxes(loadSavedMorphFormats(), true);
+      }
       updateDeascStatsBar();
       serverStatusPill.textContent = `Ready · ${info.version}`;
     } catch (err) {
@@ -976,33 +1044,230 @@
   }
 
   // ==================== TAB 3: MORPHOLOGY ====================
+  const MORPH_FORMATS_STORAGE_KEY = "zemberek_demo_morph_formats";
+
+  function loadSavedMorphFormats() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MORPH_FORMATS_STORAGE_KEY) || "null");
+      if (!Array.isArray(parsed) || parsed.length === 0) return ["zemberek"];
+      if (state.morphFormatsMeta.length <= 1) return parsed;
+      const validIds = new Set(state.morphFormatsMeta.map((f) => f.id));
+      const filtered = parsed.filter((id) => validIds.has(id));
+      return filtered.length > 0 ? filtered : ["zemberek"];
+    } catch {
+      return ["zemberek"];
+    }
+  }
+
+  function getSelectedMorphFormats() {
+    const checked = Array.from(
+      morphFormatChips.querySelectorAll('input[type="checkbox"]:checked')
+    ).map((cb) => cb.value);
+    return checked.length > 0 ? checked : ["zemberek"];
+  }
+
+  function updateMorphFormatSelectionState(persist = true, announceMessage = "") {
+    let count = 0;
+    morphFormatChips.querySelectorAll(".morph-fmt-option").forEach((opt) => {
+      const cb = opt.querySelector('input[type="checkbox"]');
+      const isChecked = Boolean(cb && cb.checked);
+      opt.classList.toggle("is-checked", isChecked);
+      if (isChecked) count++;
+    });
+    morphFormatCountNote.textContent =
+      count === 1 ? "1 format active" : `${count} formats active`;
+    if (persist) {
+      try {
+        localStorage.setItem(MORPH_FORMATS_STORAGE_KEY, JSON.stringify(getSelectedMorphFormats()));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (announceMessage && morphFormatLiveStatus) {
+      announcePolite(morphFormatLiveStatus, announceMessage);
+    }
+  }
+
+  function renderMorphFormatCheckboxes(selectedIds = loadSavedMorphFormats(), persist = false) {
+    const selectedSet = new Set(selectedIds && selectedIds.length > 0 ? selectedIds : ["zemberek"]);
+    morphFormatChips.innerHTML = "";
+    state.morphFormatsMeta.forEach((fmt) => {
+      const checked = selectedSet.has(fmt.id);
+      const wrap = document.createElement("div");
+      wrap.className = `morph-fmt-option${checked ? " is-checked" : ""}`;
+      if (fmt.description) wrap.title = fmt.description;
+
+      const inputId = `morph-fmt-${fmt.id}`;
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.id = inputId;
+      cb.name = "morphFormat";
+      cb.value = fmt.id;
+      cb.checked = checked;
+
+      const label = document.createElement("label");
+      label.htmlFor = inputId;
+      label.textContent = fmt.label;
+
+      cb.addEventListener("change", () => {
+        if (!morphFormatChips.querySelector('input[type="checkbox"]:checked')) {
+          cb.checked = true;
+          updateMorphFormatSelectionState(true, "At least one output format must remain selected.");
+          return;
+        }
+        updateMorphFormatSelectionState(true);
+        runMorphology();
+      });
+
+      wrap.append(cb, label);
+      morphFormatChips.appendChild(wrap);
+    });
+    if (!morphFormatChips.querySelector('input[type="checkbox"]:checked')) {
+      const first = morphFormatChips.querySelector('input[type="checkbox"]');
+      if (first) first.checked = true;
+    }
+    morphFmtAllBtn.textContent = `All Formats (${state.morphFormatsMeta.length})`;
+    updateMorphFormatSelectionState(persist);
+  }
+
+  function setMorphFormats(targetIds, announceMessage = "") {
+    const targetSet = new Set(targetIds);
+    morphFormatChips.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.checked = targetSet.has(cb.value);
+    });
+    if (!morphFormatChips.querySelector('input[type="checkbox"]:checked')) {
+      const first = morphFormatChips.querySelector('input[type="checkbox"]');
+      if (first) first.checked = true;
+    }
+    updateMorphFormatSelectionState(true, announceMessage);
+    runMorphology();
+  }
+
+  function renderFormattedParseHtml(formatted) {
+    const s = String(formatted ?? "");
+    if (!s.includes("\t")) return escapeHtml(s);
+    return `<span class="morph-tab-cols">${s
+      .split("\t")
+      .map((c) => `<span class="morph-col-cell">${escapeHtml(c)}</span>`)
+      .join("")}</span>`;
+  }
+
+  function getCombinedMorphExportText() {
+    const exports = (state.lastMorphResponse && state.lastMorphResponse.exports) || [];
+    if (exports.length === 0) return "";
+    return exports.length === 1
+      ? exports[0].content
+      : exports.map((e) => `# === ${e.label} ===\n${e.content}`).join("\n\n");
+  }
+
   async function runMorphology() {
     const text = morphInput.value.trim();
+    const formats = getSelectedMorphFormats();
     if (!text) {
-      morphResults.innerHTML = "";
+      state.lastMorphResponse = null;
+      morphResults.innerHTML = `<div class="io-meta" style="padding: 8px 4px;">Type a Turkish sentence above to analyze and disambiguate across selected formats.</div>`;
       morphLatencyBadge.textContent = "0.00 ms";
+      morphStatsBadge.textContent = "0 tokens";
+      morphExportSection.classList.add("hidden");
+      morphExportBlocks.innerHTML = "";
       return;
     }
-    const data = await postJsonWithAbort("morph", "/api/morphology", { text });
+    const data = await postJsonWithAbort("morph", "/api/morphology", { text, formats });
     if (!data) return;
+    state.lastMorphResponse = data;
+    renderMorphologyResponse(data);
+  }
+
+  function renderAltsHtml(alts, showAlts) {
+    if (!showAlts || !alts || alts.length === 0) return "";
+    return `<div class="morph-alts">Other parses: ${alts.map(renderFormattedParseHtml).join("  ·  ")}</div>`;
+  }
+
+  function renderMorphologyResponse(data) {
+    const words = data.words || [];
+    const exports = data.exports || [];
+    const selectedCount = (data.selectedFormats || []).length || 1;
+    const tokLabel = (data.tokenCount ?? words.length) === 1 ? "token" : "tokens";
+    const fmtSuffix = selectedCount > 1 ? ` · ${selectedCount} formats` : "";
 
     morphLatencyBadge.textContent = `${data.latencyMs.toFixed(2)} ms`;
+    morphStatsBadge.textContent = `${data.tokenCount ?? words.length} ${tokLabel} · ${data.ambiguousCount ?? 0} ambiguous${fmtSuffix}`;
     serverStatusPill.textContent = `Live · ${data.latencyMs.toFixed(2)} ms`;
-    morphResults.innerHTML = (data.words || [])
+
+    const showAlts = morphShowAltsToggle.checked;
+    const multiMode = selectedCount > 1;
+
+    morphResults.innerHTML = words
       .map((w) => {
-        const alts = (w.altParses || []).map(escapeHtml).join("  ·  ");
+        const fmtEntries =
+          Array.isArray(w.formats) && w.formats.length > 0
+            ? w.formats
+            : [{ id: "zemberek", label: "Zemberek (Default)", best: w.bestFormatted, alts: w.altParses || [] }];
+        const lemmaHtml =
+          w.lemma && w.lemma !== w.surface && w.lemma !== "UNK"
+            ? `<span class="morph-lemma">lemma: ${escapeHtml(w.lemma)}</span>`
+            : "";
+        const ambigHtml =
+          (w.parseCount || 0) > 1
+            ? `<span class="morph-ambig-badge">${w.parseCount} parses</span>`
+            : "";
+        const unkClass = w.unknown ? " is-unknown" : "";
+
+        const singleBestHtml = !multiMode
+          ? `<span class="morph-best">★ ${renderFormattedParseHtml(fmtEntries[0].best)}</span>`
+          : "";
+        const bodyHtml = !multiMode
+          ? renderAltsHtml(fmtEntries[0].alts, showAlts)
+          : `<div class="morph-fmt-rows">${fmtEntries
+              .map(
+                (f) => `
+                  <div class="morph-fmt-row">
+                    <div class="morph-fmt-tag" title="${escapeHtml(f.label)}">${escapeHtml(f.label)}</div>
+                    <div class="morph-fmt-body">
+                      <div class="morph-best">★ ${renderFormattedParseHtml(f.best)}</div>
+                      ${renderAltsHtml(f.alts, showAlts)}
+                    </div>
+                  </div>`
+              )
+              .join("")}</div>`;
+
         return `
-          <div class="morph-card">
+          <div class="morph-card${unkClass}">
             <div class="morph-head">
               <span class="morph-word">${escapeHtml(w.surface)}</span>
               <span class="src-badge">${escapeHtml(w.bestPos)}</span>
-              <span class="morph-best">★ ${escapeHtml(w.bestFormatted)}</span>
+              ${lemmaHtml}
+              ${ambigHtml}
+              ${singleBestHtml}
             </div>
-            ${alts ? `<div class="morph-alts">Other parses: ${alts}</div>` : ""}
-          </div>
-        `;
+            ${bodyHtml}
+          </div>`;
       })
       .join("");
+
+    if (morphShowExportToggle.checked && exports.length > 0) {
+      morphExportSection.classList.remove("hidden");
+      morphExportBlocks.innerHTML = "";
+      exports.forEach((exp) => {
+        const card = document.createElement("div");
+        card.className = "morph-export-card";
+        card.innerHTML = `
+          <div class="morph-export-header">
+            <div>
+              <span class="morph-export-title">${escapeHtml(exp.label)}</span>
+              <span class="morph-export-hint">${escapeHtml(exp.hint || "")}</span>
+            </div>
+            <button type="button" class="btn-ghost" aria-label="Copy ${escapeHtml(exp.label)} output">Copy</button>
+          </div>
+          <pre class="morph-export-pre" tabindex="0">${escapeHtml(exp.content)}</pre>
+        `;
+        bindCopyButton(card.querySelector("button"), () => exp.content);
+        morphExportBlocks.appendChild(card);
+      });
+    } else {
+      morphExportSection.classList.add("hidden");
+      morphExportBlocks.innerHTML = "";
+    }
   }
 
   // ==================== TAB 4: DEPENDENCY TREE ====================
@@ -1635,6 +1900,21 @@
     openInDependency(state.lastDeascResponse && state.lastDeascResponse.deasciifiedText)
   );
 
+  let lastAnnouncedMessage = "";
+
+  function announcePolite(regionEl, message) {
+    if (!regionEl) return;
+    let msg = message;
+    if (msg === lastAnnouncedMessage) {
+      msg += "\u00A0";
+    }
+    lastAnnouncedMessage = msg;
+    regionEl.textContent = "";
+    requestAnimationFrame(() => {
+      regionEl.textContent = msg;
+    });
+  }
+
   // Dependency Tree Event Listeners
   depInput.addEventListener("input", runDependency);
   depShowConlluToggle.addEventListener("change", () => {
@@ -1649,7 +1929,33 @@
   bindCopyButton(copyDepConlluBtn, () => (state.lastDepResponse ? state.lastDepResponse.conllu : ""));
 
   // Morphology & Tokenizer Event Listeners
+  renderMorphFormatCheckboxes();
   morphInput.addEventListener("input", runMorphology);
+  morphShowAltsToggle.addEventListener("change", () => {
+    if (state.lastMorphResponse) renderMorphologyResponse(state.lastMorphResponse);
+  });
+  morphShowExportToggle.addEventListener("change", () => {
+    if (state.lastMorphResponse) renderMorphologyResponse(state.lastMorphResponse);
+  });
+  morphFmtDefaultBtn.addEventListener("click", () => {
+    setMorphFormats(["zemberek"], "Selected Zemberek default output format.");
+  });
+  morphFmtCoreBtn.addEventListener("click", () => {
+    setMorphFormats(CORE_MORPH_FORMAT_IDS, "Selected 5 core morphological output formats.");
+  });
+  morphFmtAllBtn.addEventListener("click", () => {
+    setMorphFormats(
+      state.morphFormatsMeta.map((f) => f.id),
+      `Selected all ${state.morphFormatsMeta.length} morphological output formats.`
+    );
+  });
+  clearMorphBtn.addEventListener("click", () => {
+    morphInput.value = "";
+    runMorphology();
+    morphInput.focus();
+  });
+  morphToDepBtn.addEventListener("click", () => openInDependency(morphInput.value.trim()));
+  bindCopyButton(copyMorphBtn, getCombinedMorphExportText);
   tokInput.addEventListener("input", runTokenize);
 
   // Boot

@@ -297,21 +297,77 @@
 
     <!-- ==================== TAB 3: MORPHOLOGY & DISAMBIGUATION ==================== -->
     <section id="tab-morphology" class="tab-panel">
+      <div class="presets-row">
+        <span class="presets-label">Examples:</span>
+        <div id="morphPresetButtons" class="preset-chips"></div>
+      </div>
+
       <div class="panel-card">
         <div class="panel-header">
           <div>
             <h3 class="panel-title">Turkish Morphological Analysis &amp; Ambiguity Resolution</h3>
-            <p class="panel-subtitle">Live sentence-level analysis via <code>TurkishMorphology.analyzeAndDisambiguate</code></p>
+            <p class="panel-subtitle">
+              Live sentence-level analysis via <code>TurkishMorphology.analyzeAndDisambiguate</code> — compare Zemberek alongside Oflazer, UD CoNLL-U, Apertium, UniMorph, and Leipzig formats simultaneously.
+            </p>
           </div>
-          <span id="morphLatencyBadge" class="latency-pill">0.00 ms</span>
+          <div class="io-actions">
+            <span id="morphLatencyBadge" class="latency-pill">0.00 ms</span>
+            <span id="morphStatsBadge" class="edits-pill">0 tokens</span>
+            <button id="morphToDepBtn" class="btn-ghost" type="button" title="Parse sentence in Dependency Tree tab">
+              Deps →
+            </button>
+            <button id="clearMorphBtn" class="btn-ghost" type="button">Clear</button>
+            <button id="copyMorphBtn" class="btn-primary-sm" type="button">Copy Output</button>
+          </div>
         </div>
+
+        <label for="morphInput" class="visually-hidden">Turkish text for morphological analysis</label>
         <textarea
           id="morphInput"
+          name="morphInput"
           class="single-textarea"
           spellcheck="false"
           placeholder="Type a Turkish sentence to inspect stems, lemmas, POS tags, and disambiguated vs. competing parses..."
         >Yarın ben de geleceğim ama saat 7'de orada olur musun bilmiyorum.</textarea>
+
+        <fieldset class="morph-format-fieldset">
+          <legend class="morph-format-legend">Output Formats (select one or multiple)</legend>
+          <div class="morph-format-header-actions">
+            <span id="morphFormatCountNote" class="io-meta">1 format active</span>
+            <div class="morph-format-presets">
+              <button id="morphFmtDefaultBtn" class="btn-ghost" type="button">Zemberek Only</button>
+              <button id="morphFmtCoreBtn" class="btn-ghost" type="button">Core Standards (5)</button>
+              <button id="morphFmtAllBtn" class="btn-ghost" type="button">All Formats (12)</button>
+            </div>
+          </div>
+          <div id="morphFormatChips" class="morph-format-grid"></div>
+        </fieldset>
+        <p id="morphFormatLiveStatus" class="visually-hidden" role="status"></p>
+
+        <div class="morph-view-toolbar">
+          <div class="io-actions">
+            <div class="toggle-chip">
+              <input type="checkbox" id="morphShowAltsToggle" name="morphShowAlts" checked />
+              <label for="morphShowAltsToggle">Show competing parses</label>
+            </div>
+            <div class="toggle-chip">
+              <input type="checkbox" id="morphShowExportToggle" name="morphShowExport" checked />
+              <label for="morphShowExportToggle">Show sentence-level export blocks</label>
+            </div>
+          </div>
+        </div>
+
         <div id="morphResults" class="morph-results"></div>
+
+        <div id="morphExportSection" class="morph-export-section">
+          <div class="panel-header" style="margin-bottom: 8px;">
+            <div>
+              <h4 class="panel-title" style="font-size: 13.5px;">Sentence-Level Formatted Exports</h4>
+              <p class="panel-subtitle">Copy-ready outputs for each selected morphological standard (including CoNLL-U Multi-Word Token splits and Apertium lexical streams)</p>
+            </div>
+          </div>
+          <div id="morphExportBlocks" class="morph-export-grid"></div>
+        </div>
       </div>
     </section>
 
