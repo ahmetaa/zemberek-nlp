@@ -284,6 +284,8 @@ For additional background on Oflazer-style Turkish morphological tagsets, see [C
 
 ### Analysis Formatters (Oflazer, CoNLL-U, Apertium, UniMorph)
 
+![Zemberek Web Demo — Analysis Formatters](../docs/demo-images/formatters.png)
+
 In addition to Zemberek's native `formatLong()` output, `AnalysisFormatters` and `zemberek.morphology.analysis.format` provide stateless formatters for major Turkish NLP and cross-linguistic standards:
 
 | Formatter | Example (`kitaplarımızdan`) | Example (`gidiyor`) |
