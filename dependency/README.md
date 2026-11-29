@@ -2,6 +2,8 @@
 
 `zemberek-dependency` provides zero-external-dependency, pure-Java Universal Dependencies v2 (`UD_Turkish-BOUN`) syntactic dependency parsing on top of Zemberek's morphological analyzer, disambiguator, and `ConlluFormatter`.
 
+![Zemberek Web Demo — Dependency Parsing](../docs/demo-images/dependency-analysis.png)
+
 ## Architecture (`ZDEP` v1)
 
 ```text
