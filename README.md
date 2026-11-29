@@ -1,8 +1,6 @@
 Zemberek-NLP
 ============
 
-**This project is now in slow maintenance mode.**
-
 Zemberek-NLP provides Natural Language Processing tools for Turkish.
 
 Latest version is 0.21.0. [Change Log](CHANGELOG.md)
