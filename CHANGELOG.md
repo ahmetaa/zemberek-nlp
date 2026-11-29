@@ -35,6 +35,8 @@ Zemberek `0.21.0` introduces a **pure-Java Turkish Universal Dependencies v2 dep
 - [@espindl](https://github.com/espindl)
 - [@seyfiarici-crypto](https://github.com/seyfiarici-crypto)
 
+*Assisted by Gemini and Antigravity*
+
 ## 0.20.1
 
 (November 26th 2026)
