@@ -19,14 +19,22 @@ Zemberek `0.21.0` introduces a **pure-Java Turkish Universal Dependencies v2 dep
   - Added an interactive **Dependency Tree** tab (`POST /api/dependency`, `GET /dependency`) with layered SVG Bezier arcs, UD relation coloring, MWT brackets, token detail inspector, and CoNLL-U export.
   - Added multi-format output selection and exports to the Web Demo Morphology tab ([#431](https://github.com/ahmetaa/zemberek-nlp/pull/431)).
   - Added `Dockerfile` for building and running `zemberek-full.jar` (gRPC server, `StartWebDemo`, or console apps) and fixed shaded JAR Web Demo startup ([#416](https://github.com/ahmetaa/zemberek-nlp/pull/416)).
-- **Normalization Model Upgrade & Vulgarity Safety** ([#417](https://github.com/ahmetaa/zemberek-nlp/pull/417), [#430](https://github.com/ahmetaa/zemberek-nlp/pull/430)):
+- **Normalization Model Upgrade & Vulgarity Safety** ([#417](https://github.com/ahmetaa/zemberek-nlp/pull/417), [#425](https://github.com/ahmetaa/zemberek-nlp/pull/425), [#429](https://github.com/ahmetaa/zemberek-nlp/pull/429), [#430](https://github.com/ahmetaa/zemberek-nlp/pull/430)):
   - Upgraded normalization models to `85K+3M` and improved multi-sentence capitalization ([#417](https://github.com/ahmetaa/zemberek-nlp/pull/417)).
   - Added `RootAttribute.Vulgar` to 44 existing lexicon entries, removed 5 scraped profanity proper nouns, excluded vulgar analyses from spellcheck suggestions (`TurkishSpellChecker`, `CompactStemEndingSpellChecker`), and prevented vulgar synthesis while restoring clean diacritic homographs in `LatticeDeasciifier` and `SpanLatticePerceptronNormalizer` ([#430](https://github.com/ahmetaa/zemberek-nlp/pull/430)).
-- **Lexicon Simplification (No `lexicon.bin` / No `protobuf-java` in Morphology) & Dictionary Additions** ([#428](https://github.com/ahmetaa/zemberek-nlp/pull/428), [#432](https://github.com/ahmetaa/zemberek-nlp/pull/432)):
+- **Lexicon Simplification (No `lexicon.bin` / No `protobuf-java` in Morphology) & Dictionary Additions** ([#310](https://github.com/ahmetaa/zemberek-nlp/pull/310), [#424](https://github.com/ahmetaa/zemberek-nlp/pull/424), [#428](https://github.com/ahmetaa/zemberek-nlp/pull/428), [#432](https://github.com/ahmetaa/zemberek-nlp/pull/432)):
   - Removed tracked `lexicon.bin`, `DictionarySerializer`, `lexicon.proto`, and the `protobuf-java` dependency from `zemberek-morphology`; `RootLexicon.getDefault()` now loads directly from the bundled text `.dict` resources with pre-sized maps and lazy pronunciation allocation (`~1.9 MiB` lower retained heap).
   - Added `Ali`, `Fethi`, `Marmaraereğlisi` (`A:NounConsInsert_n`), and 7 Turkish port terminals (`Autoport`, `Kumport`, `Limaş`, `Mardaş`, `Marport`, `Poliport`, `Yılport`) to the default dictionaries, and removed leftover `şimdikiler` (closes [#140](https://github.com/ahmetaa/zemberek-nlp/issues/140)).
 - **Server Memory & Lexicon Efficiency** ([#411](https://github.com/ahmetaa/zemberek-nlp/pull/411)):
   - Cut warm and multi-threaded server heap usage in `FastPerceptronAmbiguityResolver` and reduced `RootLexicon` memory footprint.
+
+### Contributors
+
+Thanks to everyone who contributed to `0.21.0`:
+- [@ahmetaa](https://github.com/ahmetaa)
+- [@mdakin](https://github.com/mdakin)
+- [@espindl](https://github.com/espindl)
+- [@seyfiarici-crypto](https://github.com/seyfiarici-crypto)
 
 ## 0.20.1
 
