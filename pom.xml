@@ -6,7 +6,7 @@
 
   <groupId>zemberek-nlp</groupId>
   <artifactId>zemberek-nlp</artifactId>
-  <version>0.20.1</version>
+  <version>0.21.0</version>
   <packaging>pom</packaging>
 
 

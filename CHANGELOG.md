@@ -1,6 +1,42 @@
 CHANGE LOG
 ==========
 
+## 0.21.0
+
+(November 29th 2026)
+
+Zemberek `0.21.0` introduces a **pure-Java Turkish Universal Dependencies v2 dependency parser (`zemberek-dependency`)**, **standard linguistic output formatters** (Oflazer, UD v2 CoNLL-U, Apertium, UniMorph), **Web Demo Dependency Tree & multi-format morphology views**, **Docker packaging**, **upgraded normalization models with vulgarity safety**, and **drops `lexicon.bin` and `protobuf-java` from `zemberek-morphology`**.
+
+### Highlights & Changes
+
+- **Pure-Java Turkish Dependency Parser (`zemberek-dependency`)** ([#422](https://github.com/ahmetaa/zemberek-nlp/pull/422), [#426](https://github.com/ahmetaa/zemberek-nlp/pull/426), [#427](https://github.com/ahmetaa/zemberek-nlp/pull/427)):
+  - Added a zero-external-dependency `ZDEP` v1 neural dependency parser (`BiGRU + Deep Biaffine` with exact single-root non-projective `ChuLiuEdmonds` MST decoding and 4-way unrolled `Math.fma` CPU inference).
+  - Bundled the distilled `4.21 MB` INT8 `UD_Turkish-BOUN` default model (`dep_boun_medium_int8.bin.gz`, trained via `BERTurk` teacher–student distillation): **`80.54%` UAS / `73.26%` LAS / `87.84%` Root / `23.39%` Exact Match** on `UD_Turkish-BOUN` test (`~45–56 sent/s`, `~570–695 tok/s` single-threaded CPU).
+  - Enabled zero-setup usage via `TurkishDependencyParser.createWithDefaults(morphology)`, added `ParseDependencies` example, integration tests, and reproducible PyTorch/Colab distillation scripts (`experiment/scripts/dependency/`).
+- **Standard & Research Morphological Output Formatters** ([#419](https://github.com/ahmetaa/zemberek-nlp/pull/419), [#420](https://github.com/ahmetaa/zemberek-nlp/pull/420), [#421](https://github.com/ahmetaa/zemberek-nlp/pull/421), [#422](https://github.com/ahmetaa/zemberek-nlp/pull/422)):
+  - Added strict Oflazer formatter with dialect profiles, Universal Dependencies v2 CoNLL-U formatter & structured projection records (`ConlluFormatter`, `ConlluSentence`, `ConlluToken`, `ConlluMwtSpan`), Apertium, UniMorph, and segmented research formatters, documented in `morphology/docs/output-formats.md`.
+- **Web Demo Studio & Docker Support** ([#415](https://github.com/ahmetaa/zemberek-nlp/pull/415), [#416](https://github.com/ahmetaa/zemberek-nlp/pull/416), [#427](https://github.com/ahmetaa/zemberek-nlp/pull/427), [#431](https://github.com/ahmetaa/zemberek-nlp/pull/431)):
+  - Added an interactive **Dependency Tree** tab (`POST /api/dependency`, `GET /dependency`) with layered SVG Bezier arcs, UD relation coloring, MWT brackets, token detail inspector, and CoNLL-U export.
+  - Added multi-format output selection and exports to the Web Demo Morphology tab ([#431](https://github.com/ahmetaa/zemberek-nlp/pull/431)).
+  - Added `Dockerfile` for building and running `zemberek-full.jar` (gRPC server, `StartWebDemo`, or console apps) and fixed shaded JAR Web Demo startup ([#416](https://github.com/ahmetaa/zemberek-nlp/pull/416)).
+- **Normalization Model Upgrade & Vulgarity Safety** ([#417](https://github.com/ahmetaa/zemberek-nlp/pull/417), [#425](https://github.com/ahmetaa/zemberek-nlp/pull/425), [#429](https://github.com/ahmetaa/zemberek-nlp/pull/429), [#430](https://github.com/ahmetaa/zemberek-nlp/pull/430)):
+  - Upgraded normalization models to `85K+3M` and improved multi-sentence capitalization ([#417](https://github.com/ahmetaa/zemberek-nlp/pull/417)).
+  - Added `RootAttribute.Vulgar` to 44 existing lexicon entries, removed 5 scraped profanity proper nouns, excluded vulgar analyses from spellcheck suggestions (`TurkishSpellChecker`, `CompactStemEndingSpellChecker`), and prevented vulgar synthesis while restoring clean diacritic homographs in `LatticeDeasciifier` and `SpanLatticePerceptronNormalizer` ([#430](https://github.com/ahmetaa/zemberek-nlp/pull/430)).
+- **Lexicon Simplification (No `lexicon.bin` / No `protobuf-java` in Morphology) & Dictionary Additions** ([#310](https://github.com/ahmetaa/zemberek-nlp/pull/310), [#424](https://github.com/ahmetaa/zemberek-nlp/pull/424), [#428](https://github.com/ahmetaa/zemberek-nlp/pull/428), [#432](https://github.com/ahmetaa/zemberek-nlp/pull/432)):
+  - Removed tracked `lexicon.bin`, `DictionarySerializer`, `lexicon.proto`, and the `protobuf-java` dependency from `zemberek-morphology`; `RootLexicon.getDefault()` now loads directly from the bundled text `.dict` resources with pre-sized maps and lazy pronunciation allocation (`~1.9 MiB` lower retained heap).
+  - Added `Ali`, `Fethi`, `Marmaraereğlisi` (`A:NounConsInsert_n`), and 7 Turkish port terminals (`Autoport`, `Kumport`, `Limaş`, `Mardaş`, `Marport`, `Poliport`, `Yılport`) to the default dictionaries, and removed leftover `şimdikiler` (closes [#140](https://github.com/ahmetaa/zemberek-nlp/issues/140)).
+- **Server Memory & Lexicon Efficiency** ([#411](https://github.com/ahmetaa/zemberek-nlp/pull/411)):
+  - Cut warm and multi-threaded server heap usage in `FastPerceptronAmbiguityResolver` and reduced `RootLexicon` memory footprint.
+
+### Contributors
+
+- [@ahmetaa](https://github.com/ahmetaa)
+- [@mdakin](https://github.com/mdakin)
+- [@espindl](https://github.com/espindl)
+- [@seyfiarici-crypto](https://github.com/seyfiarici-crypto)
+
+*Assisted by Gemini and Antigravity*
+
 ## 0.20.1
 
 (November 26th 2026)

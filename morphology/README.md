@@ -7,7 +7,7 @@ Turkish Morphology
     + [Single word morphological analysis](#single-word-morphological-analysis)
     + [Examples](#examples)
     + [Reading Analysis Output & Morpheme Abbreviations](#reading-analysis-output--morpheme-abbreviations)
-    + [Standard & Research Output Formats (Oflazer, CoNLL-U, Apertium, UniMorph)](docs/output-formats.md)
+    + [Analysis Formatters (Oflazer, CoNLL-U, Apertium, UniMorph)](#analysis-formatters-oflazer-conll-u-apertium-unimorph)
     + [Stemming and Lemmatization Example](#stemming-and-lemmatization-example)
     + [Known Issues](#known-issues)
     + [Informal Turkish Words Analysis](#informal-turkish-words-analysis)
@@ -30,7 +30,7 @@ Zemberek provides morphological analysis, morphological ambiguity resolution and
     <dependency>
         <groupId>zemberek-nlp</groupId>
         <artifactId>zemberek-morphology</artifactId>
-        <version>0.20.1</version>
+        <version>0.21.0</version>
     </dependency>
  
 
@@ -281,6 +281,57 @@ For exporting morphological and sentence analyses into external research standar
 | | `Start` | Inceptive / go-ahead action (`-(y)Akoy`) | *gidikoy* / *okuyakoy* (`oku:Verb|yakoy:Start→Verb+Imp+A2sg`) |
 
 For additional background on Oflazer-style Turkish morphological tagsets, see [Chapter 7 of Oflazer et al.](https://research.sabanciuniv.edu/id/eprint/8521/1/3021800000064.pdf).
+
+### Analysis Formatters (Oflazer, CoNLL-U, Apertium, UniMorph)
+
+![Zemberek Web Demo — Analysis Formatters](../docs/demo-images/formatters.png)
+
+In addition to Zemberek's native `formatLong()` output, `AnalysisFormatters` and `zemberek.morphology.analysis.format` provide stateless formatters for major Turkish NLP and cross-linguistic standards:
+
+| Formatter | Example (`kitaplarımızdan`) | Example (`gidiyor`) |
+| :--- | :--- | :--- |
+| `AnalysisFormatters.DEFAULT` | `[kitap:Noun] kitap:Noun+lar:A3pl+ımız:P1pl+dan:Abl` | `[gitmek:Verb] gid:Verb+iyor:Prog1+A3sg` |
+| `AnalysisFormatters.SURFACE_SEQUENCE` | `kitap lar ımız dan` | `gid iyor` |
+| `AnalysisFormatters.CANONICAL_SURFACE_SEQUENCE` | `kitap lar ımız dan` | `git iyor` |
+| `AnalysisFormatters.LEIPZIG_INTERLINEAR` | `kitap-lar-ımız-dan	kitap-PL-POSS.1PL-ABL` | `gid-iyor	git-PROG` |
+| `AnalysisFormatters.OFLAZER_STRICT` (`METU_SABANCI`) | `kitap+Noun+A3pl+P1pl+Abl` | `git+Verb+Pos+Prog1+A3sg` |
+| `OflazerFormatter.starlangUpper()` | `kitap+NOUN+A3PL+P1PL+ABL` | `git+VERB+POS+PROG1+A3SG` |
+| `ConlluFormatter.bounDefault()` | `kitap	NOUN	_	Case=Abl\|Number=Plur\|Number[psor]=Plur\|Person=3\|Person[psor]=1` | `git	VERB	_	Aspect=Prog\|Number=Sing\|Person=3\|Polarity=Pos\|Tense=Pres` |
+| `AnalysisFormatters.APERTIUM_TURKIC` | `kitap<n><pl><px1pl><abl>` | `git<v><prog><p3><sg>` |
+| `AnalysisFormatters.UNIMORPH` | `kitap	kitaplarımızdan	N;ABL;PL;PSS1P` | `gitmek	gidiyor	V;IND;PRS;PROG;3;SG;POS;DECL` |
+
+#### Word-Level Formatting
+
+```java
+TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+SingleAnalysis analysis = morphology.analyze("kitaplarımızdan").getAnalysisResults().get(0);
+
+// Built-in standard & research formatters
+String oflazer   = AnalysisFormatters.OFLAZER_STRICT.format(analysis);       // METU-Sabancı
+String starlang  = OflazerFormatter.starlangUpper().format(analysis);        // KeNet / Starlang uppercase
+String sak       = OflazerFormatter.sak2008().format(analysis);              // Haşim Sak (2008)
+String oflazer94 = OflazerFormatter.oflazer94().format(analysis);            // Oflazer (1994)
+String apertium  = AnalysisFormatters.APERTIUM_TURKIC.format(analysis);      // Apertium pan-Turkic
+String unimorph  = AnalysisFormatters.UNIMORPH.format(analysis);             // UniMorph 3-column TSV
+String canonical = AnalysisFormatters.CANONICAL_SURFACE_SEQUENCE.format(analysis);
+String leipzig   = AnalysisFormatters.LEIPZIG_INTERLINEAR.format(analysis);
+```
+
+#### Sentence-Level Universal Dependencies v2 (`CoNLL-U`)
+
+`ConlluFormatter` exports disambiguated sentences to 10-column UD v2 CoNLL-U with automatic Multi-Word Token (`i-j`) splitting for bound copulas (`başlıyorlarmış -> başlıyorlar + mış`) and adnominal `-ki` (`evdeki -> evde + ki`):
+
+```java
+SentenceAnalysis sa = morphology.analyzeAndDisambiguate("Fakülteyi bitirenler göreve başlıyorlarmış.");
+
+// 10-column CoNLL-U text (UD_Turkish-BOUN default; also available: ConlluFormatter.imstDefault())
+String conllu = ConlluFormatter.bounDefault().formatSentence("1", sa);
+
+// Or structured records (ConlluSentence / ConlluToken / ConlluMwtSpan) for downstream parsing
+ConlluSentence sentence = ConlluFormatter.bounDefault().projectSentence("1", sa);
+```
+
+For full details on dialect profiles (`UD_TURKIC_BOUN` vs. `UD_IMST`, `OflazerFormatter` profiles, `MwtMode`, `UniMorphFormatter.BUNDLE_ONLY`) and documented differences between Zemberek and external tagsets, see [docs/output-formats.md](docs/output-formats.md).
 
 ### Stemming and Lemmatization Example
 
