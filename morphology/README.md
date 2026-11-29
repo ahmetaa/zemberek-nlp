@@ -30,7 +30,7 @@ Zemberek provides morphological analysis, morphological ambiguity resolution and
     <dependency>
         <groupId>zemberek-nlp</groupId>
         <artifactId>zemberek-morphology</artifactId>
-        <version>0.20.1</version>
+        <version>0.21.0</version>
     </dependency>
  
 
