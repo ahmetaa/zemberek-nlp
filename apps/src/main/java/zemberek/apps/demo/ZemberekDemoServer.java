@@ -13,20 +13,31 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import zemberek.core.turkish.PrimaryPos;
 import zemberek.dependency.DependencyNode;
 import zemberek.dependency.DependencyTree;
 import zemberek.dependency.TurkishDependencyParser;
 import zemberek.lm.compression.SmoothLm;
 import zemberek.morphology.TurkishMorphology;
+import zemberek.morphology.analysis.AnalysisFormatter;
+import zemberek.morphology.analysis.AnalysisFormatters;
 import zemberek.morphology.analysis.SentenceAnalysis;
 import zemberek.morphology.analysis.SentenceWordAnalysis;
 import zemberek.morphology.analysis.SingleAnalysis;
+import zemberek.morphology.analysis.format.ApertiumFormatter;
+import zemberek.morphology.analysis.format.ConlluFormatter;
 import zemberek.morphology.analysis.format.ConlluMwtSpan;
+import zemberek.morphology.analysis.format.OflazerFormatter;
 import zemberek.normalization.v2.SpanLatticePerceptronNormalizer;
 import zemberek.tokenization.Token;
 import zemberek.tokenization.TurkishSentenceExtractor;
@@ -60,6 +71,7 @@ public final class ZemberekDemoServer {
   private final NormalizationInspector normInspector;
   private final DeasciifierInspector deasciifierInspector;
   private final TurkishDependencyParser dependencyParser;
+  private final boolean hasPerceptron;
   private final Object engineLock = new Object();
 
   public ZemberekDemoServer(
@@ -75,6 +87,7 @@ public final class ZemberekDemoServer {
     this.normInspector = new NormalizationInspector(perceptron);
     this.deasciifierInspector = new DeasciifierInspector(morphology);
     this.dependencyParser = dependencyParser;
+    this.hasPerceptron = perceptron != null;
   }
 
   private static TurkishDependencyParser tryLoadDefaultDependencyParser(
@@ -86,15 +99,98 @@ public final class ZemberekDemoServer {
     }
   }
 
+  public record MorphFormatMeta(String id, String label, String description) {}
+
   public record ServerInfoResponse(
       String version,
       boolean hasZemberekHead,
-      List<DeasciifierInspector.DeasciifierEngineMeta> deasciifiers) {}
+      List<DeasciifierInspector.DeasciifierEngineMeta> deasciifiers,
+      List<MorphFormatMeta> morphFormats) {}
+
+  public record MorphFormatValueDto(
+      String id, String label, String best, List<String> alts) {}
 
   public record MorphWordDto(
-      String surface, String bestPos, String bestFormatted, List<String> altParses) {}
+      String surface,
+      String lemma,
+      String bestPos,
+      boolean unknown,
+      int parseCount,
+      String bestFormatted,
+      List<String> altParses,
+      List<MorphFormatValueDto> formats) {}
 
-  public record MorphResponse(double latencyMs, List<MorphWordDto> words) {}
+  public record MorphExportDto(String id, String label, String hint, String content) {}
+
+  public record MorphResponse(
+      double latencyMs,
+      int sentenceCount,
+      int tokenCount,
+      int ambiguousCount,
+      List<String> selectedFormats,
+      List<MorphWordDto> words,
+      List<MorphExportDto> exports) {}
+
+  private record MorphFormatterEntry(MorphFormatMeta meta, AnalysisFormatter formatter) {}
+
+  private static final ConlluFormatter CONLLU_BOUN = ConlluFormatter.bounDefault();
+  private static final ConlluFormatter CONLLU_IMST = ConlluFormatter.imstDefault();
+
+  private static final Map<String, MorphFormatterEntry> MORPH_FORMATTERS = buildMorphFormatters();
+
+  private static Map<String, MorphFormatterEntry> buildMorphFormatters() {
+    Map<String, MorphFormatterEntry> m = new LinkedHashMap<>();
+    addFormat(m, "zemberek", "Zemberek (Default)",
+        "Dictionary lemma + surface allomorphs & morpheme IDs with | and → derivation boundaries",
+        AnalysisFormatters.DEFAULT);
+    addFormat(m, "zemberek_lexical", "Zemberek Lexical",
+        "Dictionary lemma + lexical morpheme tags without surface allomorphs",
+        AnalysisFormatters.DEFAULT_LEXICAL);
+    addFormat(m, "oflazer_metu", "Oflazer (METU-Sabancı)",
+        "Strict Oflazer / METU-Sabancı IG format (+Pnon/+Nom, +Pos polarity, ^DB+ splits)",
+        AnalysisFormatters.OFLAZER_STRICT);
+    addFormat(m, "oflazer_94", "Oflazer (1994)",
+        "Classic Oflazer-94 tagset (Adverb label, 3-participle folding, copula IG split)",
+        OflazerFormatter.oflazer94());
+    addFormat(m, "sak_2008", "Sak (2008)",
+        "Haşim Sak disambiguator profile (lowercase roots, flat compound tenses)",
+        OflazerFormatter.sak2008());
+    addFormat(m, "starlang_upper", "Starlang / KeNet",
+        "Uppercase Oflazer tags compatible with KeNet WordNet, Turkish PropBank & FrameNet",
+        OflazerFormatter.starlangUpper());
+    addFormat(m, "conllu_boun", "CoNLL-U (UD BOUN)",
+        "Universal Dependencies v2 (UD_Turkish-BOUN / UD Turkic Harmonized) with MWT splitting",
+        CONLLU_BOUN);
+    addFormat(m, "conllu_imst", "CoNLL-U (UD IMST)",
+        "Universal Dependencies v2 (UD_Turkish-IMST profile) with MWT splitting",
+        CONLLU_IMST);
+    addFormat(m, "apertium", "Apertium Turkic",
+        "Pan-Turkic Apertium tagset & ^surface/analysis$ lexical stream (apertium-tur)",
+        ApertiumFormatter.INSTANCE);
+    addFormat(m, "unimorph", "UniMorph",
+        "SIGMORPHON / unimorph/tur 3-column TSV schema (lemma, surface, feature bundle)",
+        AnalysisFormatters.UNIMORPH);
+    addFormat(m, "canonical_surface", "Canonical Stem + Suffixes",
+        "De-mutated dictionary stem + surface suffix sequence for subword/LLM pre-tokenization",
+        AnalysisFormatters.CANONICAL_SURFACE_SEQUENCE);
+    addFormat(m, "leipzig", "Leipzig Gloss",
+        "Two-tier Leipzig Glossing Rules interlinear segmentation & grammatical gloss",
+        AnalysisFormatters.LEIPZIG_INTERLINEAR);
+    return Collections.unmodifiableMap(m);
+  }
+
+  private static void addFormat(
+      Map<String, MorphFormatterEntry> map,
+      String id,
+      String label,
+      String description,
+      AnalysisFormatter formatter) {
+    map.put(id, new MorphFormatterEntry(new MorphFormatMeta(id, label, description), formatter));
+  }
+
+  public static List<MorphFormatMeta> morphFormatMetadata() {
+    return MORPH_FORMATTERS.values().stream().map(MorphFormatterEntry::meta).toList();
+  }
 
   public record DependencyNodeDto(
       int id,
@@ -130,6 +226,8 @@ public final class ZemberekDemoServer {
       String text, String engine, Boolean inspect, Boolean compareAll) {}
 
   private record DeasciifyRequest(String text, String engine, Boolean compareAll) {}
+
+  public record MorphRequest(String text, List<String> formats) {}
 
   private record TextRequest(String text) {}
 
@@ -191,7 +289,7 @@ public final class ZemberekDemoServer {
     server.createContext(
         "/api/deasciify", ex -> handlePost(ex, DeasciifyRequest.class, this::runDeasciify));
     server.createContext(
-        "/api/morphology", ex -> handlePost(ex, TextRequest.class, this::runMorphology));
+        "/api/morphology", ex -> handlePost(ex, MorphRequest.class, this::runMorphology));
     server.createContext(
         "/api/dependency", ex -> handlePost(ex, TextRequest.class, this::runDependency));
     server.createContext(
@@ -216,8 +314,10 @@ public final class ZemberekDemoServer {
 
   public void warmup() {
     synchronized (engineLock) {
-      normInspector.normalizeAndInspect(
-          "yarın bende gelicem ama saat 7 de orda olurmusun", "perceptron", true, true);
+      if (hasPerceptron) {
+        normInspector.normalizeAndInspect(
+            "yarın bende gelicem ama saat 7 de orda olurmusun", "perceptron", true, true);
+      }
       deasciifierInspector.warmup();
       morphology.analyzeAndDisambiguate("Yarın ben de geleceğim.");
       if (dependencyParser != null) {
@@ -235,7 +335,10 @@ public final class ZemberekDemoServer {
         ex,
         200,
         new ServerInfoResponse(
-            "v2.4", normInspector.hasZemberekHead(), DeasciifierInspector.engineMetadata()));
+            "v2.4",
+            normInspector.hasZemberekHead(),
+            DeasciifierInspector.engineMetadata(),
+            morphFormatMetadata()));
   }
 
   private Object runNormalize(NormalizeRequest req) {
@@ -257,12 +360,18 @@ public final class ZemberekDemoServer {
     }
   }
 
-  private MorphResponse runMorphology(TextRequest req) {
-    String text = clampText(req.text(), 5_000).trim();
+  public MorphResponse runMorphology(MorphRequest req) {
+    String text = clampText(req == null ? null : req.text(), 5_000).trim();
+    List<MorphFormatterEntry> activeEntries =
+        resolveMorphFormatters(req == null ? null : req.formats());
+    List<String> selectedIds = activeEntries.stream().map(e -> e.meta().id()).toList();
     if (text.isEmpty()) {
-      return new MorphResponse(0.0, List.of());
+      return new MorphResponse(0.0, 0, 0, 0, selectedIds, List.of(), List.of());
     }
+
     List<MorphWordDto> words = new ArrayList<>();
+    List<SentenceAnalysis> sentenceAnalyses = new ArrayList<>();
+    int ambiguousCount = 0;
     long t0 = System.nanoTime();
     synchronized (engineLock) {
       List<String> sents = TurkishSentenceExtractor.DEFAULT.fromParagraph(text);
@@ -274,24 +383,214 @@ public final class ZemberekDemoServer {
           continue;
         }
         SentenceAnalysis sa = morphology.analyzeAndDisambiguate(s);
+        sentenceAnalyses.add(sa);
         for (SentenceWordAnalysis swa : sa.getWordAnalyses()) {
           SingleAnalysis best = swa.getBestAnalysis();
-          List<String> altParses = new ArrayList<>();
+          int parseCount = swa.getWordAnalysis().analysisCount();
+          if (parseCount > 1) {
+            ambiguousCount++;
+          }
+          String surface = swa.getWordAnalysis().getInput();
+          String lemma = best.isUnknown() ? surface : best.getDictionaryItem().lemma;
+          String defaultBest = best.formatLong();
+          List<String> defaultAlts = new ArrayList<>();
           for (SingleAnalysis ca : swa.getWordAnalysis()) {
             if (!ca.equals(best)) {
-              altParses.add(ca.formatLong());
+              defaultAlts.add(ca.formatLong());
             }
           }
+
+          List<MorphFormatValueDto> formatValues = new ArrayList<>(activeEntries.size());
+          for (MorphFormatterEntry entry : activeEntries) {
+            String fmtBest = entry.formatter().format(best);
+            Set<String> seenAlts = new LinkedHashSet<>();
+            for (SingleAnalysis ca : swa.getWordAnalysis()) {
+              if (!ca.equals(best)) {
+                String fmtAlt = entry.formatter().format(ca);
+                if (!fmtAlt.equals(fmtBest)) {
+                  seenAlts.add(fmtAlt);
+                }
+              }
+            }
+            formatValues.add(
+                new MorphFormatValueDto(
+                    entry.meta().id(), entry.meta().label(), fmtBest, List.copyOf(seenAlts)));
+          }
+
           words.add(
               new MorphWordDto(
-                  swa.getWordAnalysis().getInput(),
+                  surface,
+                  lemma,
                   best.getPos().shortForm,
-                  best.formatLong(),
-                  altParses));
+                  best.isUnknown(),
+                  parseCount,
+                  defaultBest,
+                  defaultAlts,
+                  formatValues));
         }
       }
     }
-    return new MorphResponse(roundMs((System.nanoTime() - t0) / 1e6), words);
+
+    List<MorphExportDto> exports = buildMorphExports(sentenceAnalyses, activeEntries);
+    return new MorphResponse(
+        roundMs((System.nanoTime() - t0) / 1e6),
+        sentenceAnalyses.size(),
+        words.size(),
+        ambiguousCount,
+        selectedIds,
+        words,
+        exports);
+  }
+
+  private static List<MorphFormatterEntry> resolveMorphFormatters(List<String> requested) {
+    if (requested == null || requested.isEmpty()) {
+      return List.of(MORPH_FORMATTERS.get("zemberek"));
+    }
+    List<MorphFormatterEntry> resolved = new ArrayList<>(requested.size());
+    Set<String> seen = new LinkedHashSet<>();
+    for (String rawId : requested) {
+      if (rawId == null) {
+        continue;
+      }
+      String key = rawId.trim().toLowerCase(Locale.ROOT);
+      MorphFormatterEntry entry = MORPH_FORMATTERS.get(key);
+      if (entry != null && seen.add(key)) {
+        resolved.add(entry);
+      }
+    }
+    if (resolved.isEmpty()) {
+      return List.of(MORPH_FORMATTERS.get("zemberek"));
+    }
+    return resolved;
+  }
+
+  private static List<MorphExportDto> buildMorphExports(
+      List<SentenceAnalysis> sentences, List<MorphFormatterEntry> activeEntries) {
+    if (sentences.isEmpty()) {
+      return List.of();
+    }
+    List<MorphExportDto> exports = new ArrayList<>(activeEntries.size());
+    for (MorphFormatterEntry entry : activeEntries) {
+      AnalysisFormatter fmt = entry.formatter();
+      MorphExportDto dto =
+          switch (entry.meta().id()) {
+            case "conllu_boun" ->
+                new MorphExportDto(
+                    "conllu_boun",
+                    entry.meta().label(),
+                    "10-column Universal Dependencies v2 (UD_Turkish-BOUN, autonomous MWT splitting)",
+                    CONLLU_BOUN.formatSentences(sentences).trim());
+            case "conllu_imst" ->
+                new MorphExportDto(
+                    "conllu_imst",
+                    entry.meta().label(),
+                    "10-column Universal Dependencies v2 (UD_Turkish-IMST, autonomous MWT splitting)",
+                    CONLLU_IMST.formatSentences(sentences).trim());
+            case "apertium" ->
+                new MorphExportDto(
+                    "apertium",
+                    entry.meta().label(),
+                    "Apertium lexical stream (^surface/disambiguated$)",
+                    sentences.stream()
+                        .map(ApertiumFormatter.INSTANCE::formatSentenceStream)
+                        .collect(Collectors.joining("\n")));
+            case "unimorph" ->
+                new MorphExportDto(
+                    "unimorph",
+                    entry.meta().label(),
+                    "3-column SIGMORPHON / unimorph/tur TSV (lemma, surface, feature bundle)",
+                    formatUnimorphExport(sentences, fmt));
+            case "canonical_surface" ->
+                new MorphExportDto(
+                    "canonical_surface",
+                    entry.meta().label(),
+                    "Pre-tokenized sentence lines (canonical stem + surface suffix allomorphs)",
+                    sentences.stream()
+                        .map(
+                            sa ->
+                                sa.getWordAnalyses().stream()
+                                    .map(w -> fmt.format(w.getBestAnalysis()))
+                                    .collect(Collectors.joining(" ")))
+                        .collect(Collectors.joining("\n")));
+            case "leipzig" ->
+                new MorphExportDto(
+                    "leipzig",
+                    entry.meta().label(),
+                    "Aligned two-tier Leipzig Glossing Rules interlinear rows",
+                    formatLeipzigExport(sentences, fmt));
+            default ->
+                new MorphExportDto(
+                    entry.meta().id(),
+                    entry.meta().label(),
+                    "Tab-separated token & disambiguated analysis (surface\\tanalysis)",
+                    sentences.stream()
+                        .map(
+                            sa ->
+                                sa.getWordAnalyses().stream()
+                                    .map(
+                                        w ->
+                                            w.getWordAnalysis().getInput()
+                                                + '\t'
+                                                + fmt.format(w.getBestAnalysis()))
+                                    .collect(Collectors.joining("\n")))
+                        .collect(Collectors.joining("\n\n")));
+          };
+      exports.add(dto);
+    }
+    return exports;
+  }
+
+  private static String formatUnimorphExport(
+      List<SentenceAnalysis> sentences, AnalysisFormatter fmt) {
+    return sentences.stream()
+        .map(
+            sa -> {
+              List<String> rows =
+                  sa.getWordAnalyses().stream()
+                      .map(SentenceWordAnalysis::getBestAnalysis)
+                      .filter(
+                          b ->
+                              b.isUnknown()
+                                  || b.getDictionaryItem().primaryPos != PrimaryPos.Punctuation)
+                      .map(fmt::format)
+                      .toList();
+              if (rows.isEmpty()) {
+                rows =
+                    sa.getWordAnalyses().stream()
+                        .map(w -> fmt.format(w.getBestAnalysis()))
+                        .toList();
+              }
+              return String.join("\n", rows);
+            })
+        .collect(Collectors.joining("\n\n"));
+  }
+
+  private static String formatLeipzigExport(
+      List<SentenceAnalysis> sentences, AnalysisFormatter fmt) {
+    return sentences.stream()
+        .map(
+            sa -> {
+              StringBuilder surfTier = new StringBuilder();
+              StringBuilder glossTier = new StringBuilder();
+              List<SentenceWordAnalysis> words = sa.getWordAnalyses();
+              for (int i = 0; i < words.size(); i++) {
+                String raw = fmt.format(words.get(i).getBestAnalysis());
+                int tab = raw.indexOf('\t');
+                String s = tab >= 0 ? raw.substring(0, tab) : raw;
+                String g = tab >= 0 ? raw.substring(tab + 1) : raw;
+                int w = Math.max(s.length(), g.length());
+                if (i > 0) {
+                  surfTier.append("  ");
+                  glossTier.append("  ");
+                }
+                surfTier.append(s).append(" ".repeat(w - s.length()));
+                glossTier.append(g).append(" ".repeat(w - g.length()));
+              }
+              return surfTier.toString().stripTrailing()
+                  + '\n'
+                  + glossTier.toString().stripTrailing();
+            })
+        .collect(Collectors.joining("\n\n"));
   }
 
   private DependencyResponse runDependency(TextRequest req) {

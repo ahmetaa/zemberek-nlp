@@ -761,6 +761,19 @@ code {
 
 .mono { font-family: var(--font-mono); }
 
+/* Visually hidden utility (accessible to screen readers) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
 /* Morphology & Tokenizer Tabs */
 .single-textarea {
   width: 100%;
@@ -770,32 +783,264 @@ code {
   background: var(--surface-subtle);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: max(1rem, 15px);
   padding: 11px 13px;
   resize: vertical;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
-.morph-results { display: grid; gap: 8px; }
+.morph-format-fieldset {
+  margin: 0 0 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  min-inline-size: 0;
+}
+
+.morph-format-legend {
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.morph-format-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.morph-format-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.morph-format-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.morph-fmt-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-block-size: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+
+@media (pointer: coarse) {
+  .morph-fmt-option {
+    min-block-size: 44px;
+    padding: 6px 12px;
+  }
+}
+
+.morph-fmt-option input[type="checkbox"] {
+  accent-color: var(--accent);
+  inline-size: 1.05em;
+  aspect-ratio: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.morph-fmt-option input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.morph-fmt-option label {
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.morph-fmt-option:has(input:checked),
+.morph-fmt-option.is-checked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .morph-fmt-option:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+}
+
+.morph-view-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.toggle-chip label {
+  cursor: pointer;
+}
+
+.morph-results { display: grid; gap: 9px; }
 
 .morph-card {
   padding: 10px 13px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
+}
+
+.morph-card.is-unknown {
+  border-left: 3px solid var(--amber);
 }
 
 .morph-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 4px;
 }
 
 .morph-word { font-weight: 700; font-size: 14.5px; }
-.morph-best { font-family: var(--font-mono); font-size: 12.5px; color: var(--green); }
-.morph-alts { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.morph-lemma { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
+.morph-ambig-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+.morph-best { font-family: var(--font-mono); font-size: 12.5px; color: var(--green); word-break: break-word; }
+.morph-alts { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); margin-top: 4px; word-break: break-word; }
+
+/* Multi-format rows inside each MorphWordCard */
+.morph-fmt-rows {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.morph-fmt-row {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 720px) {
+  .morph-fmt-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+.morph-fmt-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.morph-fmt-body {
+  min-inline-size: 0;
+}
+
+.morph-tab-cols {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.morph-col-cell {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--green);
+}
+
+.morph-export-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.morph-export-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.morph-export-card {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.morph-export-header {
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.morph-export-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.morph-export-hint {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  margin-left: 6px;
+}
+
+.morph-export-pre {
+  margin: 0;
+  padding: 10px 13px;
+  max-block-size: 280px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--surface);
+  white-space: pre;
+  tab-size: 14;
+}
 
 .tok-sentences { margin-bottom: 12px; display: grid; gap: 6px; }
 
