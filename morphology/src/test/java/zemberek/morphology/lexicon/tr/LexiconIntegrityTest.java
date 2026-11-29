@@ -168,4 +168,26 @@ public class LexiconIntegrityTest {
       Assert.assertTrue("Expected lexical ProperNoun parse for: " + form, hasProperNoun);
     }
   }
+
+  @Test
+  public void turkishPortsAndDistrictsShouldParseAsProperNouns() {
+    TurkishMorphology morph = TurkishMorphology.createWithDefaults();
+    String[] forms = {
+        "Autoport'tan", "Autoport'a",
+        "Kumport'tan", "Kumport'a",
+        "Limaş'ta", "Limaş'tan",
+        "Mardaş'tan", "Mardaş'a",
+        "Marmaraereğlisi", "Marmaraereğlisi'ne", "Marmaraereğlisi'nde", "Marmaraereğlisi'nden",
+        "Marport'a", "Marport'tan",
+        "Poliport'ta", "Poliport'a",
+        "Yılport'tan", "Yılport'a",
+        "Kahramankazan'dan"
+    };
+    for (String form : forms) {
+      boolean hasProperNoun = morph.analyze(form).getAnalysisResults().stream()
+          .anyMatch(sa -> !sa.isUnknown() && !sa.isRuntime()
+              && sa.getDictionaryItem().secondaryPos == zemberek.core.turkish.SecondaryPos.ProperNoun);
+      Assert.assertTrue("Expected lexical ProperNoun parse for: " + form, hasProperNoun);
+    }
+  }
 }
