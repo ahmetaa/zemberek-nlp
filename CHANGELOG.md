@@ -30,7 +30,6 @@ Zemberek `0.21.0` introduces a **pure-Java Turkish Universal Dependencies v2 dep
 
 ### Contributors
 
-Thanks to everyone who contributed to `0.21.0`:
 - [@ahmetaa](https://github.com/ahmetaa)
 - [@mdakin](https://github.com/mdakin)
 - [@espindl](https://github.com/espindl)
