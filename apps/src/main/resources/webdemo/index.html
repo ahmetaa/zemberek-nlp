@@ -27,6 +27,9 @@
         <button class="tab-btn" data-tab="dependency" role="tab" aria-selected="false">
           Dependency Tree
         </button>
+        <button class="tab-btn" data-tab="ner" role="tab" aria-selected="false">
+          Named Entities
+        </button>
         <button class="tab-btn" data-tab="tokenization" role="tab" aria-selected="false">
           Tokenizer
         </button>
@@ -435,7 +438,68 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 5: TOKENIZATION ==================== -->
+    <!-- ==================== TAB 5: NAMED ENTITIES ==================== -->
+    <section id="tab-ner" class="tab-panel">
+      <div class="presets-row">
+        <span class="presets-label">Examples:</span>
+        <div id="nerPresetButtons" class="preset-chips"></div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">Turkish Named Entity Recognition (Neural IDCNN-CRF + Structured)</h3>
+            <p class="panel-subtitle">
+              Live pure-Java recognition via <code>TurkishNer</code> (4.55 MB INT8 <code>ZNER</code> v1 IDCNN-CRF + deterministic <code>StructuredEntityDetector</code>).
+            </p>
+          </div>
+          <div class="io-actions">
+            <span id="nerLatencyBadge" class="latency-pill">0.00 ms</span>
+            <span id="nerStatsBadge" class="edits-pill">0 entities</span>
+            <button id="nerToMorphBtn" class="btn-ghost" type="button" title="Analyze text in Morphology tab">
+              Morph →
+            </button>
+            <button id="nerToDepBtn" class="btn-ghost" type="button" title="Parse text in Dependency Tree tab">
+              Deps →
+            </button>
+            <button id="clearNerBtn" class="btn-ghost" type="button">Clear</button>
+            <button id="copyNerJsonBtn" class="btn-primary-sm" type="button">Copy JSON</button>
+          </div>
+        </div>
+
+        <textarea
+          id="nerInput"
+          class="single-textarea"
+          spellcheck="false"
+          placeholder="Type one or more Turkish sentences with people, organizations, locations, dates, times, prices, percentages, URLs, or emails..."
+        ></textarea>
+
+        <div class="dep-toolbar">
+          <div class="ner-legend">
+            <span class="ner-legend-pill ner-type-PER">PER</span>
+            <span class="ner-legend-pill ner-type-ORG">ORG</span>
+            <span class="ner-legend-pill ner-type-LOC">LOC</span>
+            <span class="ner-legend-pill ner-type-DATE">DATE</span>
+            <span class="ner-legend-pill ner-type-TIME">TIME</span>
+            <span class="ner-legend-pill ner-type-MONEY">MONEY</span>
+            <span class="ner-legend-pill ner-type-PERCENT">PERCENT</span>
+            <span class="ner-legend-pill ner-type-URL">URL</span>
+            <span class="ner-legend-pill ner-type-EMAIL">EMAIL</span>
+          </div>
+          <div class="io-actions">
+            <label class="toggle-chip" title="Detect deterministic structured entities (DATE, TIME, MONEY, PERCENT, URL, EMAIL) alongside neural PER/ORG/LOC">
+              <input type="checkbox" id="nerStructuredToggle" checked />
+              <span>Structured entities</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="nerAnnotated" class="ner-annotated-wrap"></div>
+        <div id="nerTableWrap" class="ner-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: TOKENIZATION ==================== -->
     <section id="tab-tokenization" class="tab-panel">
       <div class="panel-card">
         <div class="panel-header">

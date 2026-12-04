@@ -1430,3 +1430,119 @@ code {
   white-space: pre;
 }
 
+/* ==================== NAMED ENTITIES TAB ==================== */
+.ner-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ner-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid transparent;
+}
+
+.ner-annotated-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ner-sent-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.ner-sent-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  margin-bottom: 6px;
+}
+
+.ner-sent-body {
+  font-size: 16px;
+  line-height: 2.05;
+  color: var(--text);
+  word-wrap: break-word;
+}
+
+.ner-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 7px 2px 7px;
+  margin: 0 2px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  cursor: default;
+}
+
+.ner-chip-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+/* Entity category colors */
+.ner-type-PER     { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ner-type-ORG     { background: var(--violet-soft); color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+.ner-type-LOC     { background: var(--green-soft);  color: var(--green);  border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.ner-type-DATE    { background: var(--amber-soft);  color: var(--amber);  border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.ner-type-TIME    { background: var(--amber-soft);  color: var(--amber);  border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.ner-type-MONEY   { background: var(--green-soft);  color: var(--green);  border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+.ner-type-PERCENT { background: var(--red-soft);    color: var(--red);    border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.ner-type-URL     { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ner-type-EMAIL   { background: var(--violet-soft); color: var(--violet); border-color: color-mix(in srgb, var(--violet) 35%, transparent); }
+.ner-type-EVENT,
+.ner-type-PRODUCT,
+.ner-type-WORK_OF_ART,
+.ner-type-MISC    { background: var(--surface); color: var(--text-muted); border-color: var(--border-strong); }
+
+.ner-chip .ner-chip-text {
+  color: var(--text);
+}
+
+.ner-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+}
+
+.ner-src-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ner-src-neural {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ner-src-structured {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+
