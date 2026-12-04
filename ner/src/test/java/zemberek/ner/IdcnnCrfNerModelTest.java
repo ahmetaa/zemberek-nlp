@@ -112,7 +112,7 @@ public class IdcnnCrfNerModelTest {
       EntityRecognitionResult result = ner.recognize(sentence);
       assertNotNull(result);
       assertEquals(feats.size(), result.tokens().size());
-      assertFalse(result.structuredEntities().isEmpty());
+      assertFalse(result.entities().isEmpty());
 
       NerSentence legacy = ner.findNamedEntities(sentence);
       assertEquals(feats.size(), legacy.tokens.size());
@@ -128,11 +128,23 @@ public class IdcnnCrfNerModelTest {
       assertEquals(1, sRes.entitiesOfType("MONEY").size());
       assertEquals(1, sRes.entitiesOfType("PERCENT").size());
 
-      // Pre-tokenized input
+      // Pre-tokenized input & NerSentence normalization parity
       EntityRecognitionResult tokRes =
-          ner.withStructuredEntities(false).recognizeFromTokens(List.of("Ahmet", "Ankara'da", "."));
+          ner.withStructuredEntities(false).recognizeFromTokens(List.of("Ahmet", "500", "."));
       assertEquals(3, tokRes.tokens().size());
       assertTrue(tokRes.structuredEntities().isEmpty());
+      NerSentence legacyTok = tokRes.toNerSentence();
+      assertEquals(NerDataSet.normalizeForNer("Ahmet"), legacyTok.tokens.get(0).getNormalized());
+      assertEquals(NerDataSet.normalizeForNer("500"), legacyTok.tokens.get(1).getNormalized());
+
+      NerSentence overloadRes = ner.findNamedEntities("Ahmet Ankara'da .", List.of("Ahmet", "Ankara'da", "."));
+      assertEquals(3, overloadRes.tokens.size());
+      assertEquals(NerDataSet.normalizeForNer("Ankara'da"), overloadRes.tokens.get(1).getNormalized());
+
+      // Emoji / supplementary Unicode round-trip (must not throw UTFDataFormatException)
+      List<NerFeatureExtractor.NerTokenFeatures> emojiFeats =
+          extractor.extract("Ahmet 😀 Ankara'da!");
+      assertEquals(emojiFeats.size(), loadedInt8.predictTags(emojiFeats).size());
     } finally {
       Files.deleteIfExists(fp32Path);
       Files.deleteIfExists(int8GzPath);
@@ -156,13 +168,13 @@ public class IdcnnCrfNerModelTest {
         32, // hiddenDim
         dilations);
 
-    String[] lemmaVocab = {"<PAD>", "<UNK>", "ahmet", "ankara", "odtü", "cahit", "arf"};
-    String[] wordVocab = {"<PAD>", "<UNK>", "ahmet", "ankara'da", "odtü'de", "500", "tl"};
+    String[] lemmaVocab = {"<PAD>", "<UNK>", "ahmet", "ankara", "odtü", "cahit", "arf", "😀"};
+    String[] wordVocab = {"<PAD>", "<UNK>", "ahmet", "ankara'da", "odtü'de", "500", "tl", "😀"};
     String[] charVocab = {
-        "<PAD>", "<UNK>", "A", "a", "h", "m", "e", "t", "O", "D", "T", "Ü", "'", "d", "k", "r", "ı"
+        "<PAD>", "<UNK>", "A", "a", "h", "m", "e", "t", "O", "D", "T", "Ü", "'", "d", "k", "r", "ı", "’", "₺"
     };
     String[] posVocab = {"<UNK>", "Noun", "Verb", "Adj", "Num", "Punc"};
-    String[] secPosVocab = {"<UNK>", "None", "Prop", "Abbr", "Card"};
+    String[] secPosVocab = {"<UNK>", "None", "Prop", "Abbrv", "Card"};
     String[] caseVocab = {"<UNK>", "None", "Nom", "Dat", "Loc", "Abl", "Gen", "Acc", "Ins"};
     String[] tagVocab = {
         "O",

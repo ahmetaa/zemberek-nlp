@@ -115,11 +115,22 @@ public final class NerFeatureExtractor {
         offset++;
       }
       int start = offset;
-      int end = word.isEmpty() ? start : start + word.length() - 1;
-      Token.Type type = classifySingleTokenType(word);
-      Token token = new Token(word, type, start, end);
+      int end = word.isEmpty() ? start - 1 : start + word.length() - 1;
+      List<Token> subTokens = word.isEmpty() ? List.of() : tokenizer.tokenize(word);
+      Token token;
+      WordAnalysis wa;
+      if (subTokens.size() == 1) {
+        token = new Token(word, subTokens.get(0).type, start, end);
+        wa = morphology.analyze(token);
+      } else if (subTokens.size() > 1 && firstApostropheIndex(word) >= 0 && !word.contains(" ")) {
+        token = new Token(word, Token.Type.WordAlphanumerical, start, end);
+        wa = morphology.analyze(token);
+      } else {
+        token = new Token(word, Token.Type.Word, start, end);
+        wa = new WordAnalysis(word, word, List.of());
+      }
       tokens.add(token);
-      wordAnalyses.add(morphology.analyze(word));
+      wordAnalyses.add(wa);
       joined.append(word);
       offset += word.length();
     }
@@ -141,14 +152,6 @@ public final class NerFeatureExtractor {
     return result;
   }
 
-  private Token.Type classifySingleTokenType(String word) {
-    List<Token> toks = tokenizer.tokenize(word);
-    if (toks.size() == 1) {
-      return toks.get(0).type;
-    }
-    return Token.Type.Word;
-  }
-
   private static NerTokenFeatures buildTokenFeatures(Token token, SentenceWordAnalysis swa) {
     String surface = token.content;
     String wordLower = surface.toLowerCase(Turkish.LOCALE);
@@ -157,9 +160,54 @@ public final class NerFeatureExtractor {
 
     String lemmaLower = extractLemmaLower(surface, wordLower, best);
     int shapeId = computeShapeId(surface, token.type);
-    String pos = best.getPos().shortForm;
+
+    // Single allocation-free backward scan over the last inflectional group to extract both
+    // PrimaryPos and nominal Case (avoids 2 MorphemeGroup + 2 SubList allocations per token).
+    PrimaryPos lastPos = PrimaryPos.Unknown;
+    String caseTag = "None";
+    if (!best.isUnknown()) {
+      List<SingleAnalysis.MorphemeData> morphemes = best.getMorphemeDataList();
+      boolean foundCase = false;
+      for (int i = morphemes.size() - 1; i >= 0; i--) {
+        Morpheme m = morphemes.get(i).morpheme;
+        if (m.pos != null && m.pos != PrimaryPos.Unknown) {
+          lastPos = m.pos;
+        }
+        if (!foundCase) {
+          if (m == TurkishMorphotactics.dat) {
+            caseTag = "Dat";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.loc) {
+            caseTag = "Loc";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.abl) {
+            caseTag = "Abl";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.gen) {
+            caseTag = "Gen";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.acc) {
+            caseTag = "Acc";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.ins) {
+            caseTag = "Ins";
+            foundCase = true;
+          } else if (m == TurkishMorphotactics.equ) {
+            caseTag = "Equ";
+            foundCase = true;
+          }
+        }
+        if (m.derivational) {
+          break;
+        }
+      }
+      if (!foundCase && (lastPos == PrimaryPos.Noun || lastPos == PrimaryPos.Pronoun)) {
+        caseTag = "Nom";
+      }
+    }
+
+    String pos = lastPos.shortForm;
     String secPos = best.getDictionaryItem().secondaryPos.shortForm;
-    String caseTag = extractCaseTag(best);
     int lexHintId = computeLexHintId(surface, best, all);
 
     return new NerTokenFeatures(
@@ -178,37 +226,6 @@ public final class NerFeatureExtractor {
     return wordLower;
   }
 
-  private static String extractCaseTag(SingleAnalysis best) {
-    if (best.isUnknown()) {
-      return "None";
-    }
-    SingleAnalysis.MorphemeGroup lastGroup = best.getLastGroup();
-    List<SingleAnalysis.MorphemeData> morphemes = lastGroup.getMorphemes();
-    for (int i = morphemes.size() - 1; i >= 0; i--) {
-      Morpheme m = morphemes.get(i).morpheme;
-      if (m == TurkishMorphotactics.dat) {
-        return "Dat";
-      } else if (m == TurkishMorphotactics.loc) {
-        return "Loc";
-      } else if (m == TurkishMorphotactics.abl) {
-        return "Abl";
-      } else if (m == TurkishMorphotactics.gen) {
-        return "Gen";
-      } else if (m == TurkishMorphotactics.acc) {
-        return "Acc";
-      } else if (m == TurkishMorphotactics.ins) {
-        return "Ins";
-      } else if (m == TurkishMorphotactics.equ) {
-        return "Equ";
-      }
-    }
-    PrimaryPos pos = lastGroup.getPos();
-    if (pos == PrimaryPos.Noun || pos == PrimaryPos.Pronoun) {
-      return "Nom";
-    }
-    return "None";
-  }
-
   private static int computeLexHintId(String surface, SingleAnalysis best, WordAnalysis all) {
     int mask = 0;
     if (firstApostropheIndex(surface) > 0) {
@@ -220,7 +237,7 @@ public final class NerFeatureExtractor {
           SecondaryPos sp = candidate.getDictionaryItem().secondaryPos;
           if (sp == SecondaryPos.ProperNoun) {
             mask |= HINT_KNOWN_PROPER;
-          } else if (sp == SecondaryPos.Abbreviation) {
+          } else if (sp == SecondaryPos.Abbreviation || sp == SecondaryPos.RegularAbbreviation) {
             mask |= HINT_KNOWN_ABBR;
           }
         }

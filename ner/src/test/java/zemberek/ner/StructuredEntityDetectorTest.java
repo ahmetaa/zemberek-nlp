@@ -97,6 +97,39 @@ public class StructuredEntityDetectorTest {
     assertTrue(merged.get(0).structured());
   }
 
+  @Test
+  public void singleTokenStructuredSpansBeatSingleTokenNeuralMisclassifications() {
+    String sentence =
+        "15.03.2026 saat 14.30'da %25 indirimle 100TL'lik, 250tl'ye ve 500€'ya ürün satıldı, oran % 2,4.";
+    List<Token> tokens = TurkishTokenizer.DEFAULT.tokenize(sentence);
+    List<EntitySpan> structured = detector.detect(sentence, tokens);
+
+    assertHasEntity(structured, "DATE", "15.03.2026");
+    assertHasEntity(structured, "TIME", "14.30'da");
+    assertHasEntity(structured, "PERCENT", "%25");
+    assertHasEntity(structured, "MONEY", "100TL'lik");
+    assertHasEntity(structured, "MONEY", "250tl'ye");
+    assertHasEntity(structured, "MONEY", "500€");
+    assertHasEntity(structured, "PERCENT", "% 2,4");
+
+    // Simulate single-token neural false positives overlapping 15.03.2026 and 100TL'lik
+    EntitySpan dateSpan = structured.stream().filter(s -> s.type().equals("DATE")).findFirst().orElseThrow();
+    EntitySpan neuralMistake = new EntitySpan(
+        "MISC",
+        dateSpan.text(),
+        dateSpan.charStart(),
+        dateSpan.charEnd(),
+        dateSpan.tokenStart(),
+        dateSpan.tokenEnd(),
+        0.42f,
+        false);
+
+    List<EntitySpan> merged =
+        StructuredEntityDetector.mergeEntities(List.of(neuralMistake), structured);
+    assertHasEntity(merged, "DATE", "15.03.2026");
+    assertTrue(merged.stream().noneMatch(s -> s.type().equals("MISC")));
+  }
+
   private static void assertHasEntity(List<EntitySpan> spans, String type, String text) {
     boolean found = spans.stream()
         .anyMatch(s -> s.type().equals(type) && s.text().equals(text));

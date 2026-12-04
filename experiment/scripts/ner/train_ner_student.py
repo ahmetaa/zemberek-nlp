@@ -73,13 +73,30 @@ def init_from_fasttext(
         print("Warning: no overlapping fastText vectors found.")
         return
 
-    # Fit shared random orthogonal / PCA projection from fastText dim -> lemma_dim / word_dim
+    # Fit shared PCA/SVD projection from fastText dim -> lemma_dim / word_dim,
+    # safely padding with deterministic random orthogonal rows when rank < target_dim.
     mat = np.stack(list(found.values()), axis=0)
-    mat = mat - mat.mean(axis=0, keepdims=True)
-    _, _, vt = np.linalg.svd(mat[: min(len(mat), 8000)], full_matrices=False)
+    if len(mat) >= 2:
+        centered = mat - mat.mean(axis=0, keepdims=True)
+        _, _, vt = np.linalg.svd(centered[: min(len(centered), 8000)], full_matrices=False)
+    else:
+        vt = np.empty((0, dim), dtype=np.float32)
+
+    proj_rng = np.random.default_rng(42)
+
+    def make_projection(target_dim: int) -> np.ndarray:
+        avail = min(vt.shape[0], target_dim)
+        rows = []
+        if avail > 0:
+            rows.append(vt[:avail])
+        if avail < target_dim:
+            extra = proj_rng.standard_normal((target_dim - avail, dim)).astype(np.float32)
+            extra /= np.linalg.norm(extra, axis=1, keepdims=True).clip(min=1e-6)
+            rows.append(extra)
+        return np.vstack(rows).T  # [dim, target_dim]
 
     def fill_emb(emb: torch.nn.Embedding, vocab: Sequence[str], target_dim: int) -> int:
-        proj = vt[:target_dim].T  # [dim, target_dim]
+        proj = make_projection(target_dim)
         hits = 0
         with torch.no_grad():
             for i, w in enumerate(vocab):
@@ -193,13 +210,15 @@ def main() -> None:
         for r in silver_train:
             r["weight"] = float(r.get("weight", 1.0)) * args.silver_weight
 
+    preset_name = args.preset
     if args.resume:
         ckpt = torch.load(args.resume, map_location="cpu", weights_only=False)
         cfg = ZnerConfig(**ckpt["config"])
         vocabs = ZnerVocabs(**ckpt["vocabs"])
+        preset_name = ckpt.get("preset", args.preset)
         model = ZnerIdcnnCrf(cfg, vocabs).to(device)
         model.load_state_dict(ckpt["state_dict"])
-        print(f"Resumed model from {args.resume}")
+        print(f"Resumed model ({preset_name}) from {args.resume}")
     else:
         cfg = PRESETS[args.preset]
         vocab_source = gold_train + silver_train
@@ -215,7 +234,7 @@ def main() -> None:
 
     n_params = sum(p.numel() for p in model.parameters())
     print(
-        f"ZNER preset={args.preset} | params={n_params:,} | "
+        f"ZNER preset={preset_name} | params={n_params:,} | "
         f"lemma={len(vocabs.lemma)} word={len(vocabs.word)} char={len(vocabs.char)} "
         f"tags={len(vocabs.tags)} | device={device}"
     )
@@ -234,7 +253,7 @@ def main() -> None:
         model.parameters(), lr=args.lr, weight_decay=args.weight_decay
     )
     steps_per_epoch = math.ceil(len(train_pool) / args.batch_size)
-    total_steps = steps_per_epoch * args.epochs
+    total_steps = steps_per_epoch * max(1, args.epochs)
     warmup_steps = max(1, int(0.08 * total_steps))
 
     def lr_lambda(step: int) -> float:
@@ -247,7 +266,8 @@ def main() -> None:
     rng = np.random.default_rng(args.seed)
 
     best_dev_f1 = -1.0
-    best_ckpt = out_dir / f"ner_tr_{args.preset}_best.pt"
+    best_ckpt = out_dir / f"ner_tr_{preset_name}_best.pt"
+    saved_best = False
 
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -289,6 +309,7 @@ def main() -> None:
             best_dev_f1 = dev_f1
             torch.save(
                 {
+                    "preset": preset_name,
                     "config": cfg.__dict__,
                     "vocabs": {
                         "lemma": vocabs.lemma,
@@ -304,10 +325,12 @@ def main() -> None:
                 },
                 best_ckpt,
             )
+            saved_best = True
 
-    # Load best checkpoint for final evaluation & export
-    ckpt = torch.load(best_ckpt, map_location=device, weights_only=False)
-    model.load_state_dict(ckpt["state_dict"])
+    # Load best checkpoint from this run (if trained) for final evaluation & export
+    if saved_best and best_ckpt.exists():
+        ckpt = torch.load(best_ckpt, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["state_dict"])
 
     if test_recs:
         test_metrics = evaluate_model(model, test_recs, args.batch_size * 2, device)
@@ -322,8 +345,8 @@ def main() -> None:
                 f"F1={m['f1'] * 100:6.2f}% (n={m['support']})"
             )
 
-    fp32_path = export_zner(model, out_dir / f"ner_tr_{args.preset}_fp32.bin.gz", quantize_int8=False)
-    int8_path = export_zner(model, out_dir / f"ner_tr_{args.preset}_int8.bin.gz", quantize_int8=True)
+    fp32_path = export_zner(model, out_dir / f"ner_tr_{preset_name}_fp32.bin.gz", quantize_int8=False)
+    int8_path = export_zner(model, out_dir / f"ner_tr_{preset_name}_int8.bin.gz", quantize_int8=True)
     print(
         f"\nExported ZNER models:\n"
         f"  FP32: {fp32_path} ({fp32_path.stat().st_size / (1024 * 1024):.2f} MB)\n"

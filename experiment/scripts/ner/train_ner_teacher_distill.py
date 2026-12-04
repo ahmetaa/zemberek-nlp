@@ -8,9 +8,8 @@ Supports two workflows:
      OR load an existing pretrained Turkish NER checkpoint (e.g. `savasy/bert-base-turkish-ner-cased`),
      then auto-label a large Zemberek-aligned unlabeled Turkish corpus with confidence filtering.
   2. `gliner`: Zero-shot/multitask 7-type semantic NER distillation
-     (`PER, ORG, LOC, EVENT, PRODUCT, WORK_OF_ART, MISC`) using GLiNER multilingual
-     (e.g. `urchade/gliner_multi-v2.1`), optionally fused with a BERTurk PER/ORG/LOC teacher
-     for highest Turkish accuracy.
+     (`PER, ORG, LOC, EVENT, PRODUCT, WORK_OF_ART, MISC`) using batched GLiNER multilingual
+     (e.g. `urchade/gliner_multi-v2.1`) with uncertain-span sentence filtering.
 
 Output is a Zemberek-aligned JSONL file (`silver_train.jsonl`) with strictly valid BIOES tags
 and per-sentence confidence weights ready for `train_ner_student.py --silver`.
@@ -223,7 +222,7 @@ def predict_hf_teacher(
 
         for b, n_words in enumerate(batch["num_words"]):
             word_tags = ["O"] * n_words
-            word_confs = [1.0] * n_words
+            word_confs = [0.0] * n_words
             seen = set()
             for pos, w in enumerate(wids[b]):
                 if w < 0 or w >= n_words or w in seen:
@@ -233,9 +232,14 @@ def predict_hf_teacher(
                 word_tags[w] = id2tag[pred_id]
                 word_confs[w] = float(probs[b, pos, pred_id])
             bioes_tags = bio_to_bioes(word_tags, normalize_types=True)
-            # Sentence confidence = min entity-token confidence (or mean if all O)
-            ent_confs = [c for t, c in zip(bioes_tags, word_confs) if t != "O"]
-            sent_conf = float(np.mean(ent_confs)) if ent_confs else float(np.mean(word_confs))
+            if len(seen) < n_words:
+                # Truncated sentence: assign 0.0 confidence so trailing unvisited words
+                # never leak into silver data as false-negative "O" labels.
+                sent_conf = 0.0
+            else:
+                # Sentence confidence = min entity-token confidence (or mean if all O)
+                ent_confs = [c for t, c in zip(bioes_tags, word_confs) if t != "O"]
+                sent_conf = float(np.min(ent_confs)) if ent_confs else float(np.mean(word_confs))
             all_tags.append(bioes_tags)
             all_confs.append(sent_conf)
 
@@ -322,7 +326,7 @@ def train_hf_teacher(args: argparse.Namespace, device: torch.device):
 
 
 def distill_with_gliner(args: argparse.Namespace) -> None:
-    """Distills 7-type semantic NER using GLiNER (optionally fused with a BERTurk PER/ORG/LOC teacher)."""
+    """Distills 7-type semantic NER using batched GLiNER with uncertain-span rejection."""
     from gliner import GLiNER
 
     unlabeled = load_jsonl(Path(args.unlabeled))
@@ -336,56 +340,85 @@ def distill_with_gliner(args: argparse.Namespace) -> None:
     label_descriptions = list(DEFAULT_7TYPE_LABELS.values())
     desc_to_type = {v: k for k, v in DEFAULT_7TYPE_LABELS.items()}
 
+    # Query at a lower raw threshold so we can detect and reject sentences that contain
+    # uncertain sub-threshold spans (avoiding false-negative all-"O" poisoning).
+    raw_threshold = min(0.30, args.min_conf * 0.5)
+    batch_size = max(1, args.eval_batch_size)
+    has_batch_api = hasattr(gliner, "batch_predict_entities")
+
     silver: List[dict] = []
     kept = 0
-    for idx, rec in enumerate(unlabeled):
-        tokens = rec["tokens"]
-        text = rec.get("text") or " ".join(tokens)
-        # Compute token char offsets in text
-        spans_pred = gliner.predict_entities(text, label_descriptions, threshold=args.min_conf)
+    rejected = 0
 
-        # Map character spans back to token spans
-        tok_starts = []
-        tok_ends = []
-        cursor = 0
-        for tok in tokens:
-            pos = text.find(tok, cursor)
-            if pos < 0:
-                pos = cursor
-            tok_starts.append(pos)
-            tok_ends.append(pos + len(tok))
-            cursor = pos + len(tok)
-
-        bio = ["O"] * len(tokens)
-        confs = []
-        # Sort by score descending to avoid overlap corruption
-        for ent in sorted(spans_pred, key=lambda e: -float(e["score"])):
-            etype = desc_to_type.get(ent["label"])
-            if not etype:
-                continue
-            es, ee = int(ent["start"]), int(ent["end"])
-            covered = [
-                i for i, (ts, te) in enumerate(zip(tok_starts, tok_ends)) if te > es and ts < ee
+    for start in range(0, len(unlabeled), batch_size):
+        chunk = unlabeled[start : start + batch_size]
+        texts = [rec.get("text") or " ".join(rec["tokens"]) for rec in chunk]
+        if has_batch_api:
+            batch_spans = gliner.batch_predict_entities(
+                texts, label_descriptions, threshold=raw_threshold
+            )
+        else:
+            batch_spans = [
+                gliner.predict_entities(t, label_descriptions, threshold=raw_threshold)
+                for t in texts
             ]
-            if not covered:
-                continue
-            if any(bio[i] != "O" for i in covered):
-                continue
-            bio[covered[0]] = f"B-{etype}"
-            for i in covered[1:]:
-                bio[i] = f"I-{etype}"
-            confs.append(float(ent["score"]))
 
-        out_rec = dict(rec)
-        out_rec["tags"] = bio_to_bioes(bio, normalize_types=False)
-        out_rec["weight"] = float(np.mean(confs)) if confs else 0.75
-        silver.append(out_rec)
-        kept += 1
-        if (idx + 1) % 2000 == 0:
-            print(f"[GLiNER] Labeled {idx + 1}/{len(unlabeled)} sentences...")
+        for rec, text, spans_pred in zip(chunk, texts, batch_spans):
+            # Reject sentences containing any ambiguous span in [raw_threshold, min_conf)
+            if any(float(ent["score"]) < args.min_conf for ent in spans_pred):
+                rejected += 1
+                continue
+
+            tokens = rec["tokens"]
+            tok_starts = []
+            tok_ends = []
+            cursor = 0
+            for tok in tokens:
+                pos = text.find(tok, cursor)
+                if pos < 0:
+                    pos = cursor
+                tok_starts.append(pos)
+                tok_ends.append(pos + len(tok))
+                cursor = pos + len(tok)
+
+            bio = ["O"] * len(tokens)
+            confs = []
+            # Sort by score descending to avoid overlap corruption
+            for ent in sorted(spans_pred, key=lambda e: -float(e["score"])):
+                etype = desc_to_type.get(ent["label"])
+                if not etype:
+                    continue
+                es, ee = int(ent["start"]), int(ent["end"])
+                covered = [
+                    i for i, (ts, te) in enumerate(zip(tok_starts, tok_ends)) if te > es and ts < ee
+                ]
+                if not covered:
+                    continue
+                if any(bio[i] != "O" for i in covered):
+                    continue
+                bio[covered[0]] = f"B-{etype}"
+                for i in covered[1:]:
+                    bio[i] = f"I-{etype}"
+                confs.append(float(ent["score"]))
+
+            out_rec = dict(rec)
+            out_rec["tags"] = bio_to_bioes(bio, normalize_types=False)
+            out_rec["weight"] = round(float(np.min(confs)), 4) if confs else 0.75
+            silver.append(out_rec)
+            kept += 1
+
+        processed = min(start + batch_size, len(unlabeled))
+        if processed % 2000 < batch_size or processed == len(unlabeled):
+            print(
+                f"[GLiNER] Processed {processed}/{len(unlabeled)} sentences "
+                f"(kept={kept}, rejected_uncertain={rejected})..."
+            )
 
     save_jsonl(silver, Path(args.silver_out))
-    print(f"Wrote {kept} GLiNER 7-type silver sentences -> {args.silver_out}")
+    print(
+        f"Wrote {kept} GLiNER 7-type silver sentences (rejected {rejected} uncertain) "
+        f"-> {args.silver_out}"
+    )
 
 
 def main() -> None:

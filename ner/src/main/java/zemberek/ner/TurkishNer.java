@@ -155,6 +155,19 @@ public final class TurkishNer {
     return recognize(sentence).toNerSentence();
   }
 
+  /**
+   * Convenience interoperability method matching
+   * {@link PerceptronNer#findNamedEntities(String, List)}.
+   */
+  public NerSentence findNamedEntities(String sentence, List<String> words) {
+    if (words == null || words.isEmpty()) {
+      return new NerSentence(sentence == null ? "" : sentence, List.of());
+    }
+    List<NerFeatureExtractor.NerTokenFeatures> features = featureExtractor.extractFromTokens(words);
+    return recognizeFeatures(sentence == null ? String.join(" ", words) : sentence, features)
+        .toNerSentence();
+  }
+
   private EntityRecognitionResult recognizeFeatures(
       String sentenceText, List<NerFeatureExtractor.NerTokenFeatures> features) {
     if (features.isEmpty()) {
@@ -165,7 +178,7 @@ public final class TurkishNer {
       tokens.add(f.token());
     }
     List<EntitySpan> neural =
-        model == null ? List.of() : model.recognize(sentenceText, features);
+        model == null ? List.of() : model.recognize(sentenceText, tokens, features);
     List<EntitySpan> structured =
         structuredEnabled ? structuredDetector.detect(sentenceText, tokens) : List.of();
     List<EntitySpan> merged = StructuredEntityDetector.mergeEntities(neural, structured);

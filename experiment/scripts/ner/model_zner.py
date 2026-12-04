@@ -170,7 +170,8 @@ def build_vocabs(
         w for w, c in word_c.most_common(max_word - 2) if c >= min_freq
     ]
     char_v = ["<PAD>", "<UNK>"] + [
-        ch for ch, _ in char_c.most_common(max_chars - 2) if len(ch) == 1
+        ch for ch, _ in char_c.most_common(max_chars - 2)
+        if len(ch) == 1 and ord(ch) <= 0xFFFF
     ]
     pos_v = ["<UNK>"] + sorted(pos_s)
     sec_pos_v = ["<UNK>"] + sorted(sec_pos_s)
@@ -681,16 +682,16 @@ def compute_strict_f1(
 
 # ==================== ZNER v1 Binary Exporter ====================
 
-def _write_java_utf(f, s: str) -> None:
+def _write_utf8(f, s: str) -> None:
     b = s.encode("utf-8")
-    f.write(struct.pack(">H", len(b)))
+    f.write(struct.pack(">i", len(b)))
     f.write(b)
 
 
 def _write_vocab(f, vocab: Sequence[str]) -> None:
     f.write(struct.pack(">i", len(vocab)))
     for s in vocab:
-        _write_java_utf(f, s)
+        _write_utf8(f, s)
 
 
 def _write_float_array(f, arr: np.ndarray) -> None:

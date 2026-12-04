@@ -28,6 +28,7 @@ public final class BioesViterbiCrf {
   private final float[] effTransitions;   // masked with -INF for invalid transitions
   private final float[] effStart;         // masked with -INF for invalid start tags
   private final float[] effEnd;           // masked with -INF for invalid end tags
+  private final int[][] validPrev;        // validPrev[curr] = valid predecessor tag IDs
 
   public BioesViterbiCrf(
       String[] idToTag,
@@ -78,7 +79,9 @@ public final class BioesViterbiCrf {
     this.effStart = new float[numTags];
     this.effEnd = new float[numTags];
     this.effTransitions = new float[numTags * numTags];
+    this.validPrev = new int[numTags][];
 
+    int[] tmpPrev = new int[numTags];
     for (int i = 0; i < numTags; i++) {
       effStart[i] = isValidStart(i) ? startTransitions[i] : Float.NEGATIVE_INFINITY;
       effEnd[i] = isValidEnd(i) ? endTransitions[i] : Float.NEGATIVE_INFINITY;
@@ -86,6 +89,15 @@ public final class BioesViterbiCrf {
         effTransitions[i * numTags + j] =
             isValidTransition(i, j) ? transitions[i * numTags + j] : Float.NEGATIVE_INFINITY;
       }
+    }
+    for (int c = 0; c < numTags; c++) {
+      int count = 0;
+      for (int p = 0; p < numTags; p++) {
+        if (effTransitions[p * numTags + c] != Float.NEGATIVE_INFINITY) {
+          tmpPrev[count++] = p;
+        }
+      }
+      validPrev[c] = Arrays.copyOf(tmpPrev, count);
     }
   }
 
@@ -177,10 +189,14 @@ public final class BioesViterbiCrf {
       return 0f;
     }
     int k = numTags;
+    float[] prev = dpPrev;
+    float[] curr = dpCurr;
+    float[] tr = transitions;
+    int[][] vPrev = validPrev;
 
     // t = 0
     for (int c = 0; c < k; c++) {
-      dpPrev[c] = effStart[c] + emissions[c];
+      prev[c] = effStart[c] + emissions[c];
       backptr[c] = -1;
     }
 
@@ -191,32 +207,32 @@ public final class BioesViterbiCrf {
       for (int c = 0; c < k; c++) {
         float bestVal = Float.NEGATIVE_INFINITY;
         int bestPrev = 0;
-        for (int p = 0; p < k; p++) {
-          float prevScore = dpPrev[p];
+        int[] preds = vPrev[c];
+        for (int idx = 0; idx < preds.length; idx++) {
+          int p = preds[idx];
+          float prevScore = prev[p];
           if (prevScore == Float.NEGATIVE_INFINITY) {
             continue;
           }
-          float trans = effTransitions[p * k + c];
-          if (trans == Float.NEGATIVE_INFINITY) {
-            continue;
-          }
-          float cand = prevScore + trans;
+          float cand = prevScore + tr[p * k + c];
           if (cand > bestVal) {
             bestVal = cand;
             bestPrev = p;
           }
         }
-        dpCurr[c] = bestVal + emissions[emitOff + c];
+        curr[c] = bestVal + emissions[emitOff + c];
         backptr[bpOff + c] = bestPrev;
       }
-      System.arraycopy(dpCurr, 0, dpPrev, 0, k);
+      float[] swap = prev;
+      prev = curr;
+      curr = swap;
     }
 
     // Termination
     float bestFinal = Float.NEGATIVE_INFINITY;
     int bestLast = 0;
     for (int c = 0; c < k; c++) {
-      float score = dpPrev[c] + effEnd[c];
+      float score = prev[c] + effEnd[c];
       if (score > bestFinal) {
         bestFinal = score;
         bestLast = c;
@@ -226,20 +242,20 @@ public final class BioesViterbiCrf {
     // Fallback if an unusual tagset had no valid end state (should never happen when 'O' exists)
     if (bestFinal == Float.NEGATIVE_INFINITY) {
       for (int c = 0; c < k; c++) {
-        if (dpPrev[c] > bestFinal) {
-          bestFinal = dpPrev[c];
+        if (prev[c] > bestFinal) {
+          bestFinal = prev[c];
           bestLast = c;
         }
       }
     }
 
     // Backtrack
-    int curr = bestLast;
+    int state = bestLast;
     for (int t = seqLen - 1; t >= 0; t--) {
-      outTags[t] = curr;
-      curr = backptr[t * k + curr];
-      if (curr < 0 && t > 0) {
-        curr = 0;
+      outTags[t] = state;
+      state = backptr[t * k + state];
+      if (state < 0 && t > 0) {
+        state = 0;
       }
     }
     return bestFinal;
@@ -336,27 +352,9 @@ public final class BioesViterbiCrf {
       String type,
       int tokenStart,
       int tokenEnd) {
-    Token first = tokens.get(tokenStart);
-    Token last = tokens.get(tokenEnd - 1);
-    int charStart = Math.max(0, first.start);
-    int charEnd = last.end + 1;
-    String spanText;
-    if (sentenceText != null && charStart <= charEnd && charEnd <= sentenceText.length()) {
-      spanText = sentenceText.substring(charStart, charEnd);
-    } else {
-      StringBuilder sb = new StringBuilder();
-      for (int i = tokenStart; i < tokenEnd; i++) {
-        if (i > tokenStart) {
-          sb.append(' ');
-        }
-        sb.append(tokens.get(i).content);
-      }
-      spanText = sb.toString();
-      charEnd = charStart + spanText.length();
-    }
-
     float confidence = computeSpanConfidence(tagIds, emissions, tokenStart, tokenEnd);
-    return new EntitySpan(type, spanText, charStart, charEnd, tokenStart, tokenEnd, confidence, false);
+    return EntitySpan.fromTokens(
+        sentenceText, tokens, type, tokenStart, tokenEnd, confidence, false);
   }
 
   /**

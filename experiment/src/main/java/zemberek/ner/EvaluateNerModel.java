@@ -157,9 +157,14 @@ public final class EvaluateNerModel {
       IdcnnCrfNerModel model, List<EvalItem> items, Path refPath) throws IOException {
     JsonArray refArr =
         JsonParser.parseString(Files.readString(refPath, StandardCharsets.UTF_8)).getAsJsonArray();
+    int count = Math.min(items.size(), refArr.size());
+    if (count == 0) {
+      throw new IllegalStateException(
+          "Parity check failed: empty input (evalItems=" + items.size()
+              + ", refEntries=" + refArr.size() + ")");
+    }
     double maxAbsDiff = 0.0;
     int tagMismatches = 0;
-    int count = Math.min(items.size(), refArr.size());
     for (int i = 0; i < count; i++) {
       JsonObject ref = refArr.get(i).getAsJsonObject();
       float[] javaEm = model.scoreEmissions(items.get(i).features());
@@ -177,6 +182,11 @@ public final class EvaluateNerModel {
       }
       List<String> javaTags = model.predictTags(items.get(i).features());
       JsonArray pyTags = ref.getAsJsonArray("tags");
+      if (javaTags.size() != pyTags.size()) {
+        throw new IllegalStateException(
+            "Decoded tag length mismatch at sentence " + i + ": java=" + javaTags.size()
+                + " py=" + pyTags.size());
+      }
       for (int j = 0; j < javaTags.size(); j++) {
         if (!javaTags.get(j).equals(pyTags.get(j).getAsString())) {
           tagMismatches++;

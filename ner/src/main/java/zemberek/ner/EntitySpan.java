@@ -1,6 +1,8 @@
 package zemberek.ner;
 
+import java.util.List;
 import java.util.Objects;
+import zemberek.tokenization.Token;
 
 /**
  * Represents a recognized named or structured entity span within a sentence.
@@ -39,6 +41,37 @@ public record EntitySpan(
       throw new IllegalArgumentException(
           "Invalid token range: [" + tokenStart + ", " + tokenEnd + ")");
     }
+  }
+
+  /** Shared factory resolving character offsets and surface text from sentence tokens. */
+  static EntitySpan fromTokens(
+      String sentenceText,
+      List<Token> tokens,
+      String type,
+      int tokenStart,
+      int tokenEnd,
+      float confidence,
+      boolean structured) {
+    Token first = tokens.get(tokenStart);
+    Token last = tokens.get(tokenEnd - 1);
+    int charStart = Math.max(0, first.start);
+    int charEnd = Math.max(charStart, last.end + 1);
+    String spanText;
+    if (sentenceText != null && charEnd <= sentenceText.length()) {
+      spanText = sentenceText.substring(charStart, charEnd);
+    } else {
+      StringBuilder sb = new StringBuilder();
+      for (int i = tokenStart; i < tokenEnd; i++) {
+        if (i > tokenStart) {
+          sb.append(' ');
+        }
+        sb.append(tokens.get(i).content);
+      }
+      spanText = sb.toString();
+      charEnd = charStart + spanText.length();
+    }
+    return new EntitySpan(
+        type, spanText, charStart, charEnd, tokenStart, tokenEnd, confidence, structured);
   }
 
   /** Number of tokens covered by this entity span. */

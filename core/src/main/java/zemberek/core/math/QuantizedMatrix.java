@@ -101,6 +101,294 @@ public final class QuantizedMatrix {
     return new QuantizedMatrix(rows, cols, DTYPE_FP32, f, null, null);
   }
 
+  /**
+   * Unpacks this matrix into a transposed 0-based {@code float[cols][rows]} compute layout
+   * ({@code wCols[c][r] = W[r, c]}) that eliminates loop-carried reduction dependencies and enables
+   * HotSpot C2 AVX2/NEON SIMD auto-vectorization in batched matrix-vector products.
+   */
+  public TransposedFloatMatrix toTransposedFloat() {
+    float[][] wCols = new float[cols][rows];
+    if (dtype == DTYPE_FP32) {
+      float[] f = fData;
+      for (int r = 0; r < rows; r++) {
+        int base = r * cols;
+        for (int c = 0; c < cols; c++) {
+          wCols[c][r] = f[base + c];
+        }
+      }
+    } else {
+      byte[] q = qData;
+      float[] sc = scales;
+      for (int r = 0; r < rows; r++) {
+        int base = r * cols;
+        float s = sc[r];
+        for (int c = 0; c < cols; c++) {
+          wCols[c][r] = q[base + c] * s;
+        }
+      }
+    }
+    return new TransposedFloatMatrix(rows, cols, wCols);
+  }
+
+  /**
+   * Transposed {@code FP32} compute view ({@code float[cols][rows]}) optimized for HotSpot C2
+   * auto-vectorized SAXPY accumulation across 4 tokens simultaneously.
+   */
+  public static final class TransposedFloatMatrix {
+    public final int rows;
+    public final int cols;
+    private final float[][] wCols;
+
+    TransposedFloatMatrix(int rows, int cols, float[][] wCols) {
+      this.rows = rows;
+      this.cols = cols;
+      this.wCols = wCols;
+    }
+
+    private static void saxpy1(float v0, float[] wCol, float[] b0) {
+      int n = Math.min(wCol.length, b0.length);
+      for (int r = 0; r < n; r++) {
+        b0[r] = Math.fma(v0, wCol[r], b0[r]);
+      }
+    }
+
+    private static void saxpy4(
+        float v0,
+        float v1,
+        float v2,
+        float v3,
+        float[] wCol,
+        float[] b0,
+        float[] b1,
+        float[] b2,
+        float[] b3) {
+      int n = Math.min(
+          wCol.length,
+          Math.min(Math.min(b0.length, b1.length), Math.min(b2.length, b3.length)));
+      for (int r = 0; r < n; r++) {
+        float w = wCol[r];
+        b0[r] = Math.fma(v0, w, b0[r]);
+        b1[r] = Math.fma(v1, w, b1[r]);
+        b2[r] = Math.fma(v2, w, b2[r]);
+        b3[r] = Math.fma(v3, w, b3[r]);
+      }
+    }
+
+    /**
+     * Computes {@code b0[0..rows) = W * x[xOff..xOff+cols) + bias} directly into a 0-based
+     * {@code float[rows]} buffer.
+     */
+    public void matVecAddBiasZeroBased(float[] x, int xOff, float[] bias, float[] b0) {
+      System.arraycopy(bias, 0, b0, 0, rows);
+      float[][] wc = wCols;
+      for (int c = 0; c < cols; c++) {
+        float v = x[xOff + c];
+        if (v != 0f) {
+          saxpy1(v, wc[c], b0);
+        }
+      }
+    }
+
+    /**
+     * Batched {@code out[(outStart+k)*rows ..) = W * x[(xStart+k)*cols ..) + bias} across
+     * {@code count} vectors using 4-way register-blocked SIMD SAXPY into caller-provided
+     * 0-based scratch arrays {@code b0..b3} (each of length {@code >= rows}).
+     */
+    public void matMulAddBiasBatch(
+        float[] x,
+        int xStart,
+        float[] bias,
+        float[] out,
+        int outStart,
+        int count,
+        float[] b0,
+        float[] b1,
+        float[] b2,
+        float[] b3) {
+      if (count <= 0) {
+        return;
+      }
+      int rCount = rows;
+      int cCount = cols;
+      float[][] wc = wCols;
+      int k = 0;
+      int limit4 = count - 3;
+      for (; k < limit4; k += 4) {
+        System.arraycopy(bias, 0, b0, 0, rCount);
+        System.arraycopy(bias, 0, b1, 0, rCount);
+        System.arraycopy(bias, 0, b2, 0, rCount);
+        System.arraycopy(bias, 0, b3, 0, rCount);
+        int x0 = (xStart + k) * cCount;
+        int x1 = x0 + cCount;
+        int x2 = x1 + cCount;
+        int x3 = x2 + cCount;
+        for (int c = 0; c < cCount; c++) {
+          float v0 = x[x0 + c];
+          float v1 = x[x1 + c];
+          float v2 = x[x2 + c];
+          float v3 = x[x3 + c];
+          if (v0 != 0f || v1 != 0f || v2 != 0f || v3 != 0f) {
+            saxpy4(v0, v1, v2, v3, wc[c], b0, b1, b2, b3);
+          }
+        }
+        int o0 = (outStart + k) * rCount;
+        System.arraycopy(b0, 0, out, o0, rCount);
+        System.arraycopy(b1, 0, out, o0 + rCount, rCount);
+        System.arraycopy(b2, 0, out, o0 + 2 * rCount, rCount);
+        System.arraycopy(b3, 0, out, o0 + 3 * rCount, rCount);
+      }
+      for (; k < count; k++) {
+        matVecAddBiasZeroBased(x, (xStart + k) * cCount, bias, b0);
+        System.arraycopy(b0, 0, out, (outStart + k) * rCount, rCount);
+      }
+    }
+
+    /**
+     * Batched {@code out[(outStart+k)*rows ..) += W * x[(xStart+k)*cols ..)} across {@code count}
+     * vectors using 4-way register-blocked SIMD SAXPY into caller-provided 0-based scratch arrays
+     * {@code b0..b3} (each of length {@code >= rows}).
+     */
+    public void matMulAccumulateBatch(
+        float[] x,
+        int xStart,
+        float[] out,
+        int outStart,
+        int count,
+        float[] b0,
+        float[] b1,
+        float[] b2,
+        float[] b3) {
+      if (count <= 0) {
+        return;
+      }
+      int rCount = rows;
+      int cCount = cols;
+      float[][] wc = wCols;
+      int k = 0;
+      int limit4 = count - 3;
+      for (; k < limit4; k += 4) {
+        int o0 = (outStart + k) * rCount;
+        System.arraycopy(out, o0, b0, 0, rCount);
+        System.arraycopy(out, o0 + rCount, b1, 0, rCount);
+        System.arraycopy(out, o0 + 2 * rCount, b2, 0, rCount);
+        System.arraycopy(out, o0 + 3 * rCount, b3, 0, rCount);
+        int x0 = (xStart + k) * cCount;
+        int x1 = x0 + cCount;
+        int x2 = x1 + cCount;
+        int x3 = x2 + cCount;
+        for (int c = 0; c < cCount; c++) {
+          float v0 = x[x0 + c];
+          float v1 = x[x1 + c];
+          float v2 = x[x2 + c];
+          float v3 = x[x3 + c];
+          if (v0 != 0f || v1 != 0f || v2 != 0f || v3 != 0f) {
+            saxpy4(v0, v1, v2, v3, wc[c], b0, b1, b2, b3);
+          }
+        }
+        System.arraycopy(b0, 0, out, o0, rCount);
+        System.arraycopy(b1, 0, out, o0 + rCount, rCount);
+        System.arraycopy(b2, 0, out, o0 + 2 * rCount, rCount);
+        System.arraycopy(b3, 0, out, o0 + 3 * rCount, rCount);
+      }
+      for (; k < count; k++) {
+        int o0 = (outStart + k) * rCount;
+        System.arraycopy(out, o0, b0, 0, rCount);
+        int xOff = (xStart + k) * cCount;
+        for (int c = 0; c < cCount; c++) {
+          float v = x[xOff + c];
+          if (v != 0f) {
+            saxpy1(v, wc[c], b0);
+          }
+        }
+        System.arraycopy(b0, 0, out, o0, rCount);
+      }
+    }
+
+    /**
+     * Batched CharCNN strided-window matrix-vector add-bias: for {@code pos = 0 .. numWindows - 1},
+     * computes {@code W * seq[pos * stride .. pos * stride + cols) + bias}, applies ReLU, and
+     * writes the element-wise maximum across all windows into {@code outMax[outOff .. outOff+rows)}.
+     */
+    public void charCnnMaxPool(
+        float[] seq,
+        int stride,
+        int numWindows,
+        float[] bias,
+        float[] outMax,
+        int outOff,
+        float[] b0,
+        float[] b1,
+        float[] b2,
+        float[] b3) {
+      int rCount = rows;
+      int cCount = cols;
+      float[][] wc = wCols;
+      Arrays.fill(outMax, outOff, outOff + rCount, 0f);
+      int pos = 0;
+      int limit4 = numWindows - 3;
+      for (; pos < limit4; pos += 4) {
+        System.arraycopy(bias, 0, b0, 0, rCount);
+        System.arraycopy(bias, 0, b1, 0, rCount);
+        System.arraycopy(bias, 0, b2, 0, rCount);
+        System.arraycopy(bias, 0, b3, 0, rCount);
+        int x0 = pos * stride;
+        int x1 = x0 + stride;
+        int x2 = x1 + stride;
+        int x3 = x2 + stride;
+        for (int c = 0; c < cCount; c++) {
+          float v0 = seq[x0 + c];
+          float v1 = seq[x1 + c];
+          float v2 = seq[x2 + c];
+          float v3 = seq[x3 + c];
+          if (v0 != 0f || v1 != 0f || v2 != 0f || v3 != 0f) {
+            saxpy4(v0, v1, v2, v3, wc[c], b0, b1, b2, b3);
+          }
+        }
+        for (int r = 0; r < rCount; r++) {
+          float m = outMax[outOff + r];
+          float a = b0[r];
+          if (a > m) {
+            m = a;
+          }
+          a = b1[r];
+          if (a > m) {
+            m = a;
+          }
+          a = b2[r];
+          if (a > m) {
+            m = a;
+          }
+          a = b3[r];
+          if (a > m) {
+            m = a;
+          }
+          outMax[outOff + r] = m;
+        }
+      }
+      for (; pos < numWindows; pos++) {
+        matVecAddBiasZeroBased(seq, pos * stride, bias, b0);
+        for (int r = 0; r < rCount; r++) {
+          float a = b0[r];
+          if (a > outMax[outOff + r]) {
+            outMax[outOff + r] = a;
+          }
+        }
+      }
+    }
+
+    /** Reconstructs a row-major {@code FP32} {@link QuantizedMatrix} (for serialization). */
+    public QuantizedMatrix toRowMajorFloat() {
+      float[] data = new float[rows * cols];
+      for (int c = 0; c < cols; c++) {
+        float[] col = wCols[c];
+        for (int r = 0; r < rows; r++) {
+          data[r * cols + c] = col[r];
+        }
+      }
+      return QuantizedMatrix.ofFloat(rows, cols, data);
+    }
+  }
+
   /** Copies row {@code r} into {@code out[outOff .. outOff + cols)}. */
   public void rowToFloat(int r, float[] out, int outOff) {
     int base = r * cols;

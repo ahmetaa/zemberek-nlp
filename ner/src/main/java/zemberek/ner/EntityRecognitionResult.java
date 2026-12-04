@@ -90,7 +90,9 @@ public record EntityRecognitionResult(
     List<NerToken> nerTokens = new ArrayList<>(n);
     for (int i = 0; i < n; i++) {
       Token tok = tokens.get(i);
-      nerTokens.add(new NerToken(i, tok.content, tok.normalized, types[i], positions[i]));
+      nerTokens.add(
+          new NerToken(
+              i, tok.content, NerDataSet.normalizeForNer(tok.content), types[i], positions[i]));
     }
     return new NerSentence(text, nerTokens);
   }

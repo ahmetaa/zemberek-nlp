@@ -7,16 +7,18 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+import zemberek.core.collections.IntIntMap;
+import zemberek.core.collections.UIntValueMap;
 import zemberek.core.math.QuantizedMatrix;
+import zemberek.core.math.QuantizedMatrix.TransposedFloatMatrix;
 import zemberek.tokenization.Token;
 
 /**
@@ -44,6 +46,8 @@ public final class IdcnnCrfNerModel {
   public static final int FORMAT_VERSION = 1;
   private static final float LAYER_NORM_EPS = 1e-5f;
   private static final int[] CHAR_KERNELS = {2, 3, 4};
+  private static final int FAST_CHAR_TABLE_SIZE = 1024;
+  private static final int MAX_UTF8_STRING_BYTES = 1 << 20; // 1 MB safety bound per vocab token
 
   /** Immutable model hyperparameters. */
   public record Config(
@@ -83,17 +87,19 @@ public final class IdcnnCrfNerModel {
   /** One dilated 1D residual convolution layer ({@code k = 3}, dilation {@code d}). */
   public static final class DilatedConvLayer {
     public final int dilation;
-    public final QuantizedMatrix wLeft;   // [hiddenDim, hiddenDim] (stored/serialized)
-    public final QuantizedMatrix wMid;    // [hiddenDim, hiddenDim]
-    public final QuantizedMatrix wRight;  // [hiddenDim, hiddenDim]
-    public final float[] bias;            // [hiddenDim]
-    public final float[] lnGamma;         // [hiddenDim]
-    public final float[] lnBeta;          // [hiddenDim]
+    // Retained only when constructed explicitly for serialization; null on load() to save RAM.
+    final QuantizedMatrix wLeftStored;
+    final QuantizedMatrix wMidStored;
+    final QuantizedMatrix wRightStored;
 
-    // Unpacked FP32 compute views for fast register-blocked FMA inference
-    final QuantizedMatrix wLeftCompute;
-    final QuantizedMatrix wMidCompute;
-    final QuantizedMatrix wRightCompute;
+    // Transposed 0-based FP32 compute views for AVX2/NEON SIMD auto-vectorized batched matmul
+    final TransposedFloatMatrix wLeftCompute;
+    final TransposedFloatMatrix wMidCompute;
+    final TransposedFloatMatrix wRightCompute;
+
+    public final float[] bias;    // [hiddenDim]
+    public final float[] lnGamma; // [hiddenDim]
+    public final float[] lnBeta;  // [hiddenDim]
 
     public DilatedConvLayer(
         int dilation,
@@ -103,36 +109,49 @@ public final class IdcnnCrfNerModel {
         float[] bias,
         float[] lnGamma,
         float[] lnBeta) {
+      this(dilation, wLeft, wMid, wRight, bias, lnGamma, lnBeta, true);
+    }
+
+    DilatedConvLayer(
+        int dilation,
+        QuantizedMatrix wLeft,
+        QuantizedMatrix wMid,
+        QuantizedMatrix wRight,
+        float[] bias,
+        float[] lnGamma,
+        float[] lnBeta,
+        boolean retainPacked) {
       this.dilation = dilation;
-      this.wLeft = wLeft;
-      this.wMid = wMid;
-      this.wRight = wRight;
+      this.wLeftStored = retainPacked ? wLeft : null;
+      this.wMidStored = retainPacked ? wMid : null;
+      this.wRightStored = retainPacked ? wRight : null;
+      this.wLeftCompute = wLeft.toTransposedFloat();
+      this.wMidCompute = wMid.toTransposedFloat();
+      this.wRightCompute = wRight.toTransposedFloat();
       this.bias = bias;
       this.lnGamma = lnGamma;
       this.lnBeta = lnBeta;
-      this.wLeftCompute = wLeft.unpackToFloat();
-      this.wMidCompute = wMid.unpackToFloat();
-      this.wRightCompute = wRight.unpackToFloat();
     }
   }
 
   final Config config;
 
-  // Vocabularies
+  // Vocabularies (open-addressed primitive maps to minimize heap & eliminate boxing)
   final String[] idToLemma;
-  final Map<String, Integer> lemmaToId;
+  final UIntValueMap<String> lemmaToId;
   final String[] idToWord;
-  final Map<String, Integer> wordToId;
+  final UIntValueMap<String> wordToId;
   final String[] idToChar;
-  final Map<Character, Integer> charToId;
+  final int[] fastCharToId;    // flat table for char < 1024 (ASCII + Latin-1 + Turkish Latin Ext-A)
+  final IntIntMap extraCharToId; // fallback for char >= 1024 (e.g. '’', '₺', '€')
   final String[] idToPos;
-  final Map<String, Integer> posToId;
+  final UIntValueMap<String> posToId;
   final String[] idToSecPos;
-  final Map<String, Integer> secPosToId;
+  final UIntValueMap<String> secPosToId;
   final String[] idToCase;
-  final Map<String, Integer> caseToId;
+  final UIntValueMap<String> caseToId;
 
-  // Embedding tables (kept in native storage format for low RAM footprint)
+  // Embedding tables (large tables stay quantized in native storage format for low RAM footprint)
   final QuantizedMatrix lemmaEmb;
   final QuantizedMatrix wordEmb;
   final QuantizedMatrix charEmb;
@@ -143,13 +162,13 @@ public final class IdcnnCrfNerModel {
   final QuantizedMatrix lexHintEmb;
 
   // CharCNN k=2,3,4
-  final QuantizedMatrix[] charConvW;
-  final QuantizedMatrix[] charConvWCompute;
+  final QuantizedMatrix[] charConvWStored; // nullable on load()
+  final TransposedFloatMatrix[] charConvWCompute;
   final float[][] charConvB;
 
   // Input projection + LayerNorm
-  final QuantizedMatrix inProjW;
-  final QuantizedMatrix inProjWCompute;
+  final QuantizedMatrix inProjWStored; // nullable on load()
+  final TransposedFloatMatrix inProjWCompute;
   final float[] inProjB;
   final float[] inLnGamma;
   final float[] inLnBeta;
@@ -158,8 +177,8 @@ public final class IdcnnCrfNerModel {
   final DilatedConvLayer[] convLayers;
 
   // Emission head
-  final QuantizedMatrix emitW;
-  final QuantizedMatrix emitWCompute;
+  final QuantizedMatrix emitWStored; // nullable on load()
+  final TransposedFloatMatrix emitWCompute;
   final float[] emitB;
 
   // CRF Viterbi decoder
@@ -193,13 +212,71 @@ public final class IdcnnCrfNerModel {
       QuantizedMatrix emitW,
       float[] emitB,
       BioesViterbiCrf crf) {
+    this(
+        config,
+        idToLemma,
+        idToWord,
+        idToChar,
+        idToPos,
+        idToSecPos,
+        idToCase,
+        lemmaEmb,
+        wordEmb,
+        charEmb,
+        shapeEmb,
+        posEmb,
+        secPosEmb,
+        caseEmb,
+        lexHintEmb,
+        charConvW,
+        charConvB,
+        inProjW,
+        inProjB,
+        inLnGamma,
+        inLnBeta,
+        convLayers,
+        emitW,
+        emitB,
+        crf,
+        true);
+  }
+
+  private IdcnnCrfNerModel(
+      Config config,
+      String[] idToLemma,
+      String[] idToWord,
+      String[] idToChar,
+      String[] idToPos,
+      String[] idToSecPos,
+      String[] idToCase,
+      QuantizedMatrix lemmaEmb,
+      QuantizedMatrix wordEmb,
+      QuantizedMatrix charEmb,
+      QuantizedMatrix shapeEmb,
+      QuantizedMatrix posEmb,
+      QuantizedMatrix secPosEmb,
+      QuantizedMatrix caseEmb,
+      QuantizedMatrix lexHintEmb,
+      QuantizedMatrix[] charConvW,
+      float[][] charConvB,
+      QuantizedMatrix inProjW,
+      float[] inProjB,
+      float[] inLnGamma,
+      float[] inLnBeta,
+      DilatedConvLayer[] convLayers,
+      QuantizedMatrix emitW,
+      float[] emitB,
+      BioesViterbiCrf crf,
+      boolean retainPackedCompute) {
     this.config = config;
     this.idToLemma = idToLemma;
     this.lemmaToId = buildIndex(idToLemma);
     this.idToWord = idToWord;
     this.wordToId = buildIndex(idToWord);
     this.idToChar = idToChar;
-    this.charToId = buildCharIndex(idToChar);
+    this.fastCharToId = new int[FAST_CHAR_TABLE_SIZE];
+    Arrays.fill(this.fastCharToId, 1); // 1 = <UNK>
+    this.extraCharToId = buildCharIndex(idToChar, this.fastCharToId);
     this.idToPos = idToPos;
     this.posToId = buildIndex(idToPos);
     this.idToSecPos = idToSecPos;
@@ -216,23 +293,23 @@ public final class IdcnnCrfNerModel {
     this.caseEmb = caseEmb.unpackToFloat();
     this.lexHintEmb = lexHintEmb.unpackToFloat();
 
-    this.charConvW = charConvW;
-    this.charConvWCompute = new QuantizedMatrix[charConvW.length];
+    this.charConvWStored = retainPackedCompute ? charConvW : null;
+    this.charConvWCompute = new TransposedFloatMatrix[charConvW.length];
     for (int i = 0; i < charConvW.length; i++) {
-      this.charConvWCompute[i] = charConvW[i].unpackToFloat();
+      this.charConvWCompute[i] = charConvW[i].toTransposedFloat();
     }
     this.charConvB = charConvB;
 
-    this.inProjW = inProjW;
-    this.inProjWCompute = inProjW.unpackToFloat();
+    this.inProjWStored = retainPackedCompute ? inProjW : null;
+    this.inProjWCompute = inProjW.toTransposedFloat();
     this.inProjB = inProjB;
     this.inLnGamma = inLnGamma;
     this.inLnBeta = inLnBeta;
 
     this.convLayers = convLayers;
 
-    this.emitW = emitW;
-    this.emitWCompute = emitW.unpackToFloat();
+    this.emitWStored = retainPackedCompute ? emitW : null;
+    this.emitWCompute = emitW.toTransposedFloat();
     this.emitB = emitB;
     this.crf = crf;
   }
@@ -259,16 +336,27 @@ public final class IdcnnCrfNerModel {
     if (n == 0) {
       return List.of();
     }
+    List<Token> tokens = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      tokens.add(features.get(i).token());
+    }
+    return recognize(sentenceText, tokens, features);
+  }
+
+  /** Package-private overload reusing an already-extracted {@code tokens} list. */
+  List<EntitySpan> recognize(
+      String sentenceText,
+      List<Token> tokens,
+      List<NerFeatureExtractor.NerTokenFeatures> features) {
+    int n = features.size();
+    if (n == 0) {
+      return List.of();
+    }
     Scratch s = scratchLocal.get();
     s.ensure(n, config, crf.numTags());
 
     computeEmissionsInto(features, s);
     crf.decode(s.emissions, n, s.decodedTags, s.dpPrev, s.dpCurr, s.backptr);
-
-    List<Token> tokens = new ArrayList<>(n);
-    for (int i = 0; i < n; i++) {
-      tokens.add(features.get(i).token());
-    }
     return crf.extractSpans(sentenceText, tokens, s.decodedTags, s.emissions);
   }
 
@@ -308,37 +396,37 @@ public final class IdcnnCrfNerModel {
   private void computeEmissionsInto(
       List<NerFeatureExtractor.NerTokenFeatures> features, Scratch s) {
     int n = features.size();
+    int inputDim = config.inputDim();
     int hiddenDim = config.hiddenDim();
-    int numTags = crf.numTags();
 
-    // 1. Build token embeddings and project to hiddenDim: h = ReLU(LayerNorm(W_in * x + b_in))
+    // 1. Assemble contiguous token input features [n, inputDim] and run batched input projection
+    float[] tokenFeats = s.tokenFeats;
+    for (int t = 0; t < n; t++) {
+      buildTokenInput(features.get(t), tokenFeats, t * inputDim, s);
+    }
     float[] hA = s.hA;
     float[] hB = s.hB;
+    inProjWCompute.matMulAddBiasBatch(
+        tokenFeats, 0, inProjB, hA, 0, n, s.b0, s.b1, s.b2, s.b3);
     for (int t = 0; t < n; t++) {
-      buildTokenInput(features.get(t), s);
-      int hOff = t * hiddenDim;
-      inProjWCompute.matVecAddBias(s.tokenFeat, 0, inProjB, hA, hOff);
-      layerNormInPlace(hA, hOff, hiddenDim, inLnGamma, inLnBeta);
-      reluInPlace(hA, hOff, hiddenDim);
+      layerNormReluInPlace(hA, t * hiddenDim, hiddenDim, inLnGamma, inLnBeta);
     }
 
-    // 2. Stacked dilated 1D residual convolution layers
+    // 2. Stacked dilated 1D residual convolution layers using SIMD saxpy4 kernels
     for (DilatedConvLayer layer : convLayers) {
       int d = layer.dilation;
-      float[] bias = layer.bias;
-      // Initialize conv output buffer hB with bias
-      for (int t = 0; t < n; t++) {
-        System.arraycopy(bias, 0, hB, t * hiddenDim, hiddenDim);
-      }
-      // Center kernel (offset 0): hB[t] += W_mid * hA[t]
-      layer.wMidCompute.matMulAccumulateBatch(hA, 0, hB, 0, n);
+      // Center kernel initializes hB with bias + W_mid * hA[t]
+      layer.wMidCompute.matMulAddBiasBatch(
+          hA, 0, layer.bias, hB, 0, n, s.b0, s.b1, s.b2, s.b3);
       // Left and right dilated taps:
       // hB[t] += W_left * hA[t - d]  for t in [d, n)
       // hB[t] += W_right * hA[t + d] for t in [0, n - d)
       if (n > d) {
         int count = n - d;
-        layer.wLeftCompute.matMulAccumulateBatch(hA, 0, hB, d, count);
-        layer.wRightCompute.matMulAccumulateBatch(hA, d, hB, 0, count);
+        layer.wLeftCompute.matMulAccumulateBatch(
+            hA, 0, hB, d, count, s.b0, s.b1, s.b2, s.b3);
+        layer.wRightCompute.matMulAccumulateBatch(
+            hA, d, hB, 0, count, s.b0, s.b1, s.b2, s.b3);
       }
       // Residual + ReLU + LayerNorm: h_next[t] = LayerNorm(hA[t] + ReLU(hB[t]))
       for (int t = 0; t < n; t++) {
@@ -349,22 +437,18 @@ public final class IdcnnCrfNerModel {
         }
         layerNormInPlace(hB, off, hiddenDim, layer.lnGamma, layer.lnBeta);
       }
-      // Swap buffers
       float[] tmp = hA;
       hA = hB;
       hB = tmp;
     }
 
-    // 3. Emission linear projection: emissions[t] = W_emit * hA[t] + b_emit
-    for (int t = 0; t < n; t++) {
-      emitWCompute.matVecAddBias(hA, t * hiddenDim, emitB, s.emissions, t * numTags);
-    }
+    // 3. Batched emission linear projection: emissions[t] = W_emit * hA[t] + b_emit
+    emitWCompute.matMulAddBiasBatch(
+        hA, 0, emitB, s.emissions, 0, n, s.e0, s.e1, s.e2, s.e3);
   }
 
-  private void buildTokenInput(NerFeatureExtractor.NerTokenFeatures f, Scratch s) {
-    float[] dst = s.tokenFeat;
-    int off = 0;
-
+  private void buildTokenInput(
+      NerFeatureExtractor.NerTokenFeatures f, float[] dst, int off, Scratch s) {
     int lemmaId = lookup(lemmaToId, f.lemmaLower(), 1);
     lemmaEmb.rowToFloat(lemmaId, dst, off);
     off += config.lemmaDim();
@@ -409,17 +493,36 @@ public final class IdcnnCrfNerModel {
       return;
     }
 
-    int len = Math.min(rawLen, config.maxCharLen());
+    int maxLen = config.maxCharLen();
     int charDim = config.charDim();
     int maxK = CHAR_KERNELS[CHAR_KERNELS.length - 1];
-    int paddedLen = Math.max(len, maxK);
 
-    // Fill char embedding sequence [0..len) from surface chars and [len..paddedLen) with <PAD> (0)
-    for (int i = 0; i < len; i++) {
-      Integer cid = charToId.get(surface.charAt(i));
-      int id = cid == null ? 1 : cid;
-      charEmb.rowToFloat(id, s.charSeq, i * charDim);
+    // Fill char embedding sequence [0..len) by Unicode code point (matches Python len(surf)
+    // bit-for-bit on supplementary characters / emojis) and [len..paddedLen) with <PAD> (0).
+    int[] fastTable = fastCharToId;
+    IntIntMap extraTable = extraCharToId;
+    int len = 0;
+    for (int i = 0; i < rawLen && len < maxLen; ) {
+      char c0 = surface.charAt(i);
+      int cp;
+      if (Character.isHighSurrogate(c0) && i + 1 < rawLen) {
+        cp = surface.codePointAt(i);
+        i += 2;
+      } else {
+        cp = c0;
+        i++;
+      }
+      int id;
+      if (cp < FAST_CHAR_TABLE_SIZE) {
+        id = fastTable[cp];
+      } else {
+        int found = extraTable == null ? IntIntMap.NO_RESULT : extraTable.get(cp);
+        id = found == IntIntMap.NO_RESULT ? 1 : found;
+      }
+      charEmb.rowToFloat(id, s.charSeq, len * charDim);
+      len++;
     }
+    int paddedLen = Math.max(len, maxK);
     for (int i = len; i < paddedLen; i++) {
       charEmb.rowToFloat(0, s.charSeq, i * charDim);
     }
@@ -428,24 +531,17 @@ public final class IdcnnCrfNerModel {
       int k = CHAR_KERNELS[ki];
       int effLen = Math.max(len, k);
       int numWindows = effLen - k + 1;
-      int outOff = dstOff + ki * filters;
-      Arrays.fill(dst, outOff, outOff + filters, Float.NEGATIVE_INFINITY);
-      QuantizedMatrix w = charConvWCompute[ki];
-      float[] b = charConvB[ki];
-
-      for (int pos = 0; pos < numWindows; pos++) {
-        // Window is already contiguous in s.charSeq at offset pos * charDim of length k * charDim!
-        w.matVecAddBias(s.charSeq, pos * charDim, b, s.charConvOut, 0);
-        for (int f = 0; f < filters; f++) {
-          float v = s.charConvOut[f];
-          if (v < 0f) {
-            v = 0f;
-          }
-          if (v > dst[outOff + f]) {
-            dst[outOff + f] = v;
-          }
-        }
-      }
+      charConvWCompute[ki].charCnnMaxPool(
+          s.charSeq,
+          charDim,
+          numWindows,
+          charConvB[ki],
+          dst,
+          dstOff + ki * filters,
+          s.c0,
+          s.c1,
+          s.c2,
+          s.c3);
     }
   }
 
@@ -467,39 +563,61 @@ public final class IdcnnCrfNerModel {
     }
   }
 
-  private static void reluInPlace(float[] vec, int off, int dim) {
+  /** Fused {@code ReLU(LayerNorm(vec))} avoiding a second pass over {@code vec}. */
+  private static void layerNormReluInPlace(
+      float[] vec, int off, int dim, float[] gamma, float[] beta) {
+    float sum = 0f;
     for (int i = 0; i < dim; i++) {
-      if (vec[off + i] < 0f) {
-        vec[off + i] = 0f;
-      }
+      sum += vec[off + i];
+    }
+    float mean = sum / dim;
+    float varSum = 0f;
+    for (int i = 0; i < dim; i++) {
+      float d = vec[off + i] - mean;
+      varSum += d * d;
+    }
+    float invStd = (float) (1.0 / Math.sqrt(varSum / dim + LAYER_NORM_EPS));
+    for (int i = 0; i < dim; i++) {
+      float v = (vec[off + i] - mean) * invStd * gamma[i] + beta[i];
+      vec[off + i] = v > 0f ? v : 0f;
     }
   }
 
-  private static int lookup(Map<String, Integer> map, String key, int unkId) {
+  private static int lookup(UIntValueMap<String> map, String key, int unkId) {
     if (key == null) {
       return unkId;
     }
-    Integer id = map.get(key);
-    return id == null ? unkId : id;
+    int id = map.get(key);
+    return id < 0 ? unkId : id;
   }
 
-  private static Map<String, Integer> buildIndex(String[] vocab) {
-    Map<String, Integer> map = new HashMap<>(vocab.length * 2);
+  private static UIntValueMap<String> buildIndex(String[] vocab) {
+    UIntValueMap<String> map = new UIntValueMap<>(Math.max(4, vocab.length));
     for (int i = 0; i < vocab.length; i++) {
-      map.put(vocab[i], i);
-    }
-    return map;
-  }
-
-  private static Map<Character, Integer> buildCharIndex(String[] vocab) {
-    Map<Character, Integer> map = new HashMap<>(vocab.length * 2);
-    for (int i = 2; i < vocab.length; i++) {
-      String s = vocab[i];
-      if (s != null && s.length() == 1) {
-        map.put(s.charAt(0), i);
+      if (vocab[i] != null) {
+        map.put(vocab[i], i);
       }
     }
     return map;
+  }
+
+  private static IntIntMap buildCharIndex(String[] vocab, int[] fastTable) {
+    IntIntMap extra = null;
+    for (int i = 2; i < vocab.length; i++) {
+      String s = vocab[i];
+      if (s != null && !s.isEmpty() && s.codePointCount(0, s.length()) == 1) {
+        int cp = s.codePointAt(0);
+        if (cp < FAST_CHAR_TABLE_SIZE) {
+          fastTable[cp] = i;
+        } else {
+          if (extra == null) {
+            extra = new IntIntMap();
+          }
+          extra.put(cp, i);
+        }
+      }
+    }
+    return extra;
   }
 
   // ==================== Serialization (ZNER v1) ====================
@@ -530,21 +648,21 @@ public final class IdcnnCrfNerModel {
       throw new IOException("Unsupported ZNER format version: " + version);
     }
 
-    int lemmaDim = in.readInt();
-    int wordDim = in.readInt();
-    int charDim = in.readInt();
-    int charFilters = in.readInt();
-    int maxCharLen = in.readInt();
-    int shapeDim = in.readInt();
-    int posDim = in.readInt();
-    int secPosDim = in.readInt();
-    int caseDim = in.readInt();
-    int lexHintDim = in.readInt();
-    int hiddenDim = in.readInt();
-    int numLayers = in.readInt();
+    int lemmaDim = readPositiveInt(in, "lemmaDim");
+    int wordDim = readPositiveInt(in, "wordDim");
+    int charDim = readPositiveInt(in, "charDim");
+    int charFilters = readPositiveInt(in, "charFilters");
+    int maxCharLen = readPositiveInt(in, "maxCharLen");
+    int shapeDim = readPositiveInt(in, "shapeDim");
+    int posDim = readPositiveInt(in, "posDim");
+    int secPosDim = readPositiveInt(in, "secPosDim");
+    int caseDim = readPositiveInt(in, "caseDim");
+    int lexHintDim = readPositiveInt(in, "lexHintDim");
+    int hiddenDim = readPositiveInt(in, "hiddenDim");
+    int numLayers = readNonNegativeInt(in, "numLayers");
     int[] dilations = new int[numLayers];
     for (int i = 0; i < numLayers; i++) {
-      dilations[i] = in.readInt();
+      dilations[i] = readPositiveInt(in, "dilations[" + i + "]");
     }
     Config cfg = new Config(
         lemmaDim,
@@ -560,51 +678,53 @@ public final class IdcnnCrfNerModel {
         hiddenDim,
         dilations);
 
-    String[] idToLemma = readVocab(in);
-    String[] idToWord = readVocab(in);
-    String[] idToChar = readVocab(in);
-    String[] idToPos = readVocab(in);
-    String[] idToSecPos = readVocab(in);
-    String[] idToCase = readVocab(in);
-    String[] idToTag = readVocab(in);
+    String[] idToLemma = readVocab(in, "lemmaVocab", 2);
+    String[] idToWord = readVocab(in, "wordVocab", 2);
+    String[] idToChar = readVocab(in, "charVocab", 2);
+    String[] idToPos = readVocab(in, "posVocab", 1);
+    String[] idToSecPos = readVocab(in, "secPosVocab", 1);
+    String[] idToCase = readVocab(in, "caseVocab", 1);
+    String[] idToTag = readVocab(in, "tagVocab", 1);
 
-    QuantizedMatrix lemmaEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix wordEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix charEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix shapeEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix posEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix secPosEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix caseEmb = QuantizedMatrix.read(in);
-    QuantizedMatrix lexHintEmb = QuantizedMatrix.read(in);
+    QuantizedMatrix lemmaEmb = checkShape("lemmaEmb", QuantizedMatrix.read(in), idToLemma.length, lemmaDim);
+    QuantizedMatrix wordEmb = checkShape("wordEmb", QuantizedMatrix.read(in), idToWord.length, wordDim);
+    QuantizedMatrix charEmb = checkShape("charEmb", QuantizedMatrix.read(in), idToChar.length, charDim);
+    QuantizedMatrix shapeEmb = checkShape("shapeEmb", QuantizedMatrix.read(in), NerFeatureExtractor.NUM_SHAPES, shapeDim);
+    QuantizedMatrix posEmb = checkShape("posEmb", QuantizedMatrix.read(in), idToPos.length, posDim);
+    QuantizedMatrix secPosEmb = checkShape("secPosEmb", QuantizedMatrix.read(in), idToSecPos.length, secPosDim);
+    QuantizedMatrix caseEmb = checkShape("caseEmb", QuantizedMatrix.read(in), idToCase.length, caseDim);
+    QuantizedMatrix lexHintEmb = checkShape("lexHintEmb", QuantizedMatrix.read(in), NerFeatureExtractor.NUM_LEX_HINTS, lexHintDim);
 
     QuantizedMatrix[] charConvW = new QuantizedMatrix[CHAR_KERNELS.length];
     float[][] charConvB = new float[CHAR_KERNELS.length][];
     for (int i = 0; i < CHAR_KERNELS.length; i++) {
-      charConvW[i] = QuantizedMatrix.read(in);
+      int k = CHAR_KERNELS[i];
+      charConvW[i] = checkShape("charConvW[" + k + "]", QuantizedMatrix.read(in), charFilters, k * charDim);
       charConvB[i] = readFloatArray(in, charFilters);
     }
 
-    QuantizedMatrix inProjW = QuantizedMatrix.read(in);
+    QuantizedMatrix inProjW = checkShape("inProjW", QuantizedMatrix.read(in), hiddenDim, cfg.inputDim());
     float[] inProjB = readFloatArray(in, hiddenDim);
     float[] inLnGamma = readFloatArray(in, hiddenDim);
     float[] inLnBeta = readFloatArray(in, hiddenDim);
 
     DilatedConvLayer[] layers = new DilatedConvLayer[numLayers];
     for (int i = 0; i < numLayers; i++) {
-      QuantizedMatrix wLeft = QuantizedMatrix.read(in);
-      QuantizedMatrix wMid = QuantizedMatrix.read(in);
-      QuantizedMatrix wRight = QuantizedMatrix.read(in);
+      QuantizedMatrix wLeft = checkShape("conv[" + i + "].wLeft", QuantizedMatrix.read(in), hiddenDim, hiddenDim);
+      QuantizedMatrix wMid = checkShape("conv[" + i + "].wMid", QuantizedMatrix.read(in), hiddenDim, hiddenDim);
+      QuantizedMatrix wRight = checkShape("conv[" + i + "].wRight", QuantizedMatrix.read(in), hiddenDim, hiddenDim);
       float[] bias = readFloatArray(in, hiddenDim);
       float[] lnGamma = readFloatArray(in, hiddenDim);
       float[] lnBeta = readFloatArray(in, hiddenDim);
+      // Drop packed INT8 copies on load() to save RAM; compute views are unpacked FP32.
       layers[i] = new DilatedConvLayer(
-          dilations[i], wLeft, wMid, wRight, bias, lnGamma, lnBeta);
+          dilations[i], wLeft, wMid, wRight, bias, lnGamma, lnBeta, false);
     }
 
-    QuantizedMatrix emitW = QuantizedMatrix.read(in);
-    float[] emitB = readFloatArray(in, idToTag.length);
-
     int numTags = idToTag.length;
+    QuantizedMatrix emitW = checkShape("emitW", QuantizedMatrix.read(in), numTags, hiddenDim);
+    float[] emitB = readFloatArray(in, numTags);
+
     float[] crfTransitions = readFloatArray(in, numTags * numTags);
     float[] crfStart = readFloatArray(in, numTags);
     float[] crfEnd = readFloatArray(in, numTags);
@@ -635,7 +755,8 @@ public final class IdcnnCrfNerModel {
         layers,
         emitW,
         emitB,
-        crf);
+        crf,
+        false);
   }
 
   public void save(Path path) throws IOException {
@@ -685,25 +806,29 @@ public final class IdcnnCrfNerModel {
     lexHintEmb.write(out);
 
     for (int i = 0; i < CHAR_KERNELS.length; i++) {
-      charConvW[i].write(out);
+      QuantizedMatrix w =
+          charConvWStored != null ? charConvWStored[i] : charConvWCompute[i].toRowMajorFloat();
+      w.write(out);
       writeFloatArray(out, charConvB[i]);
     }
 
-    inProjW.write(out);
+    QuantizedMatrix inW = inProjWStored != null ? inProjWStored : inProjWCompute.toRowMajorFloat();
+    inW.write(out);
     writeFloatArray(out, inProjB);
     writeFloatArray(out, inLnGamma);
     writeFloatArray(out, inLnBeta);
 
     for (DilatedConvLayer layer : convLayers) {
-      layer.wLeft.write(out);
-      layer.wMid.write(out);
-      layer.wRight.write(out);
+      (layer.wLeftStored != null ? layer.wLeftStored : layer.wLeftCompute.toRowMajorFloat()).write(out);
+      (layer.wMidStored != null ? layer.wMidStored : layer.wMidCompute.toRowMajorFloat()).write(out);
+      (layer.wRightStored != null ? layer.wRightStored : layer.wRightCompute.toRowMajorFloat()).write(out);
       writeFloatArray(out, layer.bias);
       writeFloatArray(out, layer.lnGamma);
       writeFloatArray(out, layer.lnBeta);
     }
 
-    emitW.write(out);
+    QuantizedMatrix emW = emitWStored != null ? emitWStored : emitWCompute.toRowMajorFloat();
+    emW.write(out);
     writeFloatArray(out, emitB);
 
     writeFloatArray(out, crf.getTransitions());
@@ -712,22 +837,60 @@ public final class IdcnnCrfNerModel {
     out.flush();
   }
 
-  private static String[] readVocab(DataInputStream in) throws IOException {
+  private static int readPositiveInt(DataInputStream in, String name) throws IOException {
+    int v = in.readInt();
+    if (v <= 0) {
+      throw new IOException("Expected positive ZNER header field " + name + ", got " + v);
+    }
+    return v;
+  }
+
+  private static int readNonNegativeInt(DataInputStream in, String name) throws IOException {
+    int v = in.readInt();
+    if (v < 0) {
+      throw new IOException("Expected non-negative ZNER header field " + name + ", got " + v);
+    }
+    return v;
+  }
+
+  private static QuantizedMatrix checkShape(
+      String name, QuantizedMatrix m, int expectedRows, int expectedCols) throws IOException {
+    if (m.rows != expectedRows || m.cols != expectedCols) {
+      throw new IOException(
+          "ZNER matrix " + name + " shape mismatch: expected "
+              + expectedRows + "x" + expectedCols + ", got " + m.rows + "x" + m.cols);
+    }
+    return m;
+  }
+
+  /** Reads length-prefixed standard UTF-8 vocabulary entries (handles emojis & supplementary Unicode). */
+  private static String[] readVocab(DataInputStream in, String name, int minSize)
+      throws IOException {
     int size = in.readInt();
-    if (size < 0) {
-      throw new IOException("Negative vocab size: " + size);
+    if (size < minSize) {
+      throw new IOException("Invalid ZNER vocab " + name + " size: " + size + " (min " + minSize + ")");
     }
     String[] vocab = new String[size];
     for (int i = 0; i < size; i++) {
-      vocab[i] = in.readUTF();
+      int byteLen = in.readInt();
+      if (byteLen < 0 || byteLen > MAX_UTF8_STRING_BYTES) {
+        throw new IOException(
+            "Invalid UTF-8 byte length " + byteLen + " in ZNER vocab " + name + "[" + i + "]");
+      }
+      byte[] bytes = new byte[byteLen];
+      in.readFully(bytes);
+      vocab[i] = new String(bytes, StandardCharsets.UTF_8);
     }
     return vocab;
   }
 
+  /** Writes length-prefixed standard UTF-8 vocabulary entries matching {@code model_zner.py}. */
   private static void writeVocab(DataOutputStream out, String[] vocab) throws IOException {
     out.writeInt(vocab.length);
     for (String s : vocab) {
-      out.writeUTF(s);
+      byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
+      out.writeInt(bytes.length);
+      out.write(bytes);
     }
   }
 
@@ -748,33 +911,62 @@ public final class IdcnnCrfNerModel {
   // ==================== Thread-local scratch buffers ====================
 
   private static final class Scratch {
-    float[] tokenFeat = new float[0];
+    float[] tokenFeats = new float[0];
     float[] charSeq = new float[0];
-    float[] charConvOut = new float[0];
     float[] hA = new float[0];
     float[] hB = new float[0];
     float[] emissions = new float[0];
+    // 0-based SIMD accumulation buffers (distinct arrays so HotSpot C2 proves zero aliasing)
+    float[] b0 = new float[0];
+    float[] b1 = new float[0];
+    float[] b2 = new float[0];
+    float[] b3 = new float[0];
+    float[] c0 = new float[0];
+    float[] c1 = new float[0];
+    float[] c2 = new float[0];
+    float[] c3 = new float[0];
+    float[] e0 = new float[0];
+    float[] e1 = new float[0];
+    float[] e2 = new float[0];
+    float[] e3 = new float[0];
     float[] dpPrev = new float[0];
     float[] dpCurr = new float[0];
     int[] backptr = new int[0];
     int[] decodedTags = new int[0];
 
     void ensure(int seqLen, Config cfg, int numTags) {
-      int inputDim = cfg.inputDim();
-      if (tokenFeat.length < inputDim) {
-        tokenFeat = new float[inputDim];
+      int featTotal = seqLen * cfg.inputDim();
+      if (tokenFeats.length < featTotal) {
+        tokenFeats = new float[featTotal];
       }
       int charSeqLen = Math.max(cfg.maxCharLen(), CHAR_KERNELS[CHAR_KERNELS.length - 1]) * cfg.charDim();
       if (charSeq.length < charSeqLen) {
         charSeq = new float[charSeqLen];
       }
-      if (charConvOut.length < cfg.charFilters()) {
-        charConvOut = new float[cfg.charFilters()];
-      }
-      int hiddenTotal = seqLen * cfg.hiddenDim();
+      int hiddenDim = cfg.hiddenDim();
+      int hiddenTotal = seqLen * hiddenDim;
       if (hA.length < hiddenTotal) {
         hA = new float[hiddenTotal];
         hB = new float[hiddenTotal];
+      }
+      if (b0.length != hiddenDim) {
+        b0 = new float[hiddenDim];
+        b1 = new float[hiddenDim];
+        b2 = new float[hiddenDim];
+        b3 = new float[hiddenDim];
+      }
+      int filters = cfg.charFilters();
+      if (c0.length != filters) {
+        c0 = new float[filters];
+        c1 = new float[filters];
+        c2 = new float[filters];
+        c3 = new float[filters];
+      }
+      if (e0.length != numTags) {
+        e0 = new float[numTags];
+        e1 = new float[numTags];
+        e2 = new float[numTags];
+        e3 = new float[numTags];
       }
       int emitTotal = seqLen * numTags;
       if (emissions.length < emitTotal) {

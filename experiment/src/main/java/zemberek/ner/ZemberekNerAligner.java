@@ -55,7 +55,7 @@ public final class ZemberekNerAligner {
     boolean convertToBioes = true;
     int maxSentences = Integer.MAX_VALUE;
     int minTokens = 2;
-    int maxTokens = 160;
+    Integer explicitMaxTokens = null;
 
     for (int i = 0; i < args.length; i++) {
       switch (args[i]) {
@@ -68,7 +68,7 @@ public final class ZemberekNerAligner {
         case "--keep-bio" -> convertToBioes = false;
         case "--max-sentences" -> maxSentences = Integer.parseInt(args[++i]);
         case "--min-tokens" -> minTokens = Integer.parseInt(args[++i]);
-        case "--max-tokens" -> maxTokens = Integer.parseInt(args[++i]);
+        case "--max-tokens" -> explicitMaxTokens = Integer.parseInt(args[++i]);
         default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
       }
     }
@@ -78,9 +78,17 @@ public final class ZemberekNerAligner {
           "Usage: ZemberekNerAligner "
               + "(--input-bio <file> | --input-enamex <file> [--style ENAMEX|BRACKET|OPEN_NLP] "
               + "| --input-text <file>) --output <out.jsonl> "
-              + "[--keep-raw-types] [--keep-bio] [--max-sentences N]");
+              + "[--keep-raw-types] [--keep-bio] [--max-sentences N] "
+              + "[--min-tokens N] [--max-tokens N]");
       System.exit(1);
     }
+
+    // Never silently drop long gold labeled sentences unless --max-tokens is explicitly requested;
+    // default to 160 only for raw unlabeled text corpora.
+    int maxTokens =
+        explicitMaxTokens != null
+            ? explicitMaxTokens
+            : (inputText != null ? 160 : Integer.MAX_VALUE);
 
     TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
     NerFeatureExtractor extractor = new NerFeatureExtractor(morphology);
@@ -90,6 +98,7 @@ public final class ZemberekNerAligner {
     }
 
     int written = 0;
+    int skipped = 0;
     long totalTokens = 0;
 
     try (BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
@@ -100,6 +109,7 @@ public final class ZemberekNerAligner {
             break;
           }
           if (ls.tokens.isEmpty() || ls.tokens.size() > maxTokens) {
+            skipped++;
             continue;
           }
           List<String> tags = normalizeTags(ls.tags, normalizeTypes, convertToBioes);
@@ -122,6 +132,7 @@ public final class ZemberekNerAligner {
             rawTags.add(toBioesTag(nt.type, nt.position));
           }
           if (words.isEmpty() || words.size() > maxTokens) {
+            skipped++;
             continue;
           }
           List<String> tags = normalizeTags(rawTags, normalizeTypes, convertToBioes);
@@ -140,6 +151,7 @@ public final class ZemberekNerAligner {
             }
             List<NerFeatureExtractor.NerTokenFeatures> feats = extractor.extract(trimmed);
             if (feats.size() < minTokens || feats.size() > maxTokens) {
+              skipped++;
               continue;
             }
             writeJsonLine(writer, trimmed, feats, null);
@@ -151,7 +163,8 @@ public final class ZemberekNerAligner {
     }
 
     System.out.printf(
-        "Aligned %d sentences (%d tokens) -> %s%n", written, totalTokens, output.toAbsolutePath());
+        "Aligned %d sentences (%d tokens, skipped=%d) -> %s%n",
+        written, totalTokens, skipped, output.toAbsolutePath());
   }
 
   private record LabeledSentence(List<String> tokens, List<String> tags) {}
