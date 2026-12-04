@@ -39,7 +39,7 @@ if [[ ! -s "${DEPS_CP_FILE}" \
 fi
 
 DEPS_CP="$(cat "${DEPS_CP_FILE}")"
-RESOURCES_CP="${REPO_ROOT}/apps/src/main/resources:${REPO_ROOT}/dependency/src/main/resources:${REPO_ROOT}/normalization/src/main/resources:${REPO_ROOT}/morphology/src/main/resources:${REPO_ROOT}/tokenization/src/main/resources:${REPO_ROOT}/core/src/main/resources"
+RESOURCES_CP="${REPO_ROOT}/apps/src/main/resources:${REPO_ROOT}/dependency/src/main/resources:${REPO_ROOT}/ner/src/main/resources:${REPO_ROOT}/normalization/src/main/resources:${REPO_ROOT}/morphology/src/main/resources:${REPO_ROOT}/tokenization/src/main/resources:${REPO_ROOT}/core/src/main/resources"
 
 SRC_PATHS=(
   "${REPO_ROOT}/core/src/main/java"
@@ -48,6 +48,7 @@ SRC_PATHS=(
   "${REPO_ROOT}/morphology/src/main/java"
   "${REPO_ROOT}/normalization/src/main/java"
   "${REPO_ROOT}/dependency/src/main/java"
+  "${REPO_ROOT}/ner/src/main/java"
   "${REPO_ROOT}/apps/src/main/java/zemberek/apps/demo"
   "${REPO_ROOT}/apps/src/main/java/zemberek/apps/ConsoleApp.java"
   "${REPO_ROOT}/apps/src/main/java/zemberek/apps/ApplicationRunner.java"
