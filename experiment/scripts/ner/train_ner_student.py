@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import random
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -118,24 +119,47 @@ def init_from_fasttext(
           f"word={w_hits}/{len(model.vocabs.word)}")
 
 
+def make_length_bucket_batches(
+    encoded: Sequence[dict],
+    batch_size: int,
+    rng: Optional[np.random.Generator] = None,
+    jitter: float = 3.0,
+) -> List[List[int]]:
+    """Groups indices of similar sentence length into mini-batches to minimize CRF/Conv padding."""
+    n = len(encoded)
+    if n == 0:
+        return []
+    lengths = np.fromiter((it["len"] for it in encoded), dtype=np.float32, count=n)
+    if rng is not None and jitter > 0.0:
+        keys = lengths + rng.uniform(-jitter, jitter, size=n).astype(np.float32)
+    else:
+        keys = lengths
+    order = np.argsort(keys, kind="mergesort")
+    batches = [order[i : i + batch_size].tolist() for i in range(0, n, batch_size)]
+    if rng is not None:
+        perm = rng.permutation(len(batches))
+        batches = [batches[i] for i in perm]
+    return batches
+
+
 @torch.no_grad()
 def evaluate_model(
     model: ZnerIdcnnCrf,
-    records: Sequence[dict],
+    encoded: Sequence[dict],
+    gold_seqs: Sequence[Sequence[str]],
     batch_size: int,
     device: torch.device,
 ) -> dict:
     model.eval()
     vocabs = model.vocabs
-    encoded = [encode_record(r, vocabs, model.config.max_char_len) for r in records]
-    gold_seqs = [r["tags"] for r in records]
-    pred_seqs: List[List[str]] = []
+    pred_seqs: List[Optional[List[str]]] = [None] * len(encoded)
 
-    for start in range(0, len(encoded), batch_size):
-        batch = collate_batch(encoded[start : start + batch_size], device)
+    # Sort by length for fast batched inference, then scatter back to original order
+    for idxs in make_length_bucket_batches(encoded, batch_size, rng=None):
+        batch = collate_batch([encoded[i] for i in idxs], device)
         _, paths = model.predict(batch)
-        for p in paths:
-            pred_seqs.append([vocabs.tags[i] for i in p])
+        for idx, p in zip(idxs, paths):
+            pred_seqs[idx] = [vocabs.tags[t] for t in p]
 
     return compute_strict_f1(gold_seqs, pred_seqs)
 
@@ -179,6 +203,7 @@ def main() -> None:
     ap.add_argument("--min-freq", type=int, default=2)
     ap.add_argument("--fasttext", default=None, help="Optional Turkish fastText .vec file")
     ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--patience", type=int, default=6, help="Early stopping patience in epochs (0 = disabled)")
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--lr", type=float, default=2.5e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-2)
@@ -249,6 +274,23 @@ def main() -> None:
         f"silver={len(silver_train)})"
     )
 
+    # Pre-encode all splits once (word dropout is applied vectorized on GPU per batch)
+    t_enc = time.perf_counter()
+    train_encoded = (
+        [encode_record(r, vocabs, cfg.max_char_len) for r in train_pool]
+        if args.epochs > 0
+        else []
+    )
+    dev_encoded = [encode_record(r, vocabs, cfg.max_char_len) for r in dev_recs]
+    dev_gold = [r["tags"] for r in dev_recs]
+    test_encoded = (
+        [encode_record(r, vocabs, cfg.max_char_len) for r in test_recs]
+        if test_recs
+        else None
+    )
+    test_gold = [r["tags"] for r in test_recs] if test_recs else None
+    print(f"Pre-encoded splits in {time.perf_counter() - t_enc:.2f}s")
+
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=args.lr, weight_decay=args.weight_decay
     )
@@ -268,26 +310,21 @@ def main() -> None:
     best_dev_f1 = -1.0
     best_ckpt = out_dir / f"ner_tr_{preset_name}_best.pt"
     saved_best = False
+    no_improve = 0
 
     for epoch in range(1, args.epochs + 1):
+        t0 = time.perf_counter()
         model.train()
-        order = rng.permutation(len(train_pool))
+        batches = make_length_bucket_batches(train_encoded, args.batch_size, rng=rng)
         tot_loss = 0.0
         n_batches = 0
 
-        for start in range(0, len(order), args.batch_size):
-            idxs = order[start : start + args.batch_size]
-            enc = [
-                encode_record(
-                    train_pool[i],
-                    vocabs,
-                    cfg.max_char_len,
-                    word_dropout=args.word_dropout,
-                    rng=rng,
-                )
-                for i in idxs
-            ]
-            batch = collate_batch(enc, device)
+        for idxs in batches:
+            batch = collate_batch(
+                [train_encoded[i] for i in idxs],
+                device,
+                word_dropout=args.word_dropout,
+            )
             optimizer.zero_grad(set_to_none=True)
             loss = model.loss(batch, sample_weights=batch["weights"])
             loss.backward()
@@ -297,16 +334,13 @@ def main() -> None:
             tot_loss += float(loss.item())
             n_batches += 1
 
-        dev_metrics = evaluate_model(model, dev_recs, args.batch_size * 2, device)
+        dev_metrics = evaluate_model(model, dev_encoded, dev_gold, args.batch_size * 2, device)
         dev_f1 = dev_metrics["micro_f1"]
-        print(
-            f"[Epoch {epoch:02d}/{args.epochs}] loss={tot_loss / max(1, n_batches):.4f} "
-            f"dev_micro_F1={dev_f1 * 100:.2f}% (P={dev_metrics['micro_p'] * 100:.2f}%, "
-            f"R={dev_metrics['micro_r'] * 100:.2f}%) dev_macro_F1={dev_metrics['macro_f1'] * 100:.2f}%"
-        )
-
-        if dev_f1 > best_dev_f1:
+        elapsed = time.perf_counter() - t0
+        improved = dev_f1 > best_dev_f1
+        if improved:
             best_dev_f1 = dev_f1
+            no_improve = 0
             torch.save(
                 {
                     "preset": preset_name,
@@ -326,14 +360,31 @@ def main() -> None:
                 best_ckpt,
             )
             saved_best = True
+        else:
+            no_improve += 1
+
+        mark = " *" if improved else ""
+        print(
+            f"[Epoch {epoch:02d}/{args.epochs}] loss={tot_loss / max(1, n_batches):.4f} "
+            f"dev_micro_F1={dev_f1 * 100:.2f}% (P={dev_metrics['micro_p'] * 100:.2f}%, "
+            f"R={dev_metrics['micro_r'] * 100:.2f}%) dev_macro_F1={dev_metrics['macro_f1'] * 100:.2f}% "
+            f"({elapsed:.1f}s){mark}"
+        )
+
+        if args.patience > 0 and no_improve >= args.patience:
+            print(
+                f"Early stopping after {epoch} epochs (no dev_micro_F1 improvement for "
+                f"{args.patience} epochs; best={best_dev_f1 * 100:.2f}%)."
+            )
+            break
 
     # Load best checkpoint from this run (if trained) for final evaluation & export
     if saved_best and best_ckpt.exists():
         ckpt = torch.load(best_ckpt, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["state_dict"])
 
-    if test_recs:
-        test_metrics = evaluate_model(model, test_recs, args.batch_size * 2, device)
+    if test_encoded is not None and test_gold is not None:
+        test_metrics = evaluate_model(model, test_encoded, test_gold, args.batch_size * 2, device)
         print(
             f"\n[TEST] MICRO F1={test_metrics['micro_f1'] * 100:.2f}% "
             f"(P={test_metrics['micro_p'] * 100:.2f}%, R={test_metrics['micro_r'] * 100:.2f}%) "
