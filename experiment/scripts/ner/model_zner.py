@@ -485,40 +485,57 @@ def encode_record(
 ) -> dict:
     tokens = rec["tokens"]
     n = len(tokens)
-    lemma_ids = []
-    word_ids = []
-    for l_str, w_str in zip(rec["lemma_lower"], rec["word_lower"]):
-        lid = vocabs.lemma2id.get(l_str, 1)
-        wid = vocabs.word2id.get(w_str, 1)
-        if word_dropout > 0.0 and rng is not None:
-            if lid > 1 and rng.random() < word_dropout:
-                lid = 1
-            if wid > 1 and rng.random() < word_dropout:
-                wid = 1
-        lemma_ids.append(lid)
-        word_ids.append(wid)
+    l2i = vocabs.lemma2id
+    w2i = vocabs.word2id
+    c2i = vocabs.char2id
+    p2i = vocabs.pos2id
+    sp2i = vocabs.sec_pos2id
+    ca2i = vocabs.case2id
+    t2i = vocabs.tag2id
 
-    char_ids = []
-    char_lens = []
-    for surf in tokens:
+    lemma_ids = np.fromiter((l2i.get(s, 1) for s in rec["lemma_lower"]), dtype=np.int64, count=n)
+    word_ids = np.fromiter((w2i.get(s, 1) for s in rec["word_lower"]), dtype=np.int64, count=n)
+    if word_dropout > 0.0 and rng is not None:
+        drop_l = (lemma_ids > 1) & (rng.random(n) < word_dropout)
+        drop_w = (word_ids > 1) & (rng.random(n) < word_dropout)
+        lemma_ids = np.where(drop_l, 1, lemma_ids)
+        word_ids = np.where(drop_w, 1, word_ids)
+
+    char_lens = np.empty(n, dtype=np.int64)
+    sent_max_c = max(CHAR_KERNELS)
+    clipped_chars = []
+    for i, surf in enumerate(tokens):
         clipped = surf[:max_char_len]
-        cids = [vocabs.char2id.get(ch, 1) for ch in clipped]
-        char_lens.append(len(cids))
-        char_ids.append(cids)
+        cl = len(clipped)
+        char_lens[i] = cl
+        if cl > sent_max_c:
+            sent_max_c = cl
+        clipped_chars.append(clipped)
 
-    shape_ids = [min(NUM_SHAPES - 1, max(0, int(s))) for s in rec["shape_id"]]
-    pos_ids = [vocabs.pos2id.get(p, 0) for p in rec["pos"]]
-    sec_pos_ids = [vocabs.sec_pos2id.get(p, 0) for p in rec["sec_pos"]]
-    case_ids = [vocabs.case2id.get(c, 0) for c in rec["case_tag"]]
-    lex_hint_ids = [min(NUM_LEX_HINTS - 1, max(0, int(h))) for h in rec["lex_hint_id"]]
+    char_ids = np.zeros((n, sent_max_c), dtype=np.int64)
+    for i, clipped in enumerate(clipped_chars):
+        for j, ch in enumerate(clipped):
+            char_ids[i, j] = c2i.get(ch, 1)
+
+    shape_ids = np.fromiter(
+        (min(NUM_SHAPES - 1, max(0, int(s))) for s in rec["shape_id"]), dtype=np.int64, count=n
+    )
+    pos_ids = np.fromiter((p2i.get(p, 0) for p in rec["pos"]), dtype=np.int64, count=n)
+    sec_pos_ids = np.fromiter((sp2i.get(p, 0) for p in rec["sec_pos"]), dtype=np.int64, count=n)
+    case_ids = np.fromiter((ca2i.get(c, 0) for c in rec["case_tag"]), dtype=np.int64, count=n)
+    lex_hint_ids = np.fromiter(
+        (min(NUM_LEX_HINTS - 1, max(0, int(h))) for h in rec["lex_hint_id"]), dtype=np.int64, count=n
+    )
 
     raw_tags = rec.get("tags")
     if raw_tags is not None:
-        tag_ids = [vocabs.tag2id.get(t, 0) for t in raw_tags]
+        tag_ids = np.fromiter((t2i.get(t, 0) for t in raw_tags), dtype=np.int64, count=n)
     else:
-        tag_ids = [0] * n
+        tag_ids = np.zeros(n, dtype=np.int64)
 
     return {
+        "len": n,
+        "max_c": sent_max_c,
         "lemma_ids": lemma_ids,
         "word_ids": word_ids,
         "char_ids": char_ids,
@@ -533,55 +550,65 @@ def encode_record(
     }
 
 
-def collate_batch(items: Sequence[dict], device: torch.device) -> Dict[str, torch.Tensor]:
+def collate_batch(
+    items: Sequence[dict],
+    device: torch.device,
+    word_dropout: float = 0.0,
+) -> Dict[str, torch.Tensor]:
     B = len(items)
-    T = max(len(it["lemma_ids"]) for it in items)
-    max_k = max(CHAR_KERNELS)
-    L = max(max_k, max(max(it["char_lens"]) for it in items))
+    T = max(it["len"] for it in items)
+    L = max(it["max_c"] for it in items)
 
-    lemma_ids = torch.zeros((B, T), dtype=torch.long)
-    word_ids = torch.zeros((B, T), dtype=torch.long)
-    char_ids = torch.zeros((B, T, L), dtype=torch.long)
-    char_lens = torch.zeros((B, T), dtype=torch.long)
-    shape_ids = torch.zeros((B, T), dtype=torch.long)
-    pos_ids = torch.zeros((B, T), dtype=torch.long)
-    sec_pos_ids = torch.zeros((B, T), dtype=torch.long)
-    case_ids = torch.zeros((B, T), dtype=torch.long)
-    lex_hint_ids = torch.zeros((B, T), dtype=torch.long)
-    tag_ids = torch.zeros((B, T), dtype=torch.long)
-    mask = torch.zeros((B, T), dtype=torch.bool)
-    weights = torch.ones((B,), dtype=torch.float32)
+    lemma_ids = np.zeros((B, T), dtype=np.int64)
+    word_ids = np.zeros((B, T), dtype=np.int64)
+    char_ids = np.zeros((B, T, L), dtype=np.int64)
+    char_lens = np.zeros((B, T), dtype=np.int64)
+    shape_ids = np.zeros((B, T), dtype=np.int64)
+    pos_ids = np.zeros((B, T), dtype=np.int64)
+    sec_pos_ids = np.zeros((B, T), dtype=np.int64)
+    case_ids = np.zeros((B, T), dtype=np.int64)
+    lex_hint_ids = np.zeros((B, T), dtype=np.int64)
+    tag_ids = np.zeros((B, T), dtype=np.int64)
+    mask = np.zeros((B, T), dtype=bool)
+    weights = np.ones((B,), dtype=np.float32)
 
     for b, it in enumerate(items):
-        n = len(it["lemma_ids"])
-        lemma_ids[b, :n] = torch.tensor(it["lemma_ids"], dtype=torch.long)
-        word_ids[b, :n] = torch.tensor(it["word_ids"], dtype=torch.long)
-        for t, cids in enumerate(it["char_ids"]):
-            if cids:
-                char_ids[b, t, : len(cids)] = torch.tensor(cids, dtype=torch.long)
-        char_lens[b, :n] = torch.tensor(it["char_lens"], dtype=torch.long)
-        shape_ids[b, :n] = torch.tensor(it["shape_ids"], dtype=torch.long)
-        pos_ids[b, :n] = torch.tensor(it["pos_ids"], dtype=torch.long)
-        sec_pos_ids[b, :n] = torch.tensor(it["sec_pos_ids"], dtype=torch.long)
-        case_ids[b, :n] = torch.tensor(it["case_ids"], dtype=torch.long)
-        lex_hint_ids[b, :n] = torch.tensor(it["lex_hint_ids"], dtype=torch.long)
-        tag_ids[b, :n] = torch.tensor(it["tag_ids"], dtype=torch.long)
+        n = it["len"]
+        mc = it["max_c"]
+        lemma_ids[b, :n] = it["lemma_ids"]
+        word_ids[b, :n] = it["word_ids"]
+        char_ids[b, :n, :mc] = it["char_ids"]
+        char_lens[b, :n] = it["char_lens"]
+        shape_ids[b, :n] = it["shape_ids"]
+        pos_ids[b, :n] = it["pos_ids"]
+        sec_pos_ids[b, :n] = it["sec_pos_ids"]
+        case_ids[b, :n] = it["case_ids"]
+        lex_hint_ids[b, :n] = it["lex_hint_ids"]
+        tag_ids[b, :n] = it["tag_ids"]
         mask[b, :n] = True
         weights[b] = it.get("weight", 1.0)
 
+    lemma_t = torch.from_numpy(lemma_ids).to(device)
+    word_t = torch.from_numpy(word_ids).to(device)
+    if word_dropout > 0.0:
+        drop_l = (lemma_t > 1) & (torch.rand(lemma_t.shape, device=device) < word_dropout)
+        drop_w = (word_t > 1) & (torch.rand(word_t.shape, device=device) < word_dropout)
+        lemma_t = torch.where(drop_l, torch.ones_like(lemma_t), lemma_t)
+        word_t = torch.where(drop_w, torch.ones_like(word_t), word_t)
+
     return {
-        "lemma_ids": lemma_ids.to(device),
-        "word_ids": word_ids.to(device),
-        "char_ids": char_ids.to(device),
-        "char_lens": char_lens.to(device),
-        "shape_ids": shape_ids.to(device),
-        "pos_ids": pos_ids.to(device),
-        "sec_pos_ids": sec_pos_ids.to(device),
-        "case_ids": case_ids.to(device),
-        "lex_hint_ids": lex_hint_ids.to(device),
-        "tag_ids": tag_ids.to(device),
-        "mask": mask.to(device),
-        "weights": weights.to(device),
+        "lemma_ids": lemma_t,
+        "word_ids": word_t,
+        "char_ids": torch.from_numpy(char_ids).to(device),
+        "char_lens": torch.from_numpy(char_lens).to(device),
+        "shape_ids": torch.from_numpy(shape_ids).to(device),
+        "pos_ids": torch.from_numpy(pos_ids).to(device),
+        "sec_pos_ids": torch.from_numpy(sec_pos_ids).to(device),
+        "case_ids": torch.from_numpy(case_ids).to(device),
+        "lex_hint_ids": torch.from_numpy(lex_hint_ids).to(device),
+        "tag_ids": torch.from_numpy(tag_ids).to(device),
+        "mask": torch.from_numpy(mask).to(device),
+        "weights": torch.from_numpy(weights).to(device),
     }
 
 
