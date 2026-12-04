@@ -150,26 +150,6 @@ public final class TurkishNer {
     return results;
   }
 
-  /**
-   * Convenience interoperability method matching {@link PerceptronNer#findNamedEntities(String)}.
-   */
-  public NerSentence findNamedEntities(String sentence) {
-    return recognize(sentence).toNerSentence();
-  }
-
-  /**
-   * Convenience interoperability method matching
-   * {@link PerceptronNer#findNamedEntities(String, List)}.
-   */
-  public NerSentence findNamedEntities(String sentence, List<String> words) {
-    if (words == null || words.isEmpty()) {
-      return new NerSentence(sentence == null ? "" : sentence, List.of());
-    }
-    List<NerFeatureExtractor.NerTokenFeatures> features = featureExtractor.extractFromTokens(words);
-    return recognizeFeatures(sentence == null ? String.join(" ", words) : sentence, features)
-        .toNerSentence();
-  }
-
   private EntityRecognitionResult recognizeFeatures(
       String sentenceText, List<NerFeatureExtractor.NerTokenFeatures> features) {
     if (features.isEmpty()) {

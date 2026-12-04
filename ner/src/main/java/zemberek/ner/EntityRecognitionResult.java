@@ -52,48 +52,4 @@ public record EntityRecognitionResult(
     }
     return result;
   }
-
-  /**
-   * Converts this result into a legacy {@link NerSentence} for backwards compatibility with
-   * existing {@link PerceptronNer} consumers.
-   */
-  public NerSentence toNerSentence() {
-    int n = tokens.size();
-    String[] types = new String[n];
-    NePosition[] positions = new NePosition[n];
-    for (int i = 0; i < n; i++) {
-      types[i] = NerDataSet.OUT_TOKEN_TYPE;
-      positions[i] = NePosition.OUTSIDE;
-    }
-    for (EntitySpan span : entities) {
-      int start = Math.max(0, span.tokenStart());
-      int end = Math.min(n, span.tokenEnd());
-      if (start >= end) {
-        continue;
-      }
-      if (end - start == 1) {
-        types[start] = span.type();
-        positions[start] = NePosition.UNIT;
-      } else {
-        for (int i = start; i < end; i++) {
-          types[i] = span.type();
-          if (i == start) {
-            positions[i] = NePosition.BEGIN;
-          } else if (i == end - 1) {
-            positions[i] = NePosition.LAST;
-          } else {
-            positions[i] = NePosition.INSIDE;
-          }
-        }
-      }
-    }
-    List<NerToken> nerTokens = new ArrayList<>(n);
-    for (int i = 0; i < n; i++) {
-      Token tok = tokens.get(i);
-      nerTokens.add(
-          new NerToken(
-              i, tok.content, NerDataSet.normalizeForNer(tok.content), types[i], positions[i]));
-    }
-    return new NerSentence(text, nerTokens);
-  }
 }

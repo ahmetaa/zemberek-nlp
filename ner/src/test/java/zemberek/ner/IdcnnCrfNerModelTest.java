@@ -114,9 +114,6 @@ public class IdcnnCrfNerModelTest {
       assertEquals(feats.size(), result.tokens().size());
       assertFalse(result.entities().isEmpty());
 
-      NerSentence legacy = ner.findNamedEntities(sentence);
-      assertEquals(feats.size(), legacy.tokens.size());
-
       List<EntityRecognitionResult> para =
           ner.recognizeParagraph("Ahmet Ankara'ya gitti. 250 TL harcadı.");
       assertEquals(2, para.size());
@@ -128,18 +125,11 @@ public class IdcnnCrfNerModelTest {
       assertEquals(1, sRes.entitiesOfType("MONEY").size());
       assertEquals(1, sRes.entitiesOfType("PERCENT").size());
 
-      // Pre-tokenized input & NerSentence normalization parity
+      // Pre-tokenized input
       EntityRecognitionResult tokRes =
           ner.withStructuredEntities(false).recognizeFromTokens(List.of("Ahmet", "500", "."));
       assertEquals(3, tokRes.tokens().size());
       assertTrue(tokRes.structuredEntities().isEmpty());
-      NerSentence legacyTok = tokRes.toNerSentence();
-      assertEquals(NerDataSet.normalizeForNer("Ahmet"), legacyTok.tokens.get(0).getNormalized());
-      assertEquals(NerDataSet.normalizeForNer("500"), legacyTok.tokens.get(1).getNormalized());
-
-      NerSentence overloadRes = ner.findNamedEntities("Ahmet Ankara'da .", List.of("Ahmet", "Ankara'da", "."));
-      assertEquals(3, overloadRes.tokens.size());
-      assertEquals(NerDataSet.normalizeForNer("Ankara'da"), overloadRes.tokens.get(1).getNormalized());
 
       // Emoji / supplementary Unicode round-trip (must not throw UTFDataFormatException)
       List<NerFeatureExtractor.NerTokenFeatures> emojiFeats =
