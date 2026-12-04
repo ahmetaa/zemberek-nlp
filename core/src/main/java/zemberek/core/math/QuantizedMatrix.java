@@ -1,4 +1,4 @@
-package zemberek.dependency;
+package zemberek.core.math;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -11,21 +11,23 @@ import java.util.Arrays;
  * qData[r * cols + c]}).
  *
  * <p>All hot-path operations are allocation-free and write into caller-provided {@code float[]}
- * scratch buffers.
+ * scratch buffers. Shared by Zemberek's pure-Java neural modules (such as {@code zemberek-dependency}
+ * and {@code zemberek-ner}).
  */
-final class QuantizedMatrix {
+public final class QuantizedMatrix {
 
-  static final byte DTYPE_FP32 = 0;
-  static final byte DTYPE_INT8 = 1;
+  public static final byte DTYPE_FP32 = 0;
+  public static final byte DTYPE_INT8 = 1;
 
-  final int rows;
-  final int cols;
-  final byte dtype;
-  final float[] fData;   // non-null iff dtype == DTYPE_FP32
-  final byte[] qData;    // non-null iff dtype == DTYPE_INT8
-  final float[] scales;  // non-null iff dtype == DTYPE_INT8 (length = rows)
+  public final int rows;
+  public final int cols;
+  public final byte dtype;
+  public final float[] fData;   // non-null iff dtype == DTYPE_FP32
+  public final byte[] qData;    // non-null iff dtype == DTYPE_INT8
+  public final float[] scales;  // non-null iff dtype == DTYPE_INT8 (length = rows)
 
-  private QuantizedMatrix(int rows, int cols, byte dtype, float[] fData, byte[] qData, float[] scales) {
+  private QuantizedMatrix(
+      int rows, int cols, byte dtype, float[] fData, byte[] qData, float[] scales) {
     this.rows = rows;
     this.cols = cols;
     this.dtype = dtype;
@@ -34,7 +36,7 @@ final class QuantizedMatrix {
     this.scales = scales;
   }
 
-  static QuantizedMatrix ofFloat(int rows, int cols, float[] data) {
+  public static QuantizedMatrix ofFloat(int rows, int cols, float[] data) {
     if (data.length != rows * cols) {
       throw new IllegalArgumentException(
           "Expected " + (rows * cols) + " floats, got " + data.length);
@@ -42,7 +44,7 @@ final class QuantizedMatrix {
     return new QuantizedMatrix(rows, cols, DTYPE_FP32, data, null, null);
   }
 
-  static QuantizedMatrix quantizePerRowInt8(int rows, int cols, float[] data) {
+  public static QuantizedMatrix quantizePerRowInt8(int rows, int cols, float[] data) {
     if (data.length != rows * cols) {
       throw new IllegalArgumentException(
           "Expected " + (rows * cols) + " floats, got " + data.length);
@@ -82,7 +84,7 @@ final class QuantizedMatrix {
    * Returns a full-precision {@code FP32} view of this matrix (dequantizing INT8 rows once at load
    * time) so hot-path compute layers avoid byte-to-float widening and benefit from pipelined FMA.
    */
-  QuantizedMatrix unpackToFloat() {
+  public QuantizedMatrix unpackToFloat() {
     if (dtype == DTYPE_FP32) {
       return this;
     }
@@ -100,7 +102,7 @@ final class QuantizedMatrix {
   }
 
   /** Copies row {@code r} into {@code out[outOff .. outOff + cols)}. */
-  void rowToFloat(int r, float[] out, int outOff) {
+  public void rowToFloat(int r, float[] out, int outOff) {
     int base = r * cols;
     if (dtype == DTYPE_FP32) {
       System.arraycopy(fData, base, out, outOff, cols);
@@ -114,7 +116,7 @@ final class QuantizedMatrix {
   }
 
   /** Adds row {@code r} element-wise into {@code out[outOff .. outOff + cols)}. */
-  void addRowToFloat(int r, float[] out, int outOff) {
+  public void addRowToFloat(int r, float[] out, int outOff) {
     int base = r * cols;
     if (dtype == DTYPE_FP32) {
       float[] f = fData;
@@ -152,7 +154,7 @@ final class QuantizedMatrix {
   }
 
   /** Computes {@code out[outOff .. outOff + rows) = W * x[xOff .. xOff + cols)}. */
-  void matVec(float[] x, int xOff, float[] out, int outOff) {
+  public void matVec(float[] x, int xOff, float[] out, int outOff) {
     int rCount = rows;
     int cCount = cols;
     if (dtype == DTYPE_FP32) {
@@ -175,7 +177,7 @@ final class QuantizedMatrix {
   }
 
   /** Computes {@code out[outOff .. outOff + rows) = W * x[xOff .. xOff + cols) + bias}. */
-  void matVecAddBias(float[] x, int xOff, float[] bias, float[] out, int outOff) {
+  public void matVecAddBias(float[] x, int xOff, float[] bias, float[] out, int outOff) {
     int rCount = rows;
     int cCount = cols;
     if (dtype == DTYPE_FP32) {
@@ -197,8 +199,90 @@ final class QuantizedMatrix {
     }
   }
 
+  /**
+   * Accumulates {@code out[outOff .. outOff + rows) += W * x[xOff .. xOff + cols)}.
+   */
+  public void matVecAccumulate(float[] x, int xOff, float[] out, int outOff) {
+    int rCount = rows;
+    int cCount = cols;
+    if (dtype == DTYPE_FP32) {
+      float[] f = fData;
+      for (int r = 0; r < rCount; r++) {
+        out[outOff + r] += dot4(f, r * cCount, x, xOff, cCount);
+      }
+    } else {
+      byte[] q = qData;
+      float[] sc = scales;
+      for (int r = 0; r < rCount; r++) {
+        int base = r * cCount;
+        float sum = 0f;
+        for (int c = 0; c < cCount; c++) {
+          sum += q[base + c] * x[xOff + c];
+        }
+        out[outOff + r] += sum * sc[r];
+      }
+    }
+  }
+
+  /**
+   * Register-blocked batch accumulation across a sequence of {@code count} vectors:
+   * for {@code k = 0 .. count - 1}, accumulates
+   * {@code out[(outStart + k) * rows ..) += W * x[(xStart + k) * cols ..)}.
+   *
+   * <p>Reuses each row of {@code W} across 4 contiguous tokens simultaneously to maximize L1 cache
+   * hit rate in non-recurrent layers (e.g. dilated 1D convolutions and token-wise MLPs).
+   */
+  public void matMulAccumulateBatch(
+      float[] x, int xStart, float[] out, int outStart, int count) {
+    if (count <= 0) {
+      return;
+    }
+    int rCount = rows;
+    int cCount = cols;
+    if (dtype != DTYPE_FP32) {
+      for (int k = 0; k < count; k++) {
+        matVecAccumulate(x, (xStart + k) * cCount, out, (outStart + k) * rCount);
+      }
+      return;
+    }
+    float[] f = fData;
+    int k = 0;
+    int limit4 = count - 3;
+    for (; k < limit4; k += 4) {
+      int x0 = (xStart + k) * cCount;
+      int x1 = x0 + cCount;
+      int x2 = x1 + cCount;
+      int x3 = x2 + cCount;
+      int o0 = (outStart + k) * rCount;
+      int o1 = o0 + rCount;
+      int o2 = o1 + rCount;
+      int o3 = o2 + rCount;
+      for (int r = 0; r < rCount; r++) {
+        int wBase = r * cCount;
+        float a0 = 0f;
+        float a1 = 0f;
+        float a2 = 0f;
+        float a3 = 0f;
+        for (int c = 0; c < cCount; c++) {
+          float w = f[wBase + c];
+          a0 = Math.fma(w, x[x0 + c], a0);
+          a1 = Math.fma(w, x[x1 + c], a1);
+          a2 = Math.fma(w, x[x2 + c], a2);
+          a3 = Math.fma(w, x[x3 + c], a3);
+        }
+        out[o0 + r] += a0;
+        out[o1 + r] += a1;
+        out[o2 + r] += a2;
+        out[o3 + r] += a3;
+      }
+    }
+    for (; k < count; k++) {
+      matVecAccumulate(x, (xStart + k) * cCount, out, (outStart + k) * rCount);
+    }
+  }
+
   /** Computes {@code out[outOff .. outOff + cols) = x[xOff .. xOff + rows)^T * W}. */
-  void vecMat(float[] x, int xOff, float[] out, int outOff) {
+  public void vecMat(float[] x, int xOff, float[] out, int outOff) {
     int rCount = rows;
     int cCount = cols;
     Arrays.fill(out, outOff, outOff + cCount, 0f);
@@ -231,7 +315,7 @@ final class QuantizedMatrix {
   }
 
   /** Computes scalar bilinear form {@code u^T * W * v} where {@code u.length == rows, v.length == cols}. */
-  float bilinear(float[] u, float[] v) {
+  public float bilinear(float[] u, float[] v) {
     int rCount = rows;
     int cCount = cols;
     float total = 0f;
@@ -258,7 +342,7 @@ final class QuantizedMatrix {
     return total;
   }
 
-  void write(DataOutputStream out) throws IOException {
+  public void write(DataOutputStream out) throws IOException {
     out.writeByte(dtype);
     out.writeInt(rows);
     out.writeInt(cols);
@@ -274,7 +358,7 @@ final class QuantizedMatrix {
     }
   }
 
-  static QuantizedMatrix read(DataInputStream in) throws IOException {
+  public static QuantizedMatrix read(DataInputStream in) throws IOException {
     byte dtype = in.readByte();
     int rows = in.readInt();
     int cols = in.readInt();
