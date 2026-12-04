@@ -79,9 +79,6 @@ TurkishNer custom = TurkishNer.fromModelFile(morphology, Paths.get("my_ner_int8.
 
 // Structured entities only (DATE, TIME, MONEY, PERCENT, URL, EMAIL) without loading a neural model
 TurkishNer structured = TurkishNer.structuredOnly(morphology);
-
-// Interoperability with legacy NerSentence / NamedEntity consumers
-NerSentence legacy = ner.findNamedEntities(sentence);
 ```
 
 ---
@@ -96,22 +93,3 @@ A complete reproducible training, teacher-student distillation (Milliyet BERTurk
 - **Teacher Distillation (Python):** [`train_ner_teacher_distill.py`](../experiment/scripts/ner/train_ner_teacher_distill.py)
 - **Student Trainer (Python):** [`train_ner_student.py`](../experiment/scripts/ner/train_ner_student.py)
 - **Pure-Java Evaluator & Parity Check:** [`EvaluateNerModel.java`](../experiment/src/main/java/zemberek/ner/EvaluateNerModel.java)
-
----
-
-## Legacy Averaged Perceptron NER (`PerceptronNer`)
-
-The original `PerceptronNer` / `PerceptronNerTrainer` / `NerDataSet` API remains supported for backwards compatibility.
-
-### Data Annotation Styles (`NerDataSet.AnnotationStyle`)
-
-- **Bracket:** `[ORG Enerji Verimliliği Merkezi] kurucu başkanı [PER Bülent Yeşilata] , [LOC Ankara'da] bir toplantıya katıldı .`
-- **OpenNLP:** `<START:ORG> Enerji Verimliliği Merkezi <END> kurucu başkanı <START:PER> Bülent Yeşilata <END> , <START:LOC> Ankara'da <END> bir toplantıya katıldı .`
-- **Enamex:** `<b_enamex TYPE="ORG">Enerji Verimliliği Merkezi<e_enamex> kurucu başkanı <b_enamex TYPE="PER">Bülent Yeşilata<e_enamex> , <b_enamex TYPE="LOC">Ankara'da<e_enamex> bir toplantıya katıldı .`
-
-### Training & Evaluation (Legacy CLI)
-
-```bash
-java -jar zemberek-full.jar TrainNerModel -s ENAMEX -t NE-enamex.train.txt -o test-model
-java -jar zemberek-full.jar EvaluateNer -s ENAMEX -r NE-enamex.test.txt -m test-model/model
-```

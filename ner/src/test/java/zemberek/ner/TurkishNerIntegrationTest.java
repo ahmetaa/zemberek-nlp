@@ -1,7 +1,6 @@
 package zemberek.ner;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -92,12 +91,6 @@ public class TurkishNerIntegrationTest {
         ner.withStructuredEntities(false).recognize("TBMM'de 250 milyon TL bütçe onaylandı.");
     assertHasEntity(neuralOnly.entities(), "ORG", "TBMM'de", false);
     assertTrue(neuralOnly.structuredEntities().isEmpty());
-
-    // Legacy NerSentence interop
-    NerSentence legacy = ner.findNamedEntities("Orhan Pamuk İstanbul'a gitti.");
-    assertFalse(legacy.getNamedEntities().isEmpty());
-    assertTrue(legacy.getNamedEntities().stream().anyMatch(ne -> ne.getType().equals("PER")));
-    assertTrue(legacy.getNamedEntities().stream().anyMatch(ne -> ne.getType().equals("LOC")));
   }
 
   private static void assertHasEntity(

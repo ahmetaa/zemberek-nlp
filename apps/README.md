@@ -70,22 +70,6 @@ StartGrpcServer
 ---------------
 Starts Zemberek gRPC Server. By default it uses port 6789
 
-EvaluateNer
------------
-Evaluates an annotated NER data set (reference) by either actually running NER with
-a given model or against an already generated hypothesis data.
-
-TrainNerModel
--------------
-Generates Turkish Named Entity Recognition model. There will be two model sets in
-the output directory, one is text models (in [model] directory), other is compressed
-lossy model (in [model-compressed] directory). Usually compressed model is four
-times smaller than the text model.
-
-FindNamedEntities
------------------
-Finds named entities from a Turkish text file.
-
 StartWebDemo
 ------------
 Starts the interactive Zemberek NLP Web Demo Studio (default http://127.0.0.1:8080).
