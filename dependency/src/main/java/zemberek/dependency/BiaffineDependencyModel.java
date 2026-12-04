@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
+import zemberek.core.math.QuantizedMatrix;
 import zemberek.core.turkish.Turkish;
 import zemberek.morphology.analysis.format.ConlluSentence;
 import zemberek.morphology.analysis.format.ConlluToken;

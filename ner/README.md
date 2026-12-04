@@ -1,146 +1,96 @@
-Turkish Named Entity Recognition
-============
+# Turkish Named Entity Recognition (`zemberek-ner`)
 
-## Introduction
+`zemberek-ner` provides fast, zero-external-dependency Named Entity Recognition for Turkish in pure Java.
 
-Term `Named Entity` (NE) is used for defining unique entities. For example, `Ankara` 
-`Cahit Arf` and `Gereksiz İşler Müdürlüğü` are named entities. Task of `Named Entity Recognition`
-is to find NEs in natural language sentences.   
+## Hybrid Neural + Structured Architecture (`ZNER` v1)
 
-Zemberek-NLP provides a simple Named Entity Recognition module for Turkish. Currently module does not
-have any model in it therefore users need to train their own model for now. In the upcoming version we will
-provide simple generic models that can be used directly. However, usually NER modules are domain sensitive 
-so some degree of customization will always be necessary. 
+Zemberek combines two complementary layers behind a single [`TurkishNer`](src/main/java/zemberek/ner/TurkishNer.java) API:
 
-## Generating a NER model 
+1. **Neural Semantic Entity Recognizer (`IdcnnCrfNerModel`, `ZNER` v1):**
+   - **Morphology-aware token features (`NerFeatureExtractor`)** extracted identically at training and inference time via `TurkishTokenizer` and `TurkishMorphology`:
+     - Lowercased lemma & surface word embeddings
+     - Original-case multi-scale Character CNN (`k = 2, 3, 4`) capturing Turkish apostrophe/suffix boundaries (`Ankara'da`, `TBMM'de`, `iPhone`)
+     - 12-way Turkish orthographic shape embedding (`TITLE`, `TITLE_APOS`, `ALL_CAPS`, `ALL_CAPS_APOS`, `MIXED_CASE`, `ALNUM`, ...)
+     - Disambiguated `PrimaryPos`, `SecondaryPos`, and nominal `Case` (`Nom`, `Dat`, `Loc`, `Abl`, `Gen`, `Acc`, `Ins`, `Equ`) embeddings
+     - 4-bit lexicon-hint bitmask (`APOSTROPHE`, `KNOWN_PROPER`, `KNOWN_ABBR`, `UNKNOWN_OR_RUNTIME`)
+   - **Iterated Dilated 1D Residual Convolutional Network (IDCNN):** stacked residual dilated convolution layers (`k = 3`, default `dilations = [1, 2, 4, 1, 2, 4]`, receptive field 29 tokens) accelerated with register-blocked FMA in `QuantizedMatrix`.
+   - **Exact Linear-Chain BIOES/BIO CRF (`BioesViterbiCrf`):** guarantees structurally valid entity spans and outputs softmax-calibrated confidence scores.
+   - **Compact `FP32` / `INT8` `.bin.gz` format:** per-row INT8 quantization keeps `medium` models around **~5–6 MB** on disk while running fully thread-safe on CPU with zero external runtime dependencies.
 
-### Data Preparation
+2. **Deterministic Structured Entity Layer (`StructuredEntityDetector`):**
+   - Detects `DATE`, `TIME`, `MONEY`, `PERCENT`, `URL`, and `EMAIL` directly from Zemberek's tokenizer and Turkish calendar/currency patterns with zero model size overhead.
+   - Smart overlap merging preserves multi-word neural semantic entities (for example, `29 Mayıs Üniversitesi` remains `ORG`, while standalone `29 Mayıs 1453` is tagged `DATE`).
 
-For creating a NER model, we first need a `training set`. A file that contains correct examples.
-Training data can be prepared using three annotation methods. Lets look at the sentence below.
+### Entity Types
 
-    Enerji Verimliliği Merkezi kurucu başkanı Bülent Yeşilata, Ankara'da bir toplantıya katıldı.
-    
-It should be tokenized first.     
+| Layer | Supported Types |
+|-------|-----------------|
+| **Neural (`IdcnnCrfNerModel`)** | Model-defined tagset — e.g. 7-type (`PER`, `ORG`, `LOC`, `EVENT`, `PRODUCT`, `WORK_OF_ART`, `MISC`) or classic 3-type (`PER`, `ORG`, `LOC`) |
+| **Structured (`StructuredEntityDetector`)** | `DATE`, `TIME`, `MONEY`, `PERCENT`, `URL`, `EMAIL` |
 
-    Enerji Verimliliği Merkezi kurucu başkanı Bülent Yeşilata , Ankara'da bir toplantıya katıldı .
+---
 
-Then named entity boundaries and types are annotated. There are three ways to annotate.
- 
-Bracket Style annotation
+## Usage
 
-    [ORG Enerji Verimliliği Merkezi] kurucu başkanı [PER Bülent Yeşilata] , [LOC Ankara'da] bir toplantıya katıldı.
-    
-OpenNLP Style annotation
+### Neural + Structured NER
 
-    <START:ORG> Enerji Verimliliği Merkezi <END> kurucu başkanı <START:PER> Bülent Yeşilata <END> , <START:LOC> Ankara'da <END> bir toplantıya katıldı.
-    
-Enamex Style annotation
+```java
+TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+TurkishNer ner = TurkishNer.fromModelFile(
+    morphology, Paths.get("ner_tr_medium_int8.bin.gz"));
 
-    <b_enamex TYPE="ORG">Enerji Verimliliği Merkezi<e_enamex> kurucu başkanı <b_enamex TYPE="PER">Bülent Yeşilata<e_enamex> , <b_enamex TYPE="LOC">Ankara'da<e_enamex> bir toplantıya katıldı.
+EntityRecognitionResult result = ner.recognize(
+    "Prof. Dr. Cahit Arf, 15 Ekim 1962'de ODTÜ'de 500 TL burs duyurdu.");
 
-Here PER (Person), ORG (Organization) and LOC (Location) named entity types are used. But these names are arbitrary, user can define more types.
-There should be a sentence per line. There may be sentences without NEs.
-
-A Training set file needs to contain fairly large amounts of data.
-
-NER annotation is not an easy task. Sometimes it is hard to decide the boundary and types of the named entities.
-
-It is usually a good idea to separate 1/10 of the data for testing. We call this data `test set`.
-Normally another set `development set` is used for parameter tuning but we will not use it in this example. 
-
-### Training with CL application
-
-If you use zemberek jar file, training is straight forward.
-
+for (EntitySpan entity : result.entities()) {
+  System.out.println(entity);
+}
 ```
+
+### Multi-sentence Documents & Options
+
+```java
+// Split and recognize every sentence in a paragraph/document
+List<EntityRecognitionResult> sentences = ner.recognizeParagraph(paragraph);
+
+// Disable structured entities (e.g. for pure neural CoNLL evaluation)
+TurkishNer neuralOnly = ner.withStructuredEntities(false);
+
+// Structured entities only (DATE, TIME, MONEY, PERCENT, URL, EMAIL) without loading a neural model
+TurkishNer structured = TurkishNer.structuredOnly(morphology);
+
+// Interoperability with legacy NerSentence / NamedEntity consumers
+NerSentence legacy = ner.findNamedEntities(sentence);
+```
+
+---
+
+## Training & Distilling a `ZNER` Model (PyTorch / Google Colab)
+
+A complete reproducible training, teacher-student distillation (BERTurk / XLM-R or 7-type GLiNER), and Java parity verification pipeline is located in `experiment/scripts/ner/`:
+
+- **Turnkey Colab / Kaggle Notebook:** [`experiment/scripts/ner/Zemberek_Turkish_NER_Colab.ipynb`](../experiment/scripts/ner/Zemberek_Turkish_NER_Colab.ipynb)
+- **Feature Aligner (Java):** [`ZemberekNerAligner.java`](../experiment/src/main/java/zemberek/ner/ZemberekNerAligner.java) — aligns CoNLL/BIO, legacy ENAMEX/BRACKET/OPEN_NLP, or raw Turkish text to feature-aligned JSONL.
+- **Model & Binary Exporter (Python):** [`model_zner.py`](../experiment/scripts/ner/model_zner.py) — `compact`, `medium` (recommended), and `large` presets.
+- **Teacher Distillation (Python):** [`train_ner_teacher_distill.py`](../experiment/scripts/ner/train_ner_teacher_distill.py)
+- **Student Trainer (Python):** [`train_ner_student.py`](../experiment/scripts/ner/train_ner_student.py)
+- **Pure-Java Evaluator & Parity Check:** [`EvaluateNerModel.java`](../experiment/src/main/java/zemberek/ner/EvaluateNerModel.java)
+
+---
+
+## Legacy Averaged Perceptron NER (`PerceptronNer`)
+
+The original `PerceptronNer` / `PerceptronNerTrainer` / `NerDataSet` API remains supported for backwards compatibility.
+
+### Data Annotation Styles (`NerDataSet.AnnotationStyle`)
+
+- **Bracket:** `[ORG Enerji Verimliliği Merkezi] kurucu başkanı [PER Bülent Yeşilata] , [LOC Ankara'da] bir toplantıya katıldı .`
+- **OpenNLP:** `<START:ORG> Enerji Verimliliği Merkezi <END> kurucu başkanı <START:PER> Bülent Yeşilata <END> , <START:LOC> Ankara'da <END> bir toplantıya katıldı .`
+- **Enamex:** `<b_enamex TYPE="ORG">Enerji Verimliliği Merkezi<e_enamex> kurucu başkanı <b_enamex TYPE="PER">Bülent Yeşilata<e_enamex> , <b_enamex TYPE="LOC">Ankara'da<e_enamex> bir toplantıya katıldı .`
+
+### Training & Evaluation (Legacy CLI)
+
+```bash
 java -jar zemberek-full.jar TrainNerModel -s ENAMEX -t NE-enamex.train.txt -o test-model
-```
-
-This will create two model directories under `test-model` directory. One is for text model, other is for compressed binary model.   
-
-### Training NER programatically
-
-You can also train a NER model programatically:
-   
-    Path trainPath = Paths.get("ner-train");
-    Path testPath = Paths.get("ner-test");
-    Path modelRoot = Paths.get("my-model");
-
-    NerDataSet trainingSet = NerDataSet.load(trainPath, AnnotationStyle.BRACKET);
-    trainingSet.info(); // prints information
-
-    NerDataSet testSet = NerDataSet.load(testPath, AnnotationStyle.BRACKET);
-    testSet.info();
-
-    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
-
-    // Training occurs here. Result is a PerceptronNer instance.
-    // There will be 7 iterations with 0.1 learning rate.
-    PerceptronNer ner = new PerceptronNerTrainer(morphology)
-        .train(trainingSet, testSet, 7, 0.1f);
-
-    Files.createDirectories(modelRoot);
-    ner.saveModelAsText(modelRoot);
-        
-If code ends with success, several files will be created in `modelRoot` directory. From now on 
-these model directory will represent our NER model.
-
-## Evaluating NER 
-
-For evaluating a NER model, there is a command line application.
-
-```
 java -jar zemberek-full.jar EvaluateNer -s ENAMEX -r NE-enamex.test.txt -m test-model/model
 ```
-
-## Using NER programatically
-
-Once a model is generated, applying it to sentences is straight forward.
-
-Here is an example:
-
-    // assumes you generated a model in my-model directory.
-    Path modelRoot = Paths.get("my-model");
-
-    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
-    PerceptronNer ner = PerceptronNer.loadModel(modelRoot, morphology);
-
-    String sentence = "Ali Kaan yarın İstanbul'a gidecek.";
-    NerSentence result = ner.findNamedEntities(sentence);
-    List<NamedEntity> namedEntities = result.getNamedEntities();
-
-    for (NamedEntity namedEntity : namedEntities) {
-      System.out.println(namedEntity);
-    }
-
-Output will hopefully be like:
-
-    [PER Ali Kaan]
-    [LOC İstanbul'a]
-
-### Performance and Speed
-
-According to our tests, it gives
-about %86-87 F-measure value (CONNL metric) for data set used in the papers
-`Exploiting Morphology in Turkish Named Entity Recognition System` by Yeniterzi 2011 and 
- `Initial explorations on using CRFs for Turkish NER` by Seker and Eryigit 2012.
- This is probably not state of the art result but it is close. 
-
-Each training iteration takes about 30 seconds on a 25.600 sentence 443.000 token training set.
-
-Speed of Finding NEs is about 9000 tokens/second 
-
-Test system: 2.3 Ghz AMD FX-8320, Ubuntu Linux 16.04 LTS.
-
-## Algorithm
-
-System uses Averaged Perceptron models for each class of NE and NE position.
-It uses lexical features similar to Ratinov and Roth's `Design Challenges and Misconceptions in Named Entity Recognition` work.
-Also, like Yeniterzi, we also add Turkish specific morphological features. 
-We are aware that feature selection requires some improvements.  
-
-In later versions we will add Word embeddings like Demir 2015 work `Improving Named Entity Recognition for Morphologically Rich Languages`
-and try more advanced algorithms using CRF's, LSTMs or convolutional neural networks.
-
-TODO: Add recent papers on NER 

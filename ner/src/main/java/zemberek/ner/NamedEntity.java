@@ -16,6 +16,10 @@ public class NamedEntity {
     this.tokens = tokens;
   }
 
+  public String getType() {
+    return type;
+  }
+
   public List<String> getWords() {
     List<String> s = new ArrayList<>(tokens.size());
     for (NerToken token : tokens) {

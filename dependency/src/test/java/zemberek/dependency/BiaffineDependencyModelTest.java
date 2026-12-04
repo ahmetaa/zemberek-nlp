@@ -17,6 +17,7 @@ import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import zemberek.core.math.QuantizedMatrix;
 import zemberek.dependency.BiaffineDependencyModel.GruDirectionWeights;
 import zemberek.dependency.BiaffineDependencyModel.RawPredictions;
 import zemberek.dependency.DependencyTree.EvaluationMetrics;
