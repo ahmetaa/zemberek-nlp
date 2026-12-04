@@ -125,6 +125,29 @@
     }
   ];
 
+  const NER_PRESETS = [
+    {
+      label: "Cahit Arf & ODTÜ",
+      text: "Prof. Dr. Cahit Arf, 15 Ekim 1962'de ODTÜ'de 500 TL burs duyurdu."
+    },
+    {
+      label: "ORG vs. Date Merge",
+      text: "29 Mayıs Üniversitesi saat 14.30'da https://zemberek.dev adresinden açıklama yaptı."
+    },
+    {
+      label: "Cumhuriyet",
+      text: "Mustafa Kemal Atatürk, 29 Ekim 1923'te Ankara'da Türkiye Cumhuriyeti'ni ilan etti."
+    },
+    {
+      label: "Ekonomi & Bütçe",
+      text: "TBMM'de dün görüşülen yasa teklifi 250 milyon TL bütçeyle kabul edildi. Detaylar için info@example.com adresine 12.05.2026 tarihine kadar yazabilirsiniz."
+    },
+    {
+      label: "Kültür & Teknoloji",
+      text: "Orhan Pamuk 2006 yılında Nobel Edebiyat Ödülü'nü kazanarak Türkiye'ye büyük gurur yaşattı. Apple İstanbul'da %15 indirimle 1.200 dolara yeni model tanıttı."
+    }
+  ];
+
   const ASCII_FOLD_MAP = {
     "ç": "c", "Ç": "C",
     "ğ": "g", "Ğ": "G",
@@ -148,6 +171,7 @@
     lastDeascResponse: null,
     lastMorphResponse: null,
     lastDepResponse: null,
+    lastNerResponse: null,
     selectedLineIdx: 0,
     selectedTokenIdx: null,
     selectedDeascTokenIdx: null
@@ -237,6 +261,17 @@
   const depConlluSection = document.getElementById("depConlluSection");
   const depConlluTableWrap = document.getElementById("depConlluTableWrap");
   const depConlluRaw = document.getElementById("depConlluRaw");
+  const nerPresetButtons = document.getElementById("nerPresetButtons");
+  const nerInput = document.getElementById("nerInput");
+  const nerLatencyBadge = document.getElementById("nerLatencyBadge");
+  const nerStatsBadge = document.getElementById("nerStatsBadge");
+  const nerToMorphBtn = document.getElementById("nerToMorphBtn");
+  const nerToDepBtn = document.getElementById("nerToDepBtn");
+  const clearNerBtn = document.getElementById("clearNerBtn");
+  const copyNerJsonBtn = document.getElementById("copyNerJsonBtn");
+  const nerStructuredToggle = document.getElementById("nerStructuredToggle");
+  const nerAnnotated = document.getElementById("nerAnnotated");
+  const nerTableWrap = document.getElementById("nerTableWrap");
   const tokInput = document.getElementById("tokInput");
   const tokSentences = document.getElementById("tokSentences");
   const tokResults = document.getElementById("tokResults");
@@ -340,6 +375,7 @@
     if (candidate === "deasciifiers" || candidate === "deasciifier") return "deasciifiers";
     if (candidate === "morphology") return "morphology";
     if (candidate === "dependency" || candidate === "dependencies") return "dependency";
+    if (candidate === "ner" || candidate === "entities") return "ner";
     if (candidate === "tokenization" || candidate === "tokenizer") return "tokenization";
     return "normalization";
   }
@@ -360,6 +396,7 @@
     else if (tabName === "deasciifiers") runDeasciify();
     else if (tabName === "morphology") runMorphology();
     else if (tabName === "dependency") runDependency();
+    else if (tabName === "ner") runNer();
     else if (tabName === "tokenization") runTokenize();
   }
 
@@ -379,6 +416,10 @@
 
   initPresets(DEP_PRESETS, depPresetButtons, depInput, () => {
     runDependency();
+  });
+
+  initPresets(NER_PRESETS, nerPresetButtons, nerInput, () => {
+    runNer();
   });
 
   // Load Server Info
@@ -1786,7 +1827,122 @@
     depConlluRaw.textContent = data.conllu || "";
   }
 
-  // ==================== TAB 5: TOKENIZER ====================
+  // ==================== TAB 5: NAMED ENTITIES ====================
+  async function runNer() {
+    const text = nerInput.value.trim();
+    if (!text) {
+      state.lastNerResponse = null;
+      nerAnnotated.innerHTML = "";
+      nerTableWrap.innerHTML = "";
+      nerLatencyBadge.textContent = "0.00 ms";
+      nerStatsBadge.textContent = "0 entities";
+      return;
+    }
+    const includeStructured = nerStructuredToggle ? nerStructuredToggle.checked : true;
+    const data = await postJsonWithAbort("ner", "/api/ner", { text, includeStructured });
+    if (!data) return;
+    state.lastNerResponse = data;
+    renderNerResponse(data);
+  }
+
+  function nerTypeClass(type) {
+    const known = new Set(["PER", "ORG", "LOC", "DATE", "TIME", "MONEY", "PERCENT", "URL", "EMAIL", "EVENT", "PRODUCT", "WORK_OF_ART", "MISC"]);
+    return known.has(type) ? `ner-type-${type}` : "ner-type-MISC";
+  }
+
+  function renderNerResponse(data) {
+    nerLatencyBadge.textContent = `${(data.latencyMs || 0).toFixed(2)} ms`;
+    const nEnt = data.totalEntities || 0;
+    const nTok = data.totalTokens || 0;
+    nerStatsBadge.textContent = `${nEnt} ${nEnt === 1 ? "entity" : "entities"} · ${nTok} tokens`;
+    serverStatusPill.textContent = `Live · ${(data.latencyMs || 0).toFixed(2)} ms`;
+
+    const sentences = data.sentences || [];
+    if (sentences.length === 0) {
+      nerAnnotated.innerHTML = `<div class="io-meta" style="padding: 12px;">No text to analyze.</div>`;
+      nerTableWrap.innerHTML = "";
+      return;
+    }
+
+    const annotatedHtml = sentences
+      .map((sent, sIdx) => {
+        const raw = sent.text || "";
+        const ents = (sent.entities || []).slice().sort((a, b) => a.charStart - b.charStart);
+        let cursor = 0;
+        const parts = [];
+        for (const e of ents) {
+          const start = Math.max(cursor, Math.min(raw.length, e.charStart));
+          const end = Math.max(start, Math.min(raw.length, e.charEnd));
+          if (start > cursor) {
+            parts.push(escapeHtml(raw.slice(cursor, start)));
+          }
+          const spanText = raw.slice(start, end) || e.text;
+          const pct = Math.round((e.confidence || 0) * 100);
+          const srcLabel = e.structured ? "Structured" : "Neural IDCNN-CRF";
+          parts.push(
+            `<mark class="ner-chip ${nerTypeClass(e.type)}" title="${escapeHtml(e.type)} · ${srcLabel} · confidence ${pct}% · chars [${e.charStart}..${e.charEnd})">` +
+              `<span class="ner-chip-text">${escapeHtml(spanText)}</span>` +
+              `<span class="ner-chip-tag">${escapeHtml(e.type)}</span>` +
+              `</mark>`
+          );
+          cursor = end;
+        }
+        if (cursor < raw.length) {
+          parts.push(escapeHtml(raw.slice(cursor)));
+        }
+        return `
+          <div class="ner-sent-card">
+            ${sentences.length > 1 ? `<div class="ner-sent-label">Sentence ${sIdx + 1}</div>` : ""}
+            <div class="ner-sent-body">${parts.join("")}</div>
+          </div>
+        `;
+      })
+      .join("");
+    nerAnnotated.innerHTML = annotatedHtml;
+
+    // Entity table across all sentences
+    const rows = [];
+    sentences.forEach((sent, sIdx) => {
+      (sent.entities || []).forEach((e) => {
+        const pct = Math.round((e.confidence || 0) * 100);
+        const srcBadge = e.structured
+          ? `<span class="ner-src-pill ner-src-structured">Structured</span>`
+          : `<span class="ner-src-pill ner-src-neural">Neural IDCNN-CRF</span>`;
+        rows.push(`
+          <tr>
+            ${sentences.length > 1 ? `<td class="mono">S${sIdx + 1}</td>` : ""}
+            <td><span class="ner-legend-pill ${nerTypeClass(e.type)}">${escapeHtml(e.type)}</span></td>
+            <td><strong>${escapeHtml(e.text)}</strong></td>
+            <td>${srcBadge}</td>
+            <td class="mono">${pct}%</td>
+            <td class="mono">${e.charStart}..${e.charEnd}</td>
+          </tr>
+        `);
+      });
+    });
+
+    if (rows.length === 0) {
+      nerTableWrap.innerHTML = `<div class="io-meta" style="padding: 8px 2px;">No entities detected in this text.</div>`;
+    } else {
+      nerTableWrap.innerHTML = `
+        <table class="data-table ner-table">
+          <thead>
+            <tr>
+              ${sentences.length > 1 ? "<th>Sent</th>" : ""}
+              <th>Type</th>
+              <th>Entity Text</th>
+              <th>Source</th>
+              <th>Confidence</th>
+              <th>Chars</th>
+            </tr>
+          </thead>
+          <tbody>${rows.join("")}</tbody>
+        </table>
+      `;
+    }
+  }
+
+  // ==================== TAB 6: TOKENIZER ====================
   async function runTokenize() {
     const text = tokInput.value;
     if (!text.trim()) {
@@ -1927,6 +2083,20 @@
   });
   depToMorphBtn.addEventListener("click", () => openInMorphology(depInput.value.trim()));
   bindCopyButton(copyDepConlluBtn, () => (state.lastDepResponse ? state.lastDepResponse.conllu : ""));
+
+  // Named Entities Event Listeners
+  nerInput.addEventListener("input", runNer);
+  nerStructuredToggle.addEventListener("change", runNer);
+  clearNerBtn.addEventListener("click", () => {
+    nerInput.value = "";
+    runNer();
+    nerInput.focus();
+  });
+  nerToMorphBtn.addEventListener("click", () => openInMorphology(nerInput.value.trim()));
+  nerToDepBtn.addEventListener("click", () => openInDependency(nerInput.value.trim()));
+  bindCopyButton(copyNerJsonBtn, () =>
+    state.lastNerResponse ? JSON.stringify(state.lastNerResponse, null, 2) : ""
+  );
 
   // Morphology & Tokenizer Event Listeners
   renderMorphFormatCheckboxes();

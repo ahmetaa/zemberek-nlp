@@ -19,7 +19,7 @@ import zemberek.tokenization.TurkishTokenizer;
  * <p>Typical usage:
  * <pre>{@code
  * TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
- * TurkishNer ner = TurkishNer.fromModelFile(morphology, Paths.get("ner_tr_medium_int8.bin.gz"));
+ * TurkishNer ner = TurkishNer.createWithDefaults(morphology);
  *
  * EntityRecognitionResult result = ner.recognize(
  *     "Prof. Dr. Cahit Arf, 15 Ekim 1962'de ODTÜ'de 500 TL burs duyurdu.");
@@ -30,8 +30,8 @@ import zemberek.tokenization.TurkishTokenizer;
  */
 public final class TurkishNer {
 
-  /** Default classpath resource path for the bundled neural Turkish NER model. */
-  public static final String DEFAULT_MODEL_RESOURCE = "/tr/ner/ner_tr_medium_int8.bin.gz";
+  /** Default classpath resource path for the bundled neural Turkish NER model (4.55 MB INT8). */
+  public static final String DEFAULT_MODEL_RESOURCE = "/ner/tr/ner_tr_medium_int8.bin";
 
   private final TurkishMorphology morphology;
   private final NerFeatureExtractor featureExtractor;
@@ -53,7 +53,9 @@ public final class TurkishNer {
   }
 
   /**
-   * Creates a recognizer backed by the bundled default model ({@link #DEFAULT_MODEL_RESOURCE}).
+   * Creates a recognizer backed by the bundled default Turkish IDCNN-CRF model
+   * ({@link #DEFAULT_MODEL_RESOURCE}, 4.55 MB INT8 distilled from Milliyet BERTurk + structured
+   * entities).
    */
   public static TurkishNer createWithDefaults(TurkishMorphology morphology) throws IOException {
     return fromResource(morphology, DEFAULT_MODEL_RESOURCE);

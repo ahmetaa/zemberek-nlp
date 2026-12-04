@@ -38,6 +38,9 @@ import zemberek.morphology.analysis.format.ApertiumFormatter;
 import zemberek.morphology.analysis.format.ConlluFormatter;
 import zemberek.morphology.analysis.format.ConlluMwtSpan;
 import zemberek.morphology.analysis.format.OflazerFormatter;
+import zemberek.ner.EntityRecognitionResult;
+import zemberek.ner.EntitySpan;
+import zemberek.ner.TurkishNer;
 import zemberek.normalization.v2.SpanLatticePerceptronNormalizer;
 import zemberek.tokenization.Token;
 import zemberek.tokenization.TurkishSentenceExtractor;
@@ -51,6 +54,8 @@ import zemberek.tokenization.TurkishTokenizer;
  *   <li><b>Deasciifiers</b>: {@code LatticeDeasciifier} vs. classic {@code Deasciifier}.
  *   <li><b>Morphology &amp; Disambiguation</b>: {@link TurkishMorphology#analyzeAndDisambiguate}.
  *   <li><b>Dependency Parsing</b>: {@link TurkishDependencyParser} Universal Dependencies v2 trees.
+ *   <li><b>Named Entity Recognition</b>: {@link TurkishNer} hybrid neural IDCNN-CRF + structured
+ *       entities.
  *   <li><b>Tokenization &amp; Sentence Boundary Extraction</b>: {@link TurkishTokenizer} and
  *       {@link TurkishSentenceExtractor}.
  * </ul>
@@ -71,22 +76,36 @@ public final class ZemberekDemoServer {
   private final NormalizationInspector normInspector;
   private final DeasciifierInspector deasciifierInspector;
   private final TurkishDependencyParser dependencyParser;
+  private final TurkishNer ner;
   private final boolean hasPerceptron;
   private final Object engineLock = new Object();
 
   public ZemberekDemoServer(
       TurkishMorphology morphology, SpanLatticePerceptronNormalizer perceptron) {
-    this(morphology, perceptron, tryLoadDefaultDependencyParser(morphology));
+    this(
+        morphology,
+        perceptron,
+        tryLoadDefaultDependencyParser(morphology),
+        tryLoadDefaultNer(morphology));
   }
 
   public ZemberekDemoServer(
       TurkishMorphology morphology,
       SpanLatticePerceptronNormalizer perceptron,
       TurkishDependencyParser dependencyParser) {
+    this(morphology, perceptron, dependencyParser, tryLoadDefaultNer(morphology));
+  }
+
+  public ZemberekDemoServer(
+      TurkishMorphology morphology,
+      SpanLatticePerceptronNormalizer perceptron,
+      TurkishDependencyParser dependencyParser,
+      TurkishNer ner) {
     this.morphology = morphology;
     this.normInspector = new NormalizationInspector(perceptron);
     this.deasciifierInspector = new DeasciifierInspector(morphology);
     this.dependencyParser = dependencyParser;
+    this.ner = ner;
     this.hasPerceptron = perceptron != null;
   }
 
@@ -96,6 +115,14 @@ public final class ZemberekDemoServer {
       return TurkishDependencyParser.createWithDefaults(morphology);
     } catch (IOException e) {
       return null;
+    }
+  }
+
+  private static TurkishNer tryLoadDefaultNer(TurkishMorphology morphology) {
+    try {
+      return TurkishNer.createWithDefaults(morphology);
+    } catch (IOException e) {
+      return TurkishNer.structuredOnly(morphology);
     }
   }
 
@@ -217,6 +244,25 @@ public final class ZemberekDemoServer {
       List<DependencySentenceDto> sentences,
       String conllu) {}
 
+  public record NerEntityDto(
+      String type,
+      String text,
+      int charStart,
+      int charEnd,
+      int tokenStart,
+      int tokenEnd,
+      double confidence,
+      boolean structured) {}
+
+  public record NerSentenceDto(String text, int tokenCount, List<NerEntityDto> entities) {}
+
+  public record NerResponse(
+      double latencyMs,
+      int totalTokens,
+      int totalEntities,
+      boolean includeStructured,
+      List<NerSentenceDto> sentences) {}
+
   public record TokenDto(String text, String type, int start, int end) {}
 
   public record TokenizeResponse(
@@ -228,6 +274,8 @@ public final class ZemberekDemoServer {
   private record DeasciifyRequest(String text, String engine, Boolean compareAll) {}
 
   public record MorphRequest(String text, List<String> formats) {}
+
+  private record NerRequest(String text, Boolean includeStructured) {}
 
   private record TextRequest(String text) {}
 
@@ -269,13 +317,17 @@ public final class ZemberekDemoServer {
     TurkishDependencyParser dependencyParser =
         TurkishDependencyParser.createWithDefaults(morphology);
 
+    System.out.println(
+        "[ZemberekDemoServer] Loading bundled Turkish neural NER model...");
+    TurkishNer ner = TurkishNer.createWithDefaults(morphology);
+
     System.out.printf(
         Locale.US,
         "[ZemberekDemoServer] Models loaded in %.2fs (Perceptron=%.2f MB, %,d sparse features)%n",
         (System.nanoTime() - t0) / 1e9,
         perceptron.modelRamBytes() / (1024.0 * 1024.0),
         perceptron.activeSparseFeatureCount());
-    return new ZemberekDemoServer(morphology, perceptron, dependencyParser);
+    return new ZemberekDemoServer(morphology, perceptron, dependencyParser, ner);
   }
 
   public HttpServer start(String host, int port) throws IOException {
@@ -293,6 +345,8 @@ public final class ZemberekDemoServer {
     server.createContext(
         "/api/dependency", ex -> handlePost(ex, TextRequest.class, this::runDependency));
     server.createContext(
+        "/api/ner", ex -> handlePost(ex, NerRequest.class, this::runNer));
+    server.createContext(
         "/api/tokenize", ex -> handlePost(ex, TextRequest.class, this::runTokenize));
     server.createContext("/", this::handleStatic);
 
@@ -302,7 +356,7 @@ public final class ZemberekDemoServer {
     System.out.printf(
         Locale.US, "  Zemberek NLP Web Demo running at: http://%s:%d/%n", host, boundPort);
     System.out.println(
-        "  Active modules : Normalization (v2.4), Deasciifiers, Morphology, Dependency Parsing, Tokenization");
+        "  Active modules : Normalization (v2.4), Deasciifiers, Morphology, Dependency Parsing, Named Entities, Tokenization");
     System.out.println("  Press Ctrl+C to stop.");
     System.out.println("========================================================================");
     return server;
@@ -322,6 +376,9 @@ public final class ZemberekDemoServer {
       morphology.analyzeAndDisambiguate("Yarın ben de geleceğim.");
       if (dependencyParser != null) {
         dependencyParser.parse("Yarın ben de geleceğim.");
+      }
+      if (ner != null) {
+        ner.recognize("Prof. Dr. Cahit Arf 15 Ekim 1962'de ODTÜ'de 500 TL burs duyurdu.");
       }
     }
   }
@@ -647,6 +704,57 @@ public final class ZemberekDemoServer {
         roundMs((System.nanoTime() - t0) / 1e6), totalTokens, sentences, allConllu.toString());
   }
 
+  public NerResponse runNer(NerRequest req) {
+    String text = clampText(req == null ? null : req.text(), 8_000).trim();
+    boolean includeStructured = req == null || req.includeStructured() == null || req.includeStructured();
+    if (text.isEmpty() || ner == null) {
+      return new NerResponse(0.0, 0, 0, includeStructured, List.of());
+    }
+    TurkishNer activeNer = includeStructured ? ner : ner.withStructuredEntities(false);
+    List<NerSentenceDto> sentenceDtos = new ArrayList<>();
+    int totalTokens = 0;
+    int totalEntities = 0;
+    long t0 = System.nanoTime();
+    synchronized (engineLock) {
+      List<String> sents = TurkishSentenceExtractor.DEFAULT.fromDocument(text);
+      if (sents.isEmpty()) {
+        sents = List.of(text);
+      }
+      int maxSents = 24;
+      for (String s : sents) {
+        if (s.isBlank()) {
+          continue;
+        }
+        if (sentenceDtos.size() >= maxSents) {
+          break;
+        }
+        EntityRecognitionResult res = activeNer.recognize(s);
+        List<NerEntityDto> entityDtos = new ArrayList<>(res.entities().size());
+        for (EntitySpan e : res.entities()) {
+          entityDtos.add(
+              new NerEntityDto(
+                  e.type(),
+                  e.text(),
+                  e.charStart(),
+                  e.charEnd(),
+                  e.tokenStart(),
+                  e.tokenEnd(),
+                  Math.round(e.confidence() * 1000.0) / 1000.0,
+                  e.structured()));
+        }
+        totalTokens += res.tokens().size();
+        totalEntities += entityDtos.size();
+        sentenceDtos.add(new NerSentenceDto(res.text(), res.tokens().size(), entityDtos));
+      }
+    }
+    return new NerResponse(
+        roundMs((System.nanoTime() - t0) / 1e6),
+        totalTokens,
+        totalEntities,
+        includeStructured,
+        sentenceDtos);
+  }
+
   private TokenizeResponse runTokenize(TextRequest req) {
     String text = clampText(req.text(), 10_000);
     long t0 = System.nanoTime();
@@ -692,6 +800,8 @@ public final class ZemberekDemoServer {
               "/morphology",
               "/dependency",
               "/dependencies",
+              "/ner",
+              "/entities",
               "/tokenization",
               "/tokenizer" ->
               "index.html";
