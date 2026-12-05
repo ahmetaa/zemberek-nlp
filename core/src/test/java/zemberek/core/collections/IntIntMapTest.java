@@ -60,7 +60,6 @@ public class IntIntMapTest {
   @Test
   public void failsOnInvalidKeys() {
     checkInvalidKeys(Integer.MIN_VALUE);
-    checkInvalidKeys(Integer.MIN_VALUE + 1);
   }
 
   private void checkInvalidKeys(int key) {
@@ -90,6 +89,11 @@ public class IntIntMapTest {
     putGetCheck(Integer.MAX_VALUE, 1);
     putGetCheck(Integer.MAX_VALUE, Integer.MAX_VALUE);
     putGetCheck(Integer.MAX_VALUE, Integer.MIN_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, 0);
+    putGetCheck(Integer.MIN_VALUE + 1, -1);
+    putGetCheck(Integer.MIN_VALUE + 1, 1);
+    putGetCheck(Integer.MIN_VALUE + 1, Integer.MAX_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, Integer.MIN_VALUE);
     putGetCheck(Integer.MIN_VALUE + 2, 0);
     putGetCheck(Integer.MIN_VALUE + 2, -1);
     putGetCheck(Integer.MIN_VALUE + 2, 1);
@@ -385,7 +389,6 @@ public class IntIntMapTest {
   @Test
   public void sentinelContainsKeyReturnsFalseAfterRemovals() {
     IntIntMap map = new IntIntMap(8);
-    // Populate and remove enough keys so that deleted slots exist across buckets.
     for (int i = 0; i < 6; i++) {
       map.put(i, i * 10);
     }
@@ -394,6 +397,39 @@ public class IntIntMapTest {
     }
     Assert.assertFalse(map.containsKey(Integer.MIN_VALUE));
     Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+
+    // With backward-shift deletion, Integer.MIN_VALUE + 1 is a valid key.
+    map.put(Integer.MIN_VALUE + 1, 77);
+    Assert.assertTrue(map.containsKey(Integer.MIN_VALUE + 1));
+    Assert.assertEquals(77, map.get(Integer.MIN_VALUE + 1));
+    map.remove(Integer.MIN_VALUE + 1);
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+  }
+
+  @Test
+  public void backwardShiftDeletionAcrossWrapAroundCluster() {
+    // Small capacity (8) forces wrap-around probe clusters across slot 7 -> 0 -> 1.
+    IntIntMap map = new IntIntMap(8); // capacity 8, threshold = 6
+    HashMap<Integer, Integer> ref = new HashMap<>();
+    Random rnd = new Random(12345);
+    for (int step = 0; step < 20_000; step++) {
+      int k = rnd.nextInt(12) - 6;
+      if (ref.size() < 5 && rnd.nextBoolean()) {
+        int v = rnd.nextInt();
+        map.put(k, v);
+        ref.put(k, v);
+      } else {
+        map.remove(k);
+        ref.remove(k);
+      }
+      Assert.assertEquals(8, map.capacity());
+      Assert.assertEquals(ref.size(), map.size());
+      for (int probe = -6; probe < 6; probe++) {
+        Integer expected = ref.get(probe);
+        Assert.assertEquals(expected != null, map.containsKey(probe));
+        Assert.assertEquals(expected == null ? IntIntMap.NO_RESULT : expected, map.get(probe));
+      }
+    }
   }
 
   @Test
