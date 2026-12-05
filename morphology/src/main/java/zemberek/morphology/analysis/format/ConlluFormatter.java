@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import zemberek.core.turkish.PrimaryPos;
+import zemberek.core.turkish.TurkishAlphabet;
 import zemberek.morphology.analysis.AnalysisFormatter;
 import zemberek.morphology.analysis.SentenceAnalysis;
 import zemberek.morphology.analysis.SentenceWordAnalysis;
@@ -228,7 +229,7 @@ public final class ConlluFormatter implements AnalysisFormatter {
           String copSurf = prevGrp.surfaceForm() + lastGrp.surfaceForm();
           if (canSliceTail(form, copSurf)) {
             int cut = form.length() - copSurf.length();
-            String form1 = form.substring(0, cut);
+            String form1 = sliceHostForm(form, cut);
             String form2 = form.substring(cut);
             List<MorphemeData> copMds = new ArrayList<>(prevMds.subList(2, prevMds.size()));
             copMds.addAll(lastMds);
@@ -254,7 +255,7 @@ public final class ConlluFormatter implements AnalysisFormatter {
         String copSurf = lastGrp.surfaceForm();
         if (canSliceTail(form, copSurf)) {
           int cut = form.length() - copSurf.length();
-          String form1 = form.substring(0, cut);
+          String form1 = sliceHostForm(form, cut);
           String form2 = form.substring(cut);
           return new MwtSplit(
               form1,
@@ -289,7 +290,7 @@ public final class ConlluFormatter implements AnalysisFormatter {
         String copSurf = tailSb.toString();
         if (canSliceTail(form, copSurf)) {
           int cut = form.length() - copSurf.length();
-          String form1 = form.substring(0, cut);
+          String form1 = sliceHostForm(form, cut);
           String form2 = form.substring(cut);
 
           List<MorphemeData> hostMds = new ArrayList<>();
@@ -338,7 +339,7 @@ public final class ConlluFormatter implements AnalysisFormatter {
     boolean isInflectedPronominal = relGroupIdx < gc - 1
         || analysis.getGroup(relGroupIdx).getPos() == PrimaryPos.Pronoun;
     int cut = form.length() - kiSurf.length();
-    String form1 = form.substring(0, cut);
+    String form1 = sliceHostForm(form, cut);
     String form2 = form.substring(cut);
     UdFeatureMapper.ProjectedToken p1 =
         UdFeatureMapper.projectGroupRange(analysis, 0, relGroupIdx - 1, null, form1, dialect);
@@ -371,6 +372,17 @@ public final class ConlluFormatter implements AnalysisFormatter {
     return -1;
   }
 
+  private static int hostEndIndex(String form, int cut) {
+    while (cut > 0 && TurkishAlphabet.INSTANCE.isApostrophe(form.charAt(cut - 1))) {
+      cut--;
+    }
+    return cut;
+  }
+
+  private static String sliceHostForm(String form, int cut) {
+    return form.substring(0, hostEndIndex(form, cut));
+  }
+
   private static boolean canSliceTail(String form, String normalizedTail) {
     if (form == null || normalizedTail == null || normalizedTail.isEmpty()) {
       return false;
@@ -379,8 +391,12 @@ public final class ConlluFormatter implements AnalysisFormatter {
     if (tLen >= form.length()) {
       return false;
     }
-    String tailSlice = form.substring(form.length() - tLen);
-    return tailSlice.indexOf('\'') < 0 && tailSlice.indexOf('’') < 0;
+    int cut = form.length() - tLen;
+    if (hostEndIndex(form, cut) == 0) {
+      return false;
+    }
+    String tailSlice = form.substring(cut);
+    return !TurkishAlphabet.INSTANCE.containsApostrophe(tailSlice);
   }
 
   private String buildMisc(String derivedFrom, boolean spaceAfterNo, SingleAnalysis analysis) {

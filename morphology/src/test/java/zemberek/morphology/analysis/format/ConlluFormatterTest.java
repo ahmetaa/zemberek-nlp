@@ -197,6 +197,25 @@ public class ConlluFormatterTest {
     Assert.assertTrue(varkenConllu.contains("2-3\tvarken\t"));
     Assert.assertTrue(varkenConllu.contains("\tvar\tvar\tNOUN\tExist\tNumber=Sing|Person=3|Polarity=Pos\t"));
     Assert.assertTrue(varkenConllu.contains("\tken\ti\tAUX\tZero\tVerbForm=Conv\t"));
+
+    // Nominative proper noun / acronym / numeral + apostrophe + bound copula strips trailing separator apostrophe from host form1
+    SentenceAnalysis nomCopSa =
+        defaultMorphology.analyzeAndDisambiguate("Gelen Ali'ydi, hedef İstanbul'du ve yıl 2024'tü.");
+    ConlluSentence nomCopProj = fmt.projectSentence("test_4", nomCopSa);
+    Assert.assertTrue(
+        nomCopProj.mwtSpans().stream().anyMatch(m -> "Ali'ydi".equals(m.form())));
+    Assert.assertTrue(
+        nomCopProj.mwtSpans().stream().anyMatch(m -> "İstanbul'du".equals(m.form())));
+    Assert.assertTrue(
+        nomCopProj.mwtSpans().stream().anyMatch(m -> "2024'tü".equals(m.form())));
+    for (ConlluToken tok : nomCopProj.tokens()) {
+      Assert.assertFalse(
+          "Subtoken must not end with dangling apostrophe: " + tok.form(),
+          tok.form().endsWith("'") || tok.form().endsWith("’"));
+    }
+    Assert.assertTrue(nomCopProj.tokens().stream().anyMatch(t -> "Ali".equals(t.form()) && "PROPN".equals(t.upos())));
+    Assert.assertTrue(nomCopProj.tokens().stream().anyMatch(t -> "İstanbul".equals(t.form()) && "PROPN".equals(t.upos())));
+    Assert.assertTrue(nomCopProj.tokens().stream().anyMatch(t -> "2024".equals(t.form()) && "NUM".equals(t.upos())));
   }
 
   @Test
