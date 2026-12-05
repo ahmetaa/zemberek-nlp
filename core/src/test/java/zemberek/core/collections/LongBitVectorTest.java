@@ -339,5 +339,62 @@ public class LongBitVectorTest {
     for (int i = 0; i < 1000; i++) {
       assertEquals(i % 3 == 0, vector.get(i));
     }
+
+    LongBitVector exactSmall = new LongBitVector(10, 0);
+    for (int i = 0; i < 10; i++) {
+      exactSmall.addFast(i % 2 == 0);
+    }
+    assertEquals(10, exactSmall.size());
+    assertEquals(5, exactSmall.numberOfOnes());
+  }
+
+  @Test
+  public void dirtyTailBitsInConstructorDoNotCorruptAddFalse() {
+    LongBitVector vector = new LongBitVector(new long[]{-1L, -1L}, 10);
+    assertEquals(10, vector.numberOfOnes());
+    vector.add(false);
+    vector.addFast(false);
+    vector.add(true);
+    assertEquals(13, vector.size());
+    Assert.assertFalse(vector.get(10));
+    Assert.assertFalse(vector.get(11));
+    Assert.assertTrue(vector.get(12));
+    assertEquals(11, vector.numberOfOnes());
+    Assert.assertArrayEquals(new int[]{10, 11}, vector.zeroIntIndexes());
+    Assert.assertArrayEquals(new long[]{10L, 11L}, vector.zeroIndexes());
+  }
+
+  @Test
+  public void geometricGrowthAndWordLevelOpsAcrossBoundaries() {
+    // 2M single-bit appends must complete in O(N) time via geometric doubling rather than O(N^2).
+    int n = 2_000_000;
+    LongBitVector big = new LongBitVector(0);
+    for (int i = 0; i < n; i++) {
+      big.add((i & 3) == 0);
+    }
+    assertEquals(n, big.size());
+    assertEquals(n / 4, big.numberOfOnes());
+    assertEquals(n - 4, big.getLastBitIndex(true));
+    assertEquals(n - 1, big.getLastBitIndex(false));
+
+    int[] zeros = big.zeroIntIndexes();
+    assertEquals(n - n / 4, zeros.length);
+    assertEquals(1, zeros[0]);
+    assertEquals(2, zeros[1]);
+    assertEquals(3, zeros[2]);
+    assertEquals(5, zeros[3]);
+    assertEquals(n - 1, zeros[zeros.length - 1]);
+
+    // Cross-word add(long, bitLength) and add(amount, boolean) verification
+    LongBitVector chunks = new LongBitVector(0);
+    chunks.add(0b101101L, 6);
+    chunks.add(0xDEAD_BEEF_CAFE_BABEL, 64);
+    chunks.add(70, false);
+    chunks.add(67, true);
+    assertEquals(6 + 64 + 70 + 67, chunks.size());
+    assertEquals(0b101101L, chunks.getLong(0, 6));
+    assertEquals(0xDEAD_BEEF_CAFE_BABEL, chunks.getLong(6, 64));
+    assertEquals(0L, chunks.getLong(70, 64));
+    assertEquals(-1L, chunks.getLong(140, 64));
   }
 }

@@ -12,23 +12,7 @@ public class LongBitVector {
 
   // maximum size for the backing long array.
   public static final long MAX_ARRAY_SIZE = (Integer.MAX_VALUE - 1) * 64L;
-  // for fast modulo 64 calculation of longs, n mod 64 = n and 0011 1111
-  private static final long mod64Mask = 0x3FL;
-  private static final long[] longSetMasks = new long[64];
-  private static final long[] longResetMasks = new long[64];
-  private static final int[] intSetMasks = new int[32];
-  private static final long[] cutMasks = new long[64];
-
-  static {
-    for (int i = 0; i < 64; i++) {
-      longSetMasks[i] = 0x1L << i;
-      longResetMasks[i] = ~longSetMasks[i];
-      if (i < 32) {
-        intSetMasks[i] = 0x1 << i;
-      }
-      cutMasks[i] = ~(0xfffffffffffffffeL << i);
-    }
-  }
+  private static final int MAX_WORDS = Integer.MAX_VALUE - 8;
 
   private final int capacityInterval;
   private long[] words;
@@ -63,6 +47,7 @@ public class LongBitVector {
     this.size = size;
     this.words = words.clone();
     this.capacityInterval = 7;
+    clearUnusedTailBits();
   }
 
   /**
@@ -78,12 +63,23 @@ public class LongBitVector {
     }
     this.capacityInterval = capacityInterval;
     ensureSize(initialCapacity);
-    long wordCount = (initialCapacity >>> 6) + capacityInterval;
-    if (wordCount > Integer.MAX_VALUE - 8 || wordCount < 0) {
+    long wordCount = ((initialCapacity + 63L) >>> 6) + capacityInterval;
+    if (wordCount > MAX_WORDS || wordCount < 0) {
       throw new IllegalArgumentException("Capacity too large: " + initialCapacity);
     }
     words = new long[(int) wordCount];
     this.size = 0;
+  }
+
+  private void clearUnusedTailBits() {
+    int fullWords = (int) (size >>> 6);
+    int rem = (int) (size & 63L);
+    if (rem != 0) {
+      words[fullWords] &= (1L << rem) - 1L;
+      Arrays.fill(words, fullWords + 1, words.length, 0L);
+    } else {
+      Arrays.fill(words, fullWords, words.length, 0L);
+    }
   }
 
   /**
@@ -93,15 +89,11 @@ public class LongBitVector {
    * @return bit vector equivalent.
    */
   static LongBitVector fromBinaryString(String bits) {
-    bits = bits.replaceAll(" ", "");
+    bits = bits.replaceAll("\\s+", "");
     LongBitVector vector = new LongBitVector(bits.length());
 
     for (int i = 0; i < bits.length(); i++) {
-      if (bits.charAt(i) == '1') {
-        vector.addFast(true);
-      } else {
-        vector.addFast(false);
-      }
+      vector.addFast(bits.charAt(i) == '1');
     }
     return vector;
   }
@@ -111,7 +103,7 @@ public class LongBitVector {
    * input Stream.
    *
    * @param dis input stream
-   * @return a new LongbotVector loaded from the data input stream.
+   * @return a new LongBitVector loaded from the data input stream.
    */
   public static LongBitVector deserialize(DataInputStream dis) throws IOException {
     int length = dis.readInt();
@@ -130,9 +122,20 @@ public class LongBitVector {
    * @return the index of the last bit with the specified value. -1 if there is not such bit.
    */
   public long getLastBitIndex(boolean bitValue) {
-    for (long i = size - 1; i >= 0; i--) {
-      if (get(i) == bitValue) {
-        return i;
+    if (size == 0) {
+      return -1;
+    }
+    int lastWord = (int) ((size - 1) >>> 6);
+    int rem = (int) (size & 63L);
+    long tailMask = rem == 0 ? -1L : (1L << rem) - 1L;
+    long w = (bitValue ? words[lastWord] : ~words[lastWord]) & tailMask;
+    if (w != 0L) {
+      return (((long) lastWord) << 6) + (63 - Long.numberOfLeadingZeros(w));
+    }
+    for (int i = lastWord - 1; i >= 0; i--) {
+      w = bitValue ? words[i] : ~words[i];
+      if (w != 0L) {
+        return (((long) i) << 6) + (63 - Long.numberOfLeadingZeros(w));
       }
     }
     return -1;
@@ -144,26 +147,20 @@ public class LongBitVector {
    * @param bitValue bit value to fill.
    */
   public void fill(boolean bitValue) {
-    if (size == 0) {
+    if (size == 0 || !bitValue) {
       Arrays.fill(words, 0L);
       return;
     }
-    if (bitValue) {
-      int fullWords = (int) (size >>> 6);
-      int remainder = (int) (size & mod64Mask);
-      Arrays.fill(words, 0, fullWords, 0xffffffffffffffffL);
-      if (remainder > 0) {
-        words[fullWords] = (1L << remainder) - 1L;
-        Arrays.fill(words, fullWords + 1, words.length, 0L);
-      } else {
-        Arrays.fill(words, fullWords, words.length, 0L);
-      }
+    int fullWords = (int) (size >>> 6);
+    int remainder = (int) (size & 63L);
+    Arrays.fill(words, 0, fullWords, -1L);
+    if (remainder > 0) {
+      words[fullWords] = (1L << remainder) - 1L;
+      Arrays.fill(words, fullWords + 1, words.length, 0L);
     } else {
-      Arrays.fill(words, 0L);
+      Arrays.fill(words, fullWords, words.length, 0L);
     }
   }
-
-  // TODO: can be optimized for almost filled with 1 vectors.
 
   /**
    * retrieves the long array carrying the bit values.
@@ -181,22 +178,32 @@ public class LongBitVector {
    */
   public long[] zeroIndexes() {
     long zeroCount = numberOfZeros();
-    if (zeroCount > Integer.MAX_VALUE - 8) {
+    if (zeroCount > MAX_WORDS) {
       throw new IllegalStateException("Too many zeros to fit in array: " + zeroCount);
     }
     long[] zeroIndexes = new long[(int) zeroCount];
-
+    if (size == 0) {
+      return zeroIndexes;
+    }
+    int lastWord = (int) ((size - 1) >>> 6);
+    int rem = (int) (size & 63L);
     int j = 0;
-    for (long i = 0; i < size; i++) {
-      if (!get(i)) {
-        zeroIndexes[j++] = i;
+    for (int w = 0; w <= lastWord; w++) {
+      long inv = ~words[w];
+      if (w == lastWord && rem != 0) {
+        inv &= (1L << rem) - 1L;
+      }
+      long base = ((long) w) << 6;
+      while (inv != 0L) {
+        zeroIndexes[j++] = base + Long.numberOfTrailingZeros(inv);
+        inv &= inv - 1L;
       }
     }
     return zeroIndexes;
   }
 
   /**
-   * creates a long array containing 0 bit indexes.
+   * creates an int array containing 0 bit indexes.
    *
    * @return zero bit indexes.
    */
@@ -205,15 +212,25 @@ public class LongBitVector {
       throw new IllegalStateException("Bit indexes do not fit in an int for size: " + size);
     }
     long zeroCount = numberOfZeros();
-    if (zeroCount > Integer.MAX_VALUE - 8) {
+    if (zeroCount > MAX_WORDS) {
       throw new IllegalStateException("Too many zeros to fit in array: " + zeroCount);
     }
     int[] zeroIndexes = new int[(int) zeroCount];
-
+    if (size == 0) {
+      return zeroIndexes;
+    }
+    int lastWord = (int) ((size - 1) >>> 6);
+    int rem = (int) (size & 63L);
     int j = 0;
-    for (long i = 0; i < size; i++) {
-      if (!get(i)) {
-        zeroIndexes[j++] = (int) i;
+    for (int w = 0; w <= lastWord; w++) {
+      long inv = ~words[w];
+      if (w == lastWord && rem != 0) {
+        inv &= (1L << rem) - 1L;
+      }
+      int base = w << 6;
+      while (inv != 0L) {
+        zeroIndexes[j++] = base + Long.numberOfTrailingZeros(inv);
+        inv &= inv - 1L;
       }
     }
     return zeroIndexes;
@@ -243,6 +260,8 @@ public class LongBitVector {
     growTo(size + 1);
     if (b) {
       set(size);
+    } else {
+      clear(size);
     }
     size++;
   }
@@ -256,6 +275,8 @@ public class LongBitVector {
   public void addFast(boolean b) {
     if (b) {
       set(size);
+    } else {
+      clear(size);
     }
     size++;
   }
@@ -267,13 +288,14 @@ public class LongBitVector {
     }
     final int startInd = (int) (start >>> 6);
     final int endInd = (int) ((start + bitAmount - 1) >>> 6);
-    final long startMod = start & mod64Mask;
+    final int startMod = (int) (start & 63L);
+    final long cutMask = -1L >>> (64 - bitAmount);
     if (startInd == endInd) {
-      return (words[startInd] >>> startMod) & cutMasks[bitAmount - 1];
+      return (words[startInd] >>> startMod) & cutMask;
     } else {
       long first = words[startInd] >>> startMod;
       long second = words[endInd] << (64 - startMod);
-      return (first | second) & cutMasks[bitAmount - 1];
+      return (first | second) & cutMask;
     }
   }
 
@@ -282,26 +304,44 @@ public class LongBitVector {
       throw new IllegalArgumentException(
           "Bit length cannot be negative or larger than 32:" + bitLength);
     }
-    growTo(size + bitLength);
-    for (int i = 0; i < bitLength; i++) {
-      if ((a & intSetMasks[i]) != 0) {
-        set(size);
-      }
-      size++;
-    }
+    add(a & 0xFFFF_FFFFL, bitLength);
   }
 
   public void add(int amount, boolean bit) {
     if (amount < 0) {
       throw new IllegalArgumentException("Amount cannot be negative:" + amount);
     }
-    growTo(size + amount);
-    for (int i = 0; i < amount; i++) {
-      if (bit) {
-        set(size);
-      }
-      size++;
+    if (amount == 0) {
+      return;
     }
+    long endSize = size + amount;
+    growTo(endSize);
+    int startWord = (int) (size >>> 6);
+    int startBit = (int) (size & 63L);
+    int endWord = (int) ((endSize - 1) >>> 6);
+    int endRem = (int) (endSize & 63L);
+    long endMask = endRem == 0 ? -1L : (1L << endRem) - 1L;
+
+    if (startWord == endWord) {
+      long rangeMask = ((-1L << startBit) & endMask);
+      if (bit) {
+        words[startWord] |= rangeMask;
+      } else {
+        words[startWord] &= ~rangeMask;
+      }
+    } else {
+      long firstMask = -1L << startBit;
+      if (bit) {
+        words[startWord] |= firstMask;
+        Arrays.fill(words, startWord + 1, endWord, -1L);
+        words[endWord] |= endMask;
+      } else {
+        words[startWord] &= ~firstMask;
+        Arrays.fill(words, startWord + 1, endWord, 0L);
+        words[endWord] &= ~endMask;
+      }
+    }
+    size = endSize;
   }
 
   public void add(long a, int bitLength) {
@@ -309,19 +349,27 @@ public class LongBitVector {
       throw new IllegalArgumentException(
           "Bit length cannot be negative or larger than 64:" + bitLength);
     }
-    growTo(size + bitLength);
-    for (int i = 0; i < bitLength; i++) {
-      if ((a & longSetMasks[i]) != 0) {
-        set(size);
-      }
-      size++;
+    if (bitLength == 0) {
+      return;
     }
+    growTo(size + bitLength);
+    long bitMask = -1L >>> (64 - bitLength);
+    long masked = a & bitMask;
+    int wordIdx = (int) (size >>> 6);
+    int bitIdx = (int) (size & 63L);
+    words[wordIdx] = (words[wordIdx] & ~(bitMask << bitIdx)) | (masked << bitIdx);
+    int spill = bitIdx + bitLength - 64;
+    if (spill > 0) {
+      long spillMask = (1L << spill) - 1L;
+      words[wordIdx + 1] = (words[wordIdx + 1] & ~spillMask) | (masked >>> (64 - bitIdx));
+    }
+    size += bitLength;
   }
 
   public long numberOfOnes() {
     long count = 0;
     int fullWords = (int) (size >>> 6);
-    int remainder = (int) (size & mod64Mask);
+    int remainder = (int) (size & 63L);
     for (int i = 0; i < fullWords && i < words.length; i++) {
       count += Long.bitCount(words[i]);
     }
@@ -345,25 +393,14 @@ public class LongBitVector {
     if (newSize <= ((long) words.length) << 6) {
       return;
     }
-    long requiredWords = (newSize + 63) >>> 6;
-    long longsToExpand = requiredWords - words.length + capacityInterval;
-    if (longsToExpand > Integer.MAX_VALUE - 8) {
+    long requiredWords = (newSize + 63L) >>> 6;
+    long doubled = (long) words.length << 1;
+    long targetWords = Math.max(requiredWords + capacityInterval, doubled);
+    targetWords = Math.min(targetWords, MAX_WORDS);
+    if (requiredWords > targetWords) {
       throw new IllegalStateException("Vector too large to expand to size: " + newSize);
     }
-    ensureCapacity((int) longsToExpand);
-  }
-
-  private void ensureCapacity(int longsToExpand) {
-    if (longsToExpand <= 0) {
-      return;
-    }
-    long newLen = (long) words.length + longsToExpand;
-    if (newLen > Integer.MAX_VALUE - 8) {
-      throw new IllegalStateException("Vector too large to expand: " + newLen);
-    }
-    long[] newData = new long[(int) newLen];
-    System.arraycopy(words, 0, newData, 0, words.length);
-    words = newData;
+    words = Arrays.copyOf(words, (int) targetWords);
   }
 
   /**
@@ -385,20 +422,18 @@ public class LongBitVector {
    * @return bit value.
    */
   public boolean get(long n) {
-    return (words[(int) (n >>> 6)] & longSetMasks[(int) (n & mod64Mask)]) != 0L;
+    return (words[(int) (n >> 6)] & (1L << n)) != 0L;
   }
 
   /**
    * eliminates the long values that do not carry actual bits.
    */
   void compress() {
-    int targetLen = (int) ((size + 63) >>> 6);
+    int targetLen = (int) ((size + 63L) >>> 6);
     if (targetLen == words.length) {
       return;
     }
-    long[] newData = new long[targetLen];
-    System.arraycopy(words, 0, newData, 0, Math.min(words.length, targetLen));
-    words = newData;
+    words = Arrays.copyOf(words, targetLen);
   }
 
   /**
@@ -409,7 +444,7 @@ public class LongBitVector {
    * @param n bit index
    */
   public void set(long n) {
-    words[(int) (n >>> 6)] |= longSetMasks[(int) (n & mod64Mask)];
+    words[(int) (n >> 6)] |= (1L << n);
   }
 
   /**
@@ -421,7 +456,7 @@ public class LongBitVector {
    */
   public void set(long[] n) {
     for (long l : n) {
-      words[(int) (l >>> 6)] |= longSetMasks[(int) (l & mod64Mask)];
+      words[(int) (l >> 6)] |= (1L << l);
     }
   }
 
@@ -433,7 +468,7 @@ public class LongBitVector {
    * @param n bit index
    */
   public void clear(long n) {
-    words[(int) (n >>> 6)] &= longResetMasks[(int) (n & mod64Mask)];
+    words[(int) (n >> 6)] &= ~(1L << n);
   }
 
   /**
@@ -445,7 +480,7 @@ public class LongBitVector {
    */
   public void clear(long[] n) {
     for (long l : n) {
-      words[(int) (l >>> 6)] &= longResetMasks[(int) (l & mod64Mask)];
+      words[(int) (l >> 6)] &= ~(1L << l);
     }
   }
 
