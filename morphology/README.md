@@ -82,7 +82,7 @@ is an option to disable the cache if builder mechanism is used. For example:
 Generating your own dictionary can be liked this:
 
       RootLexicon myLexicon = RootLexicon.builder()
-          .setLexicon(RootLexicon.getDefault) // start with default
+          .setLexicon(RootLexicon.getDefault()) // start with default
           .addDictionaryLines("foo", "rar") // add two new nouns
           .addTextDictionaries(Paths.get("my-own-dictionary-file")) // add from file
           .build();

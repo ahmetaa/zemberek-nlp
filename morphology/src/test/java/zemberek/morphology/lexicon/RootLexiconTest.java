@@ -68,4 +68,41 @@ public class RootLexiconTest {
     }
     Assert.assertEquals(List.of("zebra", "armut", "kalem"), lemmas);
   }
+
+  @Test
+  public void builderDoesNotMutateDefaultOrSourceLexicon() {
+    RootLexicon def = RootLexicon.getDefault();
+    int defaultSize = def.size();
+    Assert.assertFalse(def.getMatchingItems("elma").isEmpty());
+    Assert.assertTrue(def.getMatchingItems("zemberektestkelimesi").isEmpty());
+
+    RootLexicon customFromDefault =
+        RootLexicon.builder()
+            .addDefaultLexicon()
+            .addDictionaryLines("zemberektestkelimesi")
+            .removeAllLemmas(List.of("elma"))
+            .build();
+
+    Assert.assertNotSame(def, customFromDefault);
+    Assert.assertFalse(customFromDefault.getMatchingItems("zemberektestkelimesi").isEmpty());
+    Assert.assertTrue(customFromDefault.getMatchingItems("elma").isEmpty());
+    Assert.assertEquals(defaultSize, def.size());
+    Assert.assertTrue(def.getMatchingItems("zemberektestkelimesi").isEmpty());
+    Assert.assertFalse(def.getMatchingItems("elma").isEmpty());
+
+    RootLexicon source = RootLexicon.fromLines("kitap", "defter");
+    RootLexicon customFromSource =
+        RootLexicon.builder()
+            .setLexicon(source)
+            .addDictionaryLines("silgi")
+            .removeAllLemmas(List.of("kitap"))
+            .build();
+
+    Assert.assertNotSame(source, customFromSource);
+    Assert.assertEquals(2, source.size());
+    Assert.assertFalse(source.getMatchingItems("kitap").isEmpty());
+    Assert.assertTrue(source.getMatchingItems("silgi").isEmpty());
+    Assert.assertTrue(customFromSource.getMatchingItems("kitap").isEmpty());
+    Assert.assertFalse(customFromSource.getMatchingItems("silgi").isEmpty());
+  }
 }
