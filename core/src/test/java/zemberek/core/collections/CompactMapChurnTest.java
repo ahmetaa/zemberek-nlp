@@ -78,9 +78,8 @@ public class CompactMapChurnTest {
   }
 
   /**
-   * Removing a key must not corrupt the values of the keys that share its probe path. Removal
-   * writes the DELETED marker into the key half of the slot, and negative keys make the halves of
-   * the packed entry easy to mix up.
+   * Removing a key must not corrupt the values of the keys that share its probe path, including
+   * negative keys whose sign bit sits adjacent to the packed value half.
    */
   @Test
   public void removingNegativeKeysKeepsOtherValuesIntact() {

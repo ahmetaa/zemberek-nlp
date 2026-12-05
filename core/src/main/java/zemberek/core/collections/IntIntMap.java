@@ -5,7 +5,7 @@ import zemberek.core.IntPair;
 /**
  * A simple hashmap with integer keys and integer values. Implements open address linear probing
  * algorithm. Constraints: <pre>
- * - Supports int key values in range (Integer.MIN_VALUE+1..Integer.MAX_VALUE];
+ * - Supports int key values in range (Integer.MIN_VALUE..Integer.MAX_VALUE];
  * - Does not implement Map interface
  * - Capacity can be max 1 << 30
  * - Load factor is between 0.9 and 0.5, it gets smaller as the map grows.
@@ -24,47 +24,32 @@ public final class IntIntMap extends CompactIntMapBase {
     super(capacity);
   }
 
-  private void setKeyValue(int i, int key, int value) {
-    entries[i] = (key & 0xFFFF_FFFFL) | ((long) value << 32);
-  }
-
-  private int getValue(int i) {
-    return (int) (entries[i] >>> 32);
-  }
-
   public void put(int key, int value) {
-    checkKey(key);
-    int loc = locate(key);
-    if (loc >= 0) {
-      setKeyValue(loc, key, value);
-    } else {
-      int slot = claimSlot(key, loc);
-      setKeyValue(slot, key, value);
-    }
-  }
-
-  /**
-   * Used only when expanding.
-   */
-  private void putSafe(int key, int value) {
-    int loc = firstProbe(key);
-    while (true) {
-      if (getKey(loc) == EMPTY) {
-        setKeyValue(loc, key, value);
-        return;
-      }
-      loc = probe(loc);
-    }
+    putRaw(key, value);
   }
 
   public void increment(int key, int value) {
     checkKey(key);
-    int loc = locate(key);
-    if (loc >= 0) {
-      setKeyValue(loc, key, value + getValue(loc));
-    } else {
-      int slot = claimSlot(key, loc);
-      setKeyValue(slot, key, value);
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
+    while (true) {
+      final long entry = tab[slot];
+      final int t = (int) entry;
+      if (t == key) {
+        tab[slot] = packEntry(key, (int) (entry >>> 32) + value);
+        return;
+      }
+      if (t == EMPTY) {
+        if (keyCount >= threshold) {
+          expandAndInsert(key, value);
+        } else {
+          tab[slot] = packEntry(key, value);
+          keyCount++;
+        }
+        return;
+      }
+      slot = (slot + 1) & m;
     }
   }
 
@@ -75,22 +60,23 @@ public final class IntIntMap extends CompactIntMapBase {
    *
    * @return The value that is mapped to given {@code key}, or {@code NO_RESULT} if key does not
    * exist.
-   * @throws IllegalArgumentException if key is {@code EMPTY} or {@code DELETED}.
+   * @throws IllegalArgumentException if key is {@code EMPTY}.
    */
   public int get(int key) {
     checkKey(key);
-    int slot = firstProbe(key);
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
     while (true) {
-      final long entry = entries[slot];
-      final int t = (int) (entry & 0xFFFF_FFFFL);
+      final long entry = tab[slot];
+      final int t = (int) entry;
       if (t == key) {
         return (int) (entry >>> 32);
       }
       if (t == EMPTY) {
         return NO_RESULT;
       }
-      slot = probe(slot);
-      // DELETED slots are skipped.
+      slot = (slot + 1) & m;
     }
   }
 
@@ -99,9 +85,10 @@ public final class IntIntMap extends CompactIntMapBase {
    */
   public int[] getValues() {
     int[] valueArray = new int[keyCount];
-    for (int i = 0, j = 0; i < entries.length; i++) {
-      if (hasKey(i)) {
-        valueArray[j++] = getValue(i);
+    int j = 0;
+    for (long entry : entries) {
+      if ((int) entry != EMPTY) {
+        valueArray[j++] = (int) (entry >>> 32);
       }
     }
     return valueArray;
@@ -110,27 +97,12 @@ public final class IntIntMap extends CompactIntMapBase {
   public IntPair[] getAsPairs() {
     IntPair[] pairs = new IntPair[keyCount];
     int c = 0;
-    for (int i = 0; i < entries.length; i++) {
-      if (hasKey(i)) {
-        pairs[c++] = new IntPair(getKey(i), getValue(i));
+    for (long entry : entries) {
+      final int k = (int) entry;
+      if (k != EMPTY) {
+        pairs[c++] = new IntPair(k, (int) (entry >>> 32));
       }
     }
     return pairs;
-  }
-
-  /**
-   * Rehashes the map into a backing array sized by {@link #newCapacity()}.
-   */
-  void expand() {
-    int capacity = newCapacity();
-    IntIntMap h = new IntIntMap(capacity);
-    for (int i = 0; i < entries.length; i++) {
-      if (hasKey(i)) {
-        h.putSafe(getKey(i), getValue(i));
-      }
-    }
-    this.entries = h.entries;
-    this.removedKeyCount = 0;
-    this.threshold = h.threshold;
   }
 }

@@ -6,18 +6,15 @@ public abstract class CompactIntMapBase {
 
   public static final int NO_RESULT = Integer.MIN_VALUE;
   static final int DEFAULT_INITIAL_CAPACITY = 4;
-  // Special values to mark empty and deleted cells.
+  // Special key value to mark empty cells; upper half is pre-filled with NO_RESULT.
   static final int EMPTY = NO_RESULT;
-  static final int DELETED = EMPTY + 1;
+  private static final long EMPTY_ENTRY = packEntry(EMPTY, NO_RESULT);
 
   static final int MAX_CAPACITY = 1 << 30;
-  // Backing array for keys and values. Each 64 bit slot is used for storing
-  // 32 bit key, value pairs.
+  // Backing array for keys and values. Each 64-bit slot stores a packed (key, value) pair.
   long[] entries;
-  // Number of keys in the map = size of the map.
+  // Number of live keys in the map.
   int keyCount;
-  // Number of Removed keys.
-  int removedKeyCount;
   int threshold;
 
   /**
@@ -28,7 +25,7 @@ public abstract class CompactIntMapBase {
   CompactIntMapBase(int capacity) {
     capacity = nearestPowerOf2Capacity(capacity, MAX_CAPACITY);
     entries = new long[capacity];
-    Arrays.fill(entries, EMPTY);
+    Arrays.fill(entries, EMPTY_ENTRY);
     threshold = (int) (capacity * calculateLoadFactor(capacity));
   }
 
@@ -65,6 +62,15 @@ public abstract class CompactIntMapBase {
     }
   }
 
+  static long packEntry(int key, int rawValue) {
+    return (key & 0xFFFF_FFFFL) | ((long) rawValue << 32);
+  }
+
+  static int rehash(int key) {
+    final int h = key * 0x9E3779B9;
+    return h ^ (h >>> 16);
+  }
+
   public int capacity() {
     return entries.length;
   }
@@ -73,131 +79,137 @@ public abstract class CompactIntMapBase {
     return keyCount;
   }
 
-  /**
-   * Map capacity is always a power of 2. With this property, integer modulo operation (key %
-   * capacity) can be replaced with (key & (capacity - 1)).
-   */
-  int firstProbe(int key) {
-    return rehash(key) & (entries.length - 1);
-  }
-
-  int probe(int slot) {
-    return (slot + 1) & (entries.length - 1);
-  }
-
-  int rehash(int hash) {
-    // 0x9E3779B9 is int phi, it has some nice distributing characteristics.
-    final int h = hash * 0x9E3779B9;
-    return h ^ (h >>> 16);
-  }
-
   final void checkKey(int key) {
-    if (key <= DELETED) {
+    if (key == EMPTY) {
       throw new IllegalArgumentException("Illegal key: " + key);
     }
   }
 
-  final int getKey(int i) {
-    return (int) entries[i];
-  }
-
-  final void setKey(int i, int key) {
-    // key must be masked, otherwise a negative key sign extends over the value half.
-    entries[i] = (entries[i] & 0xFFFF_FFFF_0000_0000L) | (key & 0xFFFF_FFFFL);
+  public boolean hasKey(int i) {
+    return (int) entries[i] != EMPTY;
   }
 
   public boolean containsKey(int key) {
-    return key > DELETED && locate(key) >= 0;
+    if (key == EMPTY) {
+      return false;
+    }
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
+    while (true) {
+      final int t = (int) tab[slot];
+      if (t == key) {
+        return true;
+      }
+      if (t == EMPTY) {
+        return false;
+      }
+      slot = (slot + 1) & m;
+    }
   }
 
-  public boolean hasKey(int i) {
-    return getKey(i) > DELETED;
+  final void putRaw(int key, int rawValue) {
+    checkKey(key);
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
+    while (true) {
+      final int t = (int) tab[slot];
+      if (t == key) {
+        tab[slot] = packEntry(key, rawValue);
+        return;
+      }
+      if (t == EMPTY) {
+        if (keyCount >= threshold) {
+          expandAndInsert(key, rawValue);
+        } else {
+          tab[slot] = packEntry(key, rawValue);
+          keyCount++;
+        }
+        return;
+      }
+      slot = (slot + 1) & m;
+    }
   }
 
-  // Only marks the slot as DELETED. In get and locate methods, deleted slots are skipped.
+  final void expandAndInsert(int key, int rawValue) {
+    expand();
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
+    while ((int) tab[slot] != EMPTY) {
+      slot = (slot + 1) & m;
+    }
+    tab[slot] = packEntry(key, rawValue);
+    keyCount++;
+  }
+
+  /**
+   * Removes {@code key} and compacts its probe cluster via Knuth's Algorithm R backward-shift
+   * deletion so probe chains remain contiguous without tombstones.
+   */
   public void remove(int key) {
     checkKey(key);
-    int loc = locate(key);
-    if (loc >= 0) {
-      setKey(loc, DELETED);
-      removedKeyCount++;
-      keyCount--;
-    }
-  }
-
-  /**
-   * Capacity is derived from the number of live keys rather than from the current capacity, so a
-   * table whose slots are mostly tombstones is rehashed at the same size or shrunk.
-   *
-   * @return the smallest power of two capacity whose threshold leaves room for the live keys, the
-   * key that triggered the expansion, and at least one empty slot.
-   */
-  int newCapacity() {
-    // Room for the live keys, the key that triggered the expansion, and an always empty slot.
-    final long needed = keyCount + 1L;
-    // When the expansion was triggered by tombstones rather than by growth, ask for twice that
-    // much so a map under put/remove churn does not rehash on almost every removal.
-    final long preferred = removedKeyCount > 0 ? keyCount * 2L + 1 : needed;
-    long smallestFit = -1;
-    long capacity = DEFAULT_INITIAL_CAPACITY;
-    while (capacity <= MAX_CAPACITY) {
-      long slack = (int) (capacity * calculateLoadFactor((int) capacity));
-      if (smallestFit < 0 && needed < slack) {
-        smallestFit = capacity;
-      }
-      if (preferred < slack) {
-        return (int) capacity;
-      }
-      capacity <<= 1;
-    }
-    // The headroom does not fit but the keys themselves still may.
-    if (smallestFit > 0) {
-      return (int) smallestFit;
-    }
-    throw new IllegalStateException("Map size is too large.");
-  }
-
-  /**
-   * Marks the slot returned by {@link #locate(int)} for a key that is about to be inserted,
-   * expanding first only when {@code keyCount + removedKeyCount >= threshold}.
-   *
-   * @param key the key being inserted
-   * @param locateResult the negative value returned by {@link #locate(int)}
-   * @return the slot index the caller must write the new key and value to.
-   */
-  final int claimSlot(int key, int locateResult) {
-    if (keyCount + removedKeyCount >= threshold) {
-      expand();
-      locateResult = locate(key);
-    }
-    int slot = -locateResult - 1;
-    if (getKey(slot) == DELETED) {
-      removedKeyCount--;
-    }
-    keyCount++;
-    return slot;
-  }
-
-  final int locate(int key) {
-    int slot = firstProbe(key);
-    // Index of the first tombstone seen on the probe path, if any. Reusing it keeps deleted
-    // slots from accumulating until the next expansion.
-    int firstDeleted = -1;
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int slot = rehash(key) & m;
     while (true) {
-      final int k = getKey(slot);
-      // If slot is empty, return the insertion point: the first tombstone on the path, or this
-      // slot. Return -slot -1 to tell the slot is free, -1 is for slot = 0.
+      final int k = (int) tab[slot];
       if (k == EMPTY) {
-        return firstDeleted < 0 ? -slot - 1 : -firstDeleted - 1;
+        return;
       }
       if (k == key) {
-        return slot;
+        keyCount--;
+        shiftKeys(slot);
+        return;
       }
-      if (k == DELETED && firstDeleted < 0) {
-        firstDeleted = slot;
-      }
-      slot = probe(slot);
+      slot = (slot + 1) & m;
     }
+  }
+
+  private void shiftKeys(int pos) {
+    final long[] tab = entries;
+    final int m = tab.length - 1;
+    int last;
+    while (true) {
+      pos = ((last = pos) + 1) & m;
+      while (true) {
+        final long entry = tab[pos];
+        final int k = (int) entry;
+        if (k == EMPTY) {
+          tab[last] = EMPTY_ENTRY;
+          return;
+        }
+        final int slot = rehash(k) & m;
+        if (last <= pos ? (last >= slot || slot > pos) : (last >= slot && slot > pos)) {
+          tab[last] = entry;
+          break;
+        }
+        pos = (pos + 1) & m;
+      }
+    }
+  }
+
+  private void expand() {
+    if (entries.length == MAX_CAPACITY) {
+      throw new IllegalStateException("Map size is too large.");
+    }
+    final int newCap = entries.length << 1;
+    final int newMask = newCap - 1;
+    final long[] newEntries = new long[newCap];
+    Arrays.fill(newEntries, EMPTY_ENTRY);
+    for (long entry : entries) {
+      final int k = (int) entry;
+      if (k != EMPTY) {
+        int slot = rehash(k) & newMask;
+        while ((int) newEntries[slot] != EMPTY) {
+          slot = (slot + 1) & newMask;
+        }
+        newEntries[slot] = entry;
+      }
+    }
+    this.entries = newEntries;
+    this.threshold = (int) (newCap * calculateLoadFactor(newCap));
   }
 
   /**
@@ -206,13 +218,12 @@ public abstract class CompactIntMapBase {
   public int[] getKeys() {
     int[] keyArray = new int[keyCount];
     int c = 0;
-    for (int i = 0; i < entries.length; i++) {
-      if (hasKey(i)) {
-        keyArray[c++] = getKey(i);
+    for (long entry : entries) {
+      final int k = (int) entry;
+      if (k != EMPTY) {
+        keyArray[c++] = k;
       }
     }
     return keyArray;
   }
-
-  abstract void expand();
 }
