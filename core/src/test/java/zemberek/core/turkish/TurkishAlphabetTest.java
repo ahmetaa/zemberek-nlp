@@ -86,8 +86,8 @@ public class TurkishAlphabetTest {
   @Test
   public void vowelHarmonyA() {
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
-    String[] a = {"elma", "kedi", "turp"};
-    String[] b= {"lar", "cik", "un"};
+    String[] a = {"elma", "kedi", "turp", "yap", "gel"};
+    String[] b = {"lar", "cik", "un", "abil", "ebil"};
     for (int i = 0; i < a.length; i++) {
       Assert.assertTrue(alphabet.checkVowelHarmonyA(a[i], b[i]));
     }
@@ -96,8 +96,8 @@ public class TurkishAlphabetTest {
   @Test
   public void vowelHarmonyA2() {
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
-    String[] a = {"elma", "kedi", "turp"};
-    String[] b = {"ler", "cık", "in"};
+    String[] a = {"elma", "kedi", "turp", "gel", "yap"};
+    String[] b = {"ler", "cık", "in", "abil", "ebil"};
     for (int i = 0; i < a.length; i++) {
       Assert.assertFalse(alphabet.checkVowelHarmonyA(a[i], b[i]));
     }
@@ -106,8 +106,8 @@ public class TurkishAlphabetTest {
   @Test
   public void vowelHarmonyI1() {
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
-    String[] a = {"elma", "kedi", "turp"};
-    String[] b = {"yı", "yi", "u"};
+    String[] a = {"elma", "kedi", "turp", "gel", "gör", "bak", "koş"};
+    String[] b = {"yı", "yi", "u", "iyor", "üyor", "ıyor", "uyor"};
     for (int i = 0; i < a.length; i++) {
       Assert.assertTrue(alphabet.checkVowelHarmonyI(a[i], b[i]));
     }
@@ -116,11 +116,26 @@ public class TurkishAlphabetTest {
   @Test
   public void vowelHarmonyI2() {
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
-    String[] a = {"elma", "kedi", "turp"};
-    String[] b = {"yu", "yü", "ı"};
+    String[] a = {"elma", "kedi", "turp", "koş", "gel", "bak"};
+    String[] b = {"yu", "yü", "ı", "iyor", "ıyor", "iyor"};
     for (int i = 0; i < a.length; i++) {
       Assert.assertFalse(alphabet.checkVowelHarmonyI(a[i], b[i]));
     }
+  }
+
+  @Test
+  public void foreignDiacriticsAndUndefinedConsonantTest() {
+    TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
+    Assert.assertEquals("İİİİiiii", alphabet.foreignDiacriticsToTurkish("ÌÍÎÏìíîï"));
+    Assert.assertEquals("ile", alphabet.foreignDiacriticsToTurkish("Île").toLowerCase(Turkish.LOCALE));
+
+    Assert.assertFalse(TurkicLetter.UNDEFINED.isConsonant());
+    Assert.assertFalse(alphabet.getLetter('1').isConsonant());
+    Assert.assertFalse(alphabet.getLetter('.').isConsonant());
+    Assert.assertFalse(alphabet.getFirstLetter("").isConsonant());
+    Assert.assertFalse(alphabet.getLetter('a').isConsonant());
+    Assert.assertTrue(alphabet.getLetter('k').isConsonant());
+    Assert.assertTrue(alphabet.getLetter('Ş').isConsonant());
   }
 
   @Test
