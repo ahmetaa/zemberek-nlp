@@ -88,7 +88,7 @@ public abstract class CompactIntMapBase {
   int rehash(int hash) {
     // 0x9E3779B9 is int phi, it has some nice distributing characteristics.
     final int h = hash * 0x9E3779B9;
-    return h ^ (h >> 16);
+    return h ^ (h >>> 16);
   }
 
   final void checkKey(int key) {
@@ -98,7 +98,7 @@ public abstract class CompactIntMapBase {
   }
 
   final int getKey(int i) {
-    return (int) (entries[i] & 0xFFFF_FFFFL);
+    return (int) entries[i];
   }
 
   final void setKey(int i, int key) {
@@ -107,17 +107,11 @@ public abstract class CompactIntMapBase {
   }
 
   public boolean containsKey(int key) {
-    return locate(key) >= 0;
+    return key > DELETED && locate(key) >= 0;
   }
 
   public boolean hasKey(int i) {
     return getKey(i) > DELETED;
-  }
-
-  void expandIfNecessary() {
-    if (keyCount + removedKeyCount >= threshold) {
-      expand();
-    }
   }
 
   // Only marks the slot as DELETED. In get and locate methods, deleted slots are skipped.
@@ -164,13 +158,18 @@ public abstract class CompactIntMapBase {
   }
 
   /**
-   * Marks the slot returned by {@link #locate(int)} for a key that is about to be inserted and
-   * updates the key counters. If the slot held a tombstone, the removed key count is given back.
+   * Marks the slot returned by {@link #locate(int)} for a key that is about to be inserted,
+   * expanding first only when {@code keyCount + removedKeyCount >= threshold}.
    *
+   * @param key the key being inserted
    * @param locateResult the negative value returned by {@link #locate(int)}
    * @return the slot index the caller must write the new key and value to.
    */
-  final int claimSlot(int locateResult) {
+  final int claimSlot(int key, int locateResult) {
+    if (keyCount + removedKeyCount >= threshold) {
+      expand();
+      locateResult = locate(key);
+    }
     int slot = -locateResult - 1;
     if (getKey(slot) == DELETED) {
       removedKeyCount--;
