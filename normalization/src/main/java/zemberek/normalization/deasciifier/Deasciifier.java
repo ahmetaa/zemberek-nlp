@@ -8,6 +8,10 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
+import zemberek.core.collections.IntIntMap;
+import zemberek.core.collections.IntValueMap;
+import zemberek.core.collections.UIntMap;
 
 /**
  * This class provides functionality to deasciify a given ASCII based Turkish text. <p> <p> Note:
@@ -28,12 +32,13 @@ import java.util.HashMap;
  */
 public final class Deasciifier {
 
-  private static HashMap<Character, HashMap<String, Integer>> turkishPatternTable = getPatternTableFromResource();
+  private static volatile UIntMap<IntValueMap<String>> turkishPatternTable =
+      getPatternTableFromResource();
 
-  private static HashMap<Character, Character> turkishAsciifyTable = new HashMap<>();
-  private static HashMap<Character, Character> turkishDowncaseAsciifyTable = new HashMap<>();
-  private static HashMap<Character, Character> turkishUpcaseAccentsTable = new HashMap<>();
-  private static HashMap<Character, Character> turkishToggleAccentTable = new HashMap<>();
+  private static final IntIntMap turkishAsciifyTable = new IntIntMap(16);
+  private static final IntIntMap turkishDowncaseAsciifyTable = new IntIntMap(128);
+  private static final IntIntMap turkishUpcaseAccentsTable = new IntIntMap(128);
+  private static final IntIntMap turkishToggleAccentTable = new IntIntMap(32);
 
   static {
     turkishAsciifyTable.put('ç', 'c');
@@ -49,8 +54,8 @@ public final class Deasciifier {
   }
 
   static {
-    for (Character c = 'A'; c <= 'Z'; c++) {
-      Character lowerCaseCharacter = Character.toLowerCase(c);
+    for (char c = 'A'; c <= 'Z'; c++) {
+      char lowerCaseCharacter = Character.toLowerCase(c);
       turkishDowncaseAsciifyTable.put(c, lowerCaseCharacter);
       turkishDowncaseAsciifyTable.put(lowerCaseCharacter, lowerCaseCharacter);
     }
@@ -70,8 +75,8 @@ public final class Deasciifier {
   }
 
   static {
-    for (Character c = 'A'; c <= 'Z'; c++) {
-      Character lowerCaseCharacter = Character.toLowerCase(c);
+    for (char c = 'A'; c <= 'Z'; c++) {
+      char lowerCaseCharacter = Character.toLowerCase(c);
       turkishUpcaseAccentsTable.put(c, lowerCaseCharacter);
       turkishUpcaseAccentsTable.put(lowerCaseCharacter, lowerCaseCharacter);
     }
@@ -122,12 +127,16 @@ public final class Deasciifier {
   }
 
   private static char turkishToggleAccent(final char c) {
-    return turkishToggleAccentTable.containsKey(c) ? turkishToggleAccentTable.get(c) : c;
+    final int mapped = turkishToggleAccentTable.get(c);
+    return mapped != IntIntMap.NO_RESULT ? (char) mapped : c;
   }
 
-  private static boolean turkishMatchPattern(final char[] buffer, final HashMap<String, Integer> dlist, final int point,
+  private static boolean turkishMatchPattern(
+      final char[] buffer,
+      final IntValueMap<String> dlist,
+      final int point,
       final int turkishContextSize) {
-    Integer rank = dlist.size() * 2;
+    int rank = dlist.size() * 2;
     final char[] context = turkishGetContext(buffer, turkishContextSize, point);
     int start = 0;
     final int contextLength = context.length;
@@ -135,8 +144,8 @@ public final class Deasciifier {
       int end = turkishContextSize + 1;
       while (end <= contextLength) {
         final String s = new String(context, start, end - start);
-        final Integer r = dlist.get(s);
-        if (r != null && Math.abs(r) < Math.abs(rank)) {
+        final int r = dlist.get(s);
+        if (r != 0 && Math.abs(r) < Math.abs(rank)) {
           rank = r;
         }
         end++;
@@ -157,9 +166,9 @@ public final class Deasciifier {
 
     while (i < s.length && !space && index < buffer.length) {
       char currentChar = buffer[index];
-      if (turkishDowncaseAsciifyTable.containsKey(currentChar)) {
-        final char x = turkishDowncaseAsciifyTable.get(currentChar);
-        s[i] = x;
+      final int mapped = turkishDowncaseAsciifyTable.get(currentChar);
+      if (mapped != IntIntMap.NO_RESULT) {
+        s[i] = (char) mapped;
       } else {
         space = true;
       }
@@ -175,9 +184,9 @@ public final class Deasciifier {
 
     while (i >= 0 && index >= 0) {
       final char currentChar = buffer[index];
-      if (turkishUpcaseAccentsTable.containsKey(currentChar)) {
-        final char x = turkishUpcaseAccentsTable.get(currentChar);
-        s[i] = x;
+      final int mapped = turkishUpcaseAccentsTable.get(currentChar);
+      if (mapped != IntIntMap.NO_RESULT) {
+        s[i] = (char) mapped;
         i--;
         space = false;
       } else {
@@ -194,9 +203,12 @@ public final class Deasciifier {
   private static boolean turkishNeedCorrection(final char[] buffer, final char c, final int point,
       final int turkishContextSize) {
 
-    final char tr = turkishAsciifyTable.containsKey(c) ? turkishAsciifyTable.get(c) : c;
+    final int asciified = turkishAsciifyTable.get(c);
+    final char tr = asciified != IntIntMap.NO_RESULT ? (char) asciified : c;
 
-    final HashMap<String, Integer> pl = turkishPatternTable.get(Character.toLowerCase(tr));
+    final UIntMap<IntValueMap<String>> patternTable = turkishPatternTable;
+    final IntValueMap<String> pl =
+        patternTable != null ? patternTable.get(Character.toLowerCase(tr)) : null;
 
     boolean m = false;
     if (pl != null) {
@@ -259,14 +271,26 @@ public final class Deasciifier {
     return deasciify(buffer, length, 10);
   }
 
-  private static HashMap<Character, HashMap<String, Integer>> getPatternTableFromResource() {
+  private static UIntMap<IntValueMap<String>> getPatternTableFromResource() {
     final InputStream is = Deasciifier.class.getResourceAsStream("/patterns/turkishPatternTable");
     return getPatternTable(is);
   }
 
-  private static HashMap<Character, HashMap<String, Integer>> getPatternTable(final InputStream is) {
+  @SuppressWarnings("unchecked")
+  private static UIntMap<IntValueMap<String>> getPatternTable(final InputStream is) {
     try (final ObjectInputStream ois = new ObjectInputStream(is)) {
-      return (HashMap<Character, HashMap<String, Integer>>) ois.readObject();
+      HashMap<Character, HashMap<String, Integer>> raw =
+          (HashMap<Character, HashMap<String, Integer>>) ois.readObject();
+      UIntMap<IntValueMap<String>> result = new UIntMap<>(Math.max(8, raw.size() * 2));
+      for (Map.Entry<Character, HashMap<String, Integer>> entry : raw.entrySet()) {
+        HashMap<String, Integer> inner = entry.getValue();
+        IntValueMap<String> compact = new IntValueMap<>(Math.max(4, inner.size() * 2));
+        for (Map.Entry<String, Integer> patternEntry : inner.entrySet()) {
+          compact.put(patternEntry.getKey(), patternEntry.getValue());
+        }
+        result.put(entry.getKey(), compact);
+      }
+      return result;
     } catch (final Exception e) {
       e.printStackTrace();
       return null;
@@ -274,30 +298,27 @@ public final class Deasciifier {
   }
 
   public static synchronized void loadPatternTable(final String filename) throws IOException {
-    FileInputStream f = null;
-    try {
-      f = new FileInputStream(filename);
+    try (FileInputStream f = new FileInputStream(filename)) {
       turkishPatternTable = getPatternTable(f);
-    }
-    finally {
-      if (f != null) {
-        f.close();
-      }
     }
   }
 
   public static void savePatternTable(final String filename) throws IOException {
-    FileOutputStream f = null;
-    try {
-      f = new FileOutputStream(filename);
-      final ObjectOutputStream out = new ObjectOutputStream(f);
-      out.writeObject(turkishPatternTable);
-      out.close();
-    }
-    finally {
-      if (f != null) {
-        f.close();
+    UIntMap<IntValueMap<String>> current = turkishPatternTable;
+    HashMap<Character, HashMap<String, Integer>> raw = new HashMap<>();
+    if (current != null) {
+      for (int key : current.getKeyArraySorted()) {
+        IntValueMap<String> compact = current.get(key);
+        HashMap<String, Integer> inner = new HashMap<>(compact.size() * 4 / 3 + 1);
+        for (IntValueMap.Entry<String> entry : compact.iterableEntries()) {
+          inner.put(entry.key, entry.count);
+        }
+        raw.put((char) key, inner);
       }
+    }
+    try (FileOutputStream f = new FileOutputStream(filename);
+        ObjectOutputStream out = new ObjectOutputStream(f)) {
+      out.writeObject(raw);
     }
   }
 }
