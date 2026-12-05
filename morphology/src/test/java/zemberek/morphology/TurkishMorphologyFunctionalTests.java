@@ -462,7 +462,9 @@ public class TurkishMorphologyFunctionalTests {
         "sıfır [P:Num]",
         "dört [P:Num; A:Voicing]",
         "beş [P:Num]",
-        "yirmi [P:Num]"
+        "yirmi [P:Num]",
+        "trilyon [P:Num,Card]",
+        "milyonuncu [P:Num,Ord]"
     );
 
     // 1. LocaleEn uppercase 'I', lowercase 'i', mixed/ALL-CAPS Turkish apostrophe suffixes
@@ -501,11 +503,22 @@ public class TurkishMorphologyFunctionalTests {
     Assert.assertTrue(morphology.analyze("Alm.").analysisCount() > 0);
     Assert.assertEquals(0, morphology.analyze("al-ver").analysisCount());
 
-    // 5. .00 clock times follow hour harmony (TDK rule: 20.00'de, 15.00'te, 04.00'e, 00.00'da)
+    // 5. .00 / :00 clock times follow hour harmony (TDK rule: 20.00'de, 15.00'te, 04.00'e, 00.00'da, 00:00'da)
     Assert.assertTrue(morphology.analyze("20.00'de").analysisCount() > 0);
     Assert.assertTrue(morphology.analyze("15.00'te").analysisCount() > 0);
     Assert.assertTrue(morphology.analyze("04.00'e").analysisCount() > 0);
-    Assert.assertTrue(morphology.analyze("00.00'da").analysisCount() > 0);
+    Assert.assertTrue(
+        morphology.analyze("00:00'da").getAnalysisResults().stream()
+            .anyMatch(a -> a.getDictionaryItem().secondaryPos == SecondaryPos.Clock));
+    Assert.assertTrue(
+        morphology.analyze("00.00'da").getAnalysisResults().stream()
+            .anyMatch(a -> a.getDictionaryItem().secondaryPos == SecondaryPos.Clock));
+    Assert.assertTrue(
+        morphology.analyze("1000000000000'dan").getAnalysisResults().stream()
+            .anyMatch(a -> a.getDictionaryItem().secondaryPos == SecondaryPos.Cardinal));
+    Assert.assertTrue(
+        morphology.analyze("1000000.").getAnalysisResults().stream()
+            .anyMatch(a -> a.getDictionaryItem().secondaryPos == SecondaryPos.Ordinal));
   }
 
   private boolean containsAllDictionaryLemma(List<SingleAnalysis> analyses, String... item) {

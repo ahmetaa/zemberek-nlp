@@ -44,8 +44,20 @@ public class TurkishNumeralEndingMachine {
   private State MILYAR_1 = new State(StateId.MILYAR);
   private State MILYAR_2 = new State(StateId.MILYAR);
   private State MILYAR_3 = new State(StateId.MILYAR);
-  State[] zeroStates = {SIFIR, YUZ, BIN_1, BIN_2, BIN_3, MILYON_1, MILYON_2, MILYON_3, MILYAR_1,
-      MILYAR_2, MILYAR_3};
+  private State TRILYON_1 = new State(StateId.TRILYON);
+  private State TRILYON_2 = new State(StateId.TRILYON);
+  private State TRILYON_3 = new State(StateId.TRILYON);
+  private State KATRILYON_1 = new State(StateId.KATRILYON);
+  private State KATRILYON_2 = new State(StateId.KATRILYON);
+  private State KATRILYON_3 = new State(StateId.KATRILYON);
+  State[] zeroStates = {
+      SIFIR, YUZ,
+      BIN_1, BIN_2, BIN_3,
+      MILYON_1, MILYON_2, MILYON_3,
+      MILYAR_1, MILYAR_2, MILYAR_3,
+      TRILYON_1, TRILYON_2, TRILYON_3,
+      KATRILYON_1, KATRILYON_2, KATRILYON_3
+  };
 
   public TurkishNumeralEndingMachine() {
     build();
@@ -75,6 +87,12 @@ public class TurkishNumeralEndingMachine {
     MILYON_3.add(0, MILYAR_1);
     MILYAR_1.add(0, MILYAR_2);
     MILYAR_2.add(0, MILYAR_3);
+    MILYAR_3.add(0, TRILYON_1);
+    TRILYON_1.add(0, TRILYON_2);
+    TRILYON_2.add(0, TRILYON_3);
+    TRILYON_3.add(0, KATRILYON_1);
+    KATRILYON_1.add(0, KATRILYON_2);
+    KATRILYON_2.add(0, KATRILYON_3);
   }
 
   /**
@@ -91,6 +109,9 @@ public class TurkishNumeralEndingMachine {
    * @return last Turkish word pronunciation of the imput number.
    */
   public String find(String numStr) {
+    if (numStr == null || numStr.isEmpty()) {
+      return StateId.ERROR.lemma;
+    }
     State current = ROOT;
     for (int i = numStr.length() - 1; i >= 0; i--) {
       int k = numStr.charAt(i) - '0';
@@ -105,17 +126,17 @@ public class TurkishNumeralEndingMachine {
         if (current == SIFIR) {
           return current.transitions[k].id.lemma;
         }
-        break;
+        return current.id.lemma;
       }
       current = current.transitions[k];
       if (current == null) {
         return StateId.ERROR.lemma;
       }
       if (!current.zeroState) { // we are done
-        break;
+        return current.id.lemma;
       }
     }
-    return current.id.lemma;
+    return current.zeroState ? StateId.SIFIR.lemma : current.id.lemma;
   }
 
   private enum StateId {
@@ -142,7 +163,9 @@ public class TurkishNumeralEndingMachine {
     YUZ("yüz"),
     BIN("bin"),
     MILYON("milyon"),
-    MILYAR("milyar");
+    MILYAR("milyar"),
+    TRILYON("trilyon"),
+    KATRILYON("katrilyon");
 
     String lemma;
 

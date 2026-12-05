@@ -112,4 +112,22 @@ public class TurkishNumbersTest {
     Assert.assertEquals(1987, TurkishNumbers.romanToDecimal("mcmlxxxvii"));
     Assert.assertEquals(3999, TurkishNumbers.romanToDecimal("MMMCMXCIX"));
   }
+
+  @Test
+  public void numeralEndingMachineZeroAndLargeScaleTest() {
+    TurkishNumeralEndingMachine machine = new TurkishNumeralEndingMachine();
+    Assert.assertEquals("sıfır", machine.find("0"));
+    Assert.assertEquals("sıfır", machine.find("00"));
+    Assert.assertEquals("sıfır", machine.find("000"));
+    Assert.assertEquals("sıfır", machine.find("0000"));
+    Assert.assertEquals("yüz", machine.find("100"));
+    Assert.assertEquals("bin", machine.find("1000"));
+    Assert.assertEquals("milyon", machine.find("1000000"));
+    Assert.assertEquals("milyar", machine.find("1000000000"));
+    Assert.assertEquals("trilyon", machine.find("1000000000000"));
+    Assert.assertEquals("katrilyon", machine.find("1000000000000000"));
+    Assert.assertEquals("", machine.find(""));
+    Assert.assertEquals("", machine.find("abc"));
+    Assert.assertEquals("", machine.find("1abc"));
+  }
 }

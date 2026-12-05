@@ -19,7 +19,7 @@ seksen:sekseninci
 doksan:doksanıncı
 yüz:yüzüncü
 bin:bininci
-milyonun:milyonuncu
+milyon:milyonuncu
 milyar:milyarıncı
 trilyon:trilyonuncu
 katrilyon:katrilyonuncu
