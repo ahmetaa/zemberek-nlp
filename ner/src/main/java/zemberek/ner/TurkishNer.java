@@ -31,7 +31,7 @@ import zemberek.tokenization.TurkishTokenizer;
 public final class TurkishNer {
 
   /** Default classpath resource path for the bundled neural Turkish NER model (4.55 MB INT8). */
-  public static final String DEFAULT_MODEL_RESOURCE = "/ner/tr/ner_tr_medium_int8.bin";
+  public static final String DEFAULT_MODEL_RESOURCE = "/ner/tr/ner_tr_3type_medium_int8.bin";
 
   private final TurkishMorphology morphology;
   private final NerFeatureExtractor featureExtractor;
