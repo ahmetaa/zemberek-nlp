@@ -39,7 +39,7 @@ public class CollectionsFuzzTest {
       Map<Integer, Integer> reference = new HashMap<>();
 
       for (int op = 0; op < OPERATIONS; op++) {
-        // Negative keys are legal here, only EMPTY and DELETED are not.
+        // Negative keys are legal here, only EMPTY (Integer.MIN_VALUE) is not.
         int key = random.nextInt(KEY_SPACE) - KEY_SPACE / 2;
         switch (random.nextInt(5)) {
           case 0:

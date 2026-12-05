@@ -63,7 +63,6 @@ public class IntFloatMapTest {
   @Test
   public void failsOnInvalidKeys() {
     checkInvalidKeys(Integer.MIN_VALUE);
-    checkInvalidKeys(Integer.MIN_VALUE + 1);
   }
 
   private void checkInvalidKeys(int key) {
@@ -93,6 +92,11 @@ public class IntFloatMapTest {
     putGetCheck(Integer.MAX_VALUE, 1.0f);
     putGetCheck(Integer.MAX_VALUE, Float.MAX_VALUE);
     putGetCheck(Integer.MAX_VALUE, Float.MIN_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, 0f);
+    putGetCheck(Integer.MIN_VALUE + 1, -1f);
+    putGetCheck(Integer.MIN_VALUE + 1, 1f);
+    putGetCheck(Integer.MIN_VALUE + 1, Float.MAX_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, Float.MIN_VALUE);
     putGetCheck(Integer.MIN_VALUE + 2, 0f);
     putGetCheck(Integer.MIN_VALUE + 2, -1f);
     putGetCheck(Integer.MIN_VALUE + 2, 1f);
@@ -329,6 +333,44 @@ public class IntFloatMapTest {
     for (int i = 0; i < 10000; i += 3) {
       Assert.assertTrue(map.containsKey(i));
     }
+  }
+
+  @Test
+  public void sentinelContainsKeyReturnsFalseAfterRemovals() {
+    IntFloatMap map = new IntFloatMap(8);
+    for (int i = 0; i < 6; i++) {
+      map.put(i, i * 10f);
+    }
+    for (int i = 0; i < 6; i++) {
+      map.remove(i);
+    }
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE));
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+
+    map.put(Integer.MIN_VALUE + 1, 77.5f);
+    Assert.assertTrue(map.containsKey(Integer.MIN_VALUE + 1));
+    assertEqualsF(77.5f, map.get(Integer.MIN_VALUE + 1));
+    map.remove(Integer.MIN_VALUE + 1);
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+  }
+
+  @Test
+  public void updatingExistingKeysAtThresholdDoesNotExpand() {
+    IntFloatMap map = new IntFloatMap(4); // capacity 4, threshold = 3
+    map.put(1, 10f);
+    map.put(2, 20f);
+    map.put(3, 30f);
+    Assert.assertEquals(4, map.capacity());
+    for (int r = 0; r < 50; r++) {
+      map.put(1, r);
+      map.increment(2, 1f);
+      map.put(3, r * 2f);
+    }
+    Assert.assertEquals(3, map.size());
+    Assert.assertEquals(4, map.capacity());
+    assertEqualsF(49f, map.get(1));
+    assertEqualsF(70f, map.get(2));
+    assertEqualsF(98f, map.get(3));
   }
 
   @Test
