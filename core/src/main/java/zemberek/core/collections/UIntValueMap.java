@@ -172,7 +172,7 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
   }
 
   /**
-   * counts the items those values are smaller than amount
+   * counts the items whose values are larger than amount
    *
    * @param amount amount to check size
    * @return count.
@@ -219,9 +219,9 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
   }
 
   /**
-   * returns the max value.
+   * returns the min value.
    *
-   * @return the max value in the map. If map is empty, returns 0.
+   * @return the min value in the map. If map is empty, returns {@link Integer#MAX_VALUE}.
    */
   public int minValue() {
     int min = Integer.MAX_VALUE;
@@ -263,26 +263,6 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
       }
     }
     return sum;
-  }
-
-  public static class Entry<T> implements Comparable<IntValueMap.Entry<T>> {
-
-    public final T key;
-    public final int count;
-
-    public Entry(T key, int count) {
-      this.key = key;
-      this.count = count;
-    }
-
-    @Override
-    public int compareTo(IntValueMap.Entry<T> o) {
-      return Integer.compare(o.count, count);
-    }
-
-    public String toString() {
-      return key.toString() + ":" + count;
-    }
   }
 
   private class EntryIterator implements Iterator<IntValueMap.Entry<T>> {

@@ -71,27 +71,32 @@ abstract class HashBase<T> {
   }
 
   int newSize() {
+    // Size from live keys rather than current array length so tombstone-heavy tables rehash in
+    // place or shrink, while leaving 2x headroom under churn to avoid repeated rehashes.
+    final long needed = keyCount + 1L;
+    final long preferred = removeCount > 0 ? keyCount * 2L + 1 : needed;
+    long smallestFit = -1;
+    long capacity = INITIAL_SIZE;
+    while (capacity <= MAX_CAPACITY) {
+      long slack = (int) (capacity * DEFAULT_LOAD_FACTOR);
+      if (smallestFit < 0 && needed < slack) {
+        smallestFit = capacity;
+      }
+      if (preferred < slack) {
+        return (int) capacity;
+      }
+      capacity <<= 1;
+    }
+    if (smallestFit > 0) {
+      return (int) smallestFit;
+    }
+    throw new IllegalStateException("Too many items in collection " + this.getClass());
+  }
 
-    // we do not directly expand by [key capacity * 2] because there may be many removed keys.
-    // For such cases, actually array should be shrunk.
-    long t = keyCount * 2L;
-    if (t == 0) {
-      t = 1;
+  protected final void checkKey(T key) {
+    if (key == null) {
+      throw new IllegalArgumentException("Key cannot be null.");
     }
-    if (t > threshold) {
-      t = threshold;
-    }
-
-    long size = 1;
-    while (size <= t) {
-      size = size * 2;
-    }
-    size = size * 2;
-
-    if (size > Integer.MAX_VALUE) {
-      throw new IllegalStateException("Too many items in collection " + this.getClass());
-    }
-    return (int) size;
   }
 
   protected int hash(T key) {
@@ -145,10 +150,12 @@ abstract class HashBase<T> {
   }
 
   public boolean contains(T key) {
+    checkKey(key);
     return locate(key) >= 0;
   }
 
   public T remove(T key) {
+    checkKey(key);
     int k = locate(key);
     if (k < 0) {
       return null;
@@ -165,9 +172,7 @@ abstract class HashBase<T> {
    * @return the original key equal to the key, if exists. null otherwise.
    */
   public T lookup(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
+    checkKey(key);
     int k = locate(key);
     if (k < 0) {
       return null;

@@ -48,8 +48,12 @@ public class UIntMap<T> extends UIntKeyHashBase implements Iterable<T> {
     }
   }
 
-  public boolean containsKey(int key) {
-    return locate(key) >= 0;
+  @Override
+  public void remove(int key) {
+    int k = removeSlot(key);
+    if (k >= 0) {
+      values[k] = null;
+    }
   }
 
   private void expand() {

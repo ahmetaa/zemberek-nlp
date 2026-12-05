@@ -164,6 +164,9 @@ public class FloatValueMapTest {
     assertRejectsNullKey(() -> map.get(null));
     assertRejectsNullKey(() -> map.set(null, 1f));
     assertRejectsNullKey(() -> map.incrementByAmount(null, 1f));
+    assertRejectsNullKey(() -> map.contains(null));
+    assertRejectsNullKey(() -> map.remove(null));
+    assertRejectsNullKey(() -> map.lookup(null));
   }
 
   private void assertRejectsNullKey(Runnable runnable) {

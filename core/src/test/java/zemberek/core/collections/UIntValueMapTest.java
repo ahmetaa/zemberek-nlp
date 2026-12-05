@@ -239,6 +239,9 @@ public class UIntValueMapTest {
     assertRejectsNullKey(() -> map.get(null));
     assertRejectsNullKey(() -> map.put(null, 1));
     assertRejectsNullKey(() -> map.incrementByAmount(null, 1));
+    assertRejectsNullKey(() -> map.contains(null));
+    assertRejectsNullKey(() -> map.remove(null));
+    assertRejectsNullKey(() -> map.lookup(null));
   }
 
   private void assertRejectsNullKey(Runnable runnable) {
