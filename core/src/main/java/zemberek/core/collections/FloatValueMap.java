@@ -166,7 +166,7 @@ public class FloatValueMap<T> extends HashBase<T> implements Iterable<T> {
 
     @Override
     public int compareTo(Entry<T> o) {
-      return Double.compare(value, o.value);
+      return Float.compare(value, o.value);
     }
   }
 

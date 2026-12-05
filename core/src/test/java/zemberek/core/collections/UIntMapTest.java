@@ -188,4 +188,25 @@ public class UIntMapTest {
     }
     System.out.println("Uint Elapsed:" + sw.elapsed(TimeUnit.MILLISECONDS));
   }
+
+  @Test
+  public void removeClearsValueReferenceAndHandlesNegativeKeys() throws Exception {
+    UIntMap<Object> map = new UIntMap<>(8);
+    Object payload = new byte[256];
+    map.put(7, payload);
+    Assert.assertFalse(map.containsKey(-1));
+    Assert.assertFalse(map.containsKey(UIntKeyHashBase.DELETED));
+    map.remove(-5);
+    Assert.assertEquals(1, map.size());
+
+    map.remove(7);
+    Assert.assertEquals(0, map.size());
+    Assert.assertFalse(map.containsKey(7));
+
+    java.lang.reflect.Field vf = UIntMap.class.getDeclaredField("values");
+    vf.setAccessible(true);
+    for (Object slot : (Object[]) vf.get(map)) {
+      Assert.assertNotSame("Removed value reference leaked in backing array", payload, slot);
+    }
+  }
 }

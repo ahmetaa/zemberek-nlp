@@ -35,55 +35,55 @@ public class HashTombstoneTest {
       a.add(i);
       a.remove(i);
     }
-    assertCapacity("UIntSet", a.keys.length, 16);
+    assertCapacity("UIntSet", a.keys.length, 8);
 
     UIntMap<String> b = new UIntMap<>();
     for (int i = 0; i < CHURN; i++) {
       b.put(i, "v");
       b.remove(i);
     }
-    assertCapacity("UIntMap", b.keys.length, 16);
+    assertCapacity("UIntMap", b.keys.length, 8);
 
     UIntValueMap<String> c = new UIntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       c.put("k" + i, 1);
       c.remove("k" + i);
     }
-    assertCapacity("UIntValueMap", capacity(c), 16);
+    assertCapacity("UIntValueMap", capacity(c), 8);
 
     IntValueMap<String> d = new IntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       d.put("k" + i, 1);
       d.remove("k" + i);
     }
-    assertCapacity("IntValueMap", capacity(d), 16);
+    assertCapacity("IntValueMap", capacity(d), 8);
 
     IntValueMap<String> e = new IntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       e.incrementByAmount("k" + i, 1);
       e.remove("k" + i);
     }
-    assertCapacity("IntValueMap.incrementByAmount", capacity(e), 16);
+    assertCapacity("IntValueMap.incrementByAmount", capacity(e), 8);
 
     FloatValueMap<String> f = new FloatValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       f.set("k" + i, 1f);
       f.remove("k" + i);
     }
-    assertCapacity("FloatValueMap", capacity(f), 16);
+    assertCapacity("FloatValueMap", capacity(f), 8);
 
     LookupSet<String> g = new LookupSet<>();
     for (int i = 0; i < CHURN; i++) {
       g.add("k" + i);
       g.remove("k" + i);
     }
-    assertCapacity("LookupSet", capacity(g), 16);
+    assertCapacity("LookupSet", capacity(g), 8);
   }
 
   @Test
   public void stableWorkingSetDoesNotGrowTheTable() {
-    int live = 1000;
-    int limit = 8192;
+    int live = 1024;
+    int limit = 4096;
 
     UIntSet a = new UIntSet();
     for (int i = 0; i < live; i++) {
