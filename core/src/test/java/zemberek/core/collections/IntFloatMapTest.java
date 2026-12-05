@@ -63,7 +63,6 @@ public class IntFloatMapTest {
   @Test
   public void failsOnInvalidKeys() {
     checkInvalidKeys(Integer.MIN_VALUE);
-    checkInvalidKeys(Integer.MIN_VALUE + 1);
   }
 
   private void checkInvalidKeys(int key) {
@@ -93,6 +92,11 @@ public class IntFloatMapTest {
     putGetCheck(Integer.MAX_VALUE, 1.0f);
     putGetCheck(Integer.MAX_VALUE, Float.MAX_VALUE);
     putGetCheck(Integer.MAX_VALUE, Float.MIN_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, 0f);
+    putGetCheck(Integer.MIN_VALUE + 1, -1f);
+    putGetCheck(Integer.MIN_VALUE + 1, 1f);
+    putGetCheck(Integer.MIN_VALUE + 1, Float.MAX_VALUE);
+    putGetCheck(Integer.MIN_VALUE + 1, Float.MIN_VALUE);
     putGetCheck(Integer.MIN_VALUE + 2, 0f);
     putGetCheck(Integer.MIN_VALUE + 2, -1f);
     putGetCheck(Integer.MIN_VALUE + 2, 1f);
@@ -341,6 +345,12 @@ public class IntFloatMapTest {
       map.remove(i);
     }
     Assert.assertFalse(map.containsKey(Integer.MIN_VALUE));
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+
+    map.put(Integer.MIN_VALUE + 1, 77.5f);
+    Assert.assertTrue(map.containsKey(Integer.MIN_VALUE + 1));
+    assertEqualsF(77.5f, map.get(Integer.MIN_VALUE + 1));
+    map.remove(Integer.MIN_VALUE + 1);
     Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
   }
 
