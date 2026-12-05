@@ -130,28 +130,41 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
 
   @Test
   public void futureDeformation() {
-    AnalysisTester t = getTester("yazmak");
+    AnalysisTester t = getTester("yazmak", "yapmak");
 
     t.expectAny("yazacam", matchesTailLex("Verb + Fut_Informal + A1sg"));
     t.expectAny("yazcam", matchesTailLex("Verb + Fut_Informal + A1sg"));
     t.expectAny("yazcanız", matchesTailLex("Verb + Fut_Informal + A2pl"));
     t.expectAny("yazıcam", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("yazmayacam", matchesTailLex("Verb + Neg + Fut_Informal + A1sg"));
+    t.expectAny("yazamayacam", matchesTailLex("Verb + Unable + Fut_Informal + A1sg"));
+
+    t.expectAny("yapcağım", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("yapmıycağım", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectAny("yapmıcağım", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectAny("yapamıycağım", matchesTailLex("Verb + Unable_Informal + Fut_Informal + A1sg"));
+    t.expectAny("yapamıcağım", matchesTailLex("Verb + Unable_Informal + Fut_Informal + A1sg"));
 
     t.expectAny("yazmıycam", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
     t.expectAny("yazamıycam", matchesTailLex("Verb + Unable_Informal + Fut_Informal + A1sg"));
 
+    t.expectFail("yapcakım", "yapmıycakım", "yapmayacakım", "yapmayaca");
+
     t = getTester("eğlenmek");
     t.expectAny("eğlenicem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("eğleniceğim", matchesTailLex("Verb + Fut_Informal + A1sg"));
 
     t = getTester("etmek [A:Voicing]");
     t.expectAny("edicem", matchesTailLex("Verb + Fut_Informal + A1sg"));
-
+    t.expectAny("ediceğim", matchesTailLex("Verb + Fut_Informal + A1sg"));
   }
 
   @Test
   public void futureDeformation2() {
     AnalysisTester t = getTester("gitmek [A:Voicing]");
     t.expectAny("gidicem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("gidiceğim", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectFail("gidicekim");
   }
 
 

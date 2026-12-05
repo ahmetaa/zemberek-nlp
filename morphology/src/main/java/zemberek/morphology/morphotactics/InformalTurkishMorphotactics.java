@@ -186,12 +186,12 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
         .add(vFut_S_Inf2, "cA");    // yap-amı-ca-m
 
     s.vNeg_S
-        .add(vFut_S_Inf, "yAcA")   // yap-ma-yaca-m
-        .add(vFut_S_Inf, "yAcAk"); // yap-ma-yacak-(A3sg|A3pl)
+        .add(vFut_S_Inf2, "yAcA")   // yap-ma-yaca-m
+        .add(vFut_S_Inf, "yAcA~k"); // yap-ma-yacak-(A3sg|A3pl)
 
     s.vUnable_S
-        .add(vFut_S_Inf, "yAcA")   // yap-ama-yaca-m
-        .add(vFut_S_Inf, "yAcAk"); // yap-ama-yacak-(A3sg|A3pl)
+        .add(vFut_S_Inf2, "yAcA")   // yap-ama-yaca-m
+        .add(vFut_S_Inf, "yAcA~k"); // yap-ama-yacak-(A3sg|A3pl)
 
     vFut_S_Inf
         .add(s.vA1sg_ST, "+Im")

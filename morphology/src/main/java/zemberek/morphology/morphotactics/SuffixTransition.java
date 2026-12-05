@@ -100,7 +100,9 @@ public class SuffixTransition extends MorphemeTransition {
     if (lower.startsWith(">") || !firstCharVowel) {
       c = Conditions.notHave(PhoneticAttribute.ExpectsVowel);
     }
-    if ((lower.startsWith("+") && TurkishAlphabet.INSTANCE.isVowel(lower.charAt(2)))
+    if ((lower.startsWith("+")
+            && ((lower.length() > 1 && TurkishAlphabet.INSTANCE.isVowel(lower.charAt(1)))
+                || (lower.length() > 2 && TurkishAlphabet.INSTANCE.isVowel(lower.charAt(2)))))
         || firstCharVowel) {
       c = Conditions.notHave(PhoneticAttribute.ExpectsConsonant);
     }
