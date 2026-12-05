@@ -11,6 +11,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import zemberek.core.collections.IntValueMap;
+import zemberek.core.collections.LongUIntMap;
+import zemberek.core.collections.LookupSet;
+import zemberek.core.collections.UIntValueMap;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.TurkishAlphabet;
 import zemberek.normalization.deasciifier.latticedeasciifier.TurkishTextCodec.Casing;
@@ -181,7 +185,7 @@ public final class LexiconPriors {
   private static final Set<String> TABOO_SURFACES =
       Set.of("sik", "siki", "sikin", "sikti", "göt", "götü", "göte", "amcık");
 
-  private final Set<String> foreignKeepWords;
+  private final LookupSet<String> foreignKeepWords;
   private final Map<String, ConfusionSet> confusionMap;
   private final Map<String, ConfusionSet> properConfusionMap;
   private final QuantizedWeightTable lemmaLogCounts;
@@ -191,11 +195,13 @@ public final class LexiconPriors {
       Map<String, ConfusionSet> minedConfusions,
       Map<String, ConfusionSet> minedProperConfusions,
       QuantizedWeightTable lemmaLogCounts) {
-    Set<String> foreign = new HashSet<>(SEED_FOREIGN_KEEP);
+    int foreignCap = SEED_FOREIGN_KEEP.size() + (minedForeignKeep != null ? minedForeignKeep.size() : 0);
+    LookupSet<String> foreign = new LookupSet<>(foreignCap * 2);
+    foreign.addAll(SEED_FOREIGN_KEEP);
     if (minedForeignKeep != null) {
       foreign.addAll(minedForeignKeep);
     }
-    this.foreignKeepWords = Collections.unmodifiableSet(foreign);
+    this.foreignKeepWords = foreign;
 
     Map<String, ConfusionSet> conf = new HashMap<>();
     if (minedConfusions != null) {
@@ -205,7 +211,7 @@ public final class LexiconPriors {
       conf.putIfAbsent(
           e.getKey(), new ConfusionSet(new String[] {e.getValue()}, new float[] {0.0f}, 10));
     }
-    this.confusionMap = Collections.unmodifiableMap(conf);
+    this.confusionMap = Map.copyOf(conf);
     this.properConfusionMap =
         minedProperConfusions != null ? Map.copyOf(minedProperConfusions) : Map.of();
     this.lemmaLogCounts = lemmaLogCounts != null ? lemmaLogCounts : QuantizedWeightTable.empty();
@@ -216,7 +222,7 @@ public final class LexiconPriors {
   }
 
   public boolean isForeignAsciiKeep(String asciiLower, Casing casing) {
-    if ("yok".equals(asciiLower)) {
+    if (asciiLower == null || "yok".equals(asciiLower)) {
       return false;
     }
     if (casing == Casing.UPPER) {
@@ -416,9 +422,9 @@ public final class LexiconPriors {
     Map<String, Map<String, Integer>> sentStartBuckets = new HashMap<>(32_768);
     Map<String, Map<String, Integer>> properBuckets = new HashMap<>(32_768);
     Map<String, Map<String, Integer>> properCircBuckets = new HashMap<>(16_384);
-    Map<String, Integer> pureAsciiCounts = new HashMap<>(8_192);
-    Map<String, Integer> eOnlySurfaceCounts = new HashMap<>(4_096);
-    Map<Long, Integer> lemmaCounts = new HashMap<>(32_768);
+    UIntValueMap<String> pureAsciiCounts = new UIntValueMap<>(16_384);
+    UIntValueMap<String> eOnlySurfaceCounts = new UIntValueMap<>(8_192);
+    LongUIntMap lemmaCounts = new LongUIntMap(65_536);
 
     for (int si = 0; si < cleanSentences.size(); si++) {
       String sent = cleanSentences.get(si);
@@ -434,7 +440,7 @@ public final class LexiconPriors {
         }
         if (tok.casing() == Casing.UPPER && !tok.hasPinnedTurkish()) {
           if (orig.equals(TurkishTextCodec.asciify(orig))) {
-            pureAsciiCounts.merge(tok.asciiLower(), 1, Integer::sum);
+            pureAsciiCounts.increment(tok.asciiLower());
           }
           continue;
         }
@@ -442,7 +448,7 @@ public final class LexiconPriors {
         String trLower = TurkishTextCodec.toTurkishLower(orig);
         String asciiLower = TurkishTextCodec.toAsciiLower(trLower);
         if (!TurkishTextCodec.hasAmbiguousAscii(asciiLower)) {
-          eOnlySurfaceCounts.merge(trLower, 1, Integer::sum);
+          eOnlySurfaceCounts.increment(trLower);
           continue;
         }
 
@@ -455,7 +461,7 @@ public final class LexiconPriors {
         }
 
         if (orig.equals(TurkishTextCodec.asciify(orig)) && !tok.sentenceStart()) {
-          pureAsciiCounts.merge(asciiLower, 1, Integer::sum);
+          pureAsciiCounts.increment(asciiLower);
         }
       }
     }
@@ -477,35 +483,35 @@ public final class LexiconPriors {
     }
 
     // Analyze each unique surface once to validate lexical items and accumulate lemma counts.
-    Map<String, Integer> combinedSurfaceCounts = new HashMap<>(65_536);
+    UIntValueMap<String> combinedSurfaceCounts = new UIntValueMap<>(131_072);
     accumulateSurfaces(combinedSurfaceCounts, lowerBuckets);
     accumulateSurfaces(combinedSurfaceCounts, properBuckets);
 
-    Set<String> validSurfaces = new HashSet<>(65_536);
-    for (var se : combinedSurfaceCounts.entrySet()) {
-      String surf = se.getKey();
-      int cnt = se.getValue();
+    LookupSet<String> validSurfaces = new LookupSet<>(131_072);
+    for (IntValueMap.Entry<String> se : combinedSurfaceCounts.iterableEntries()) {
+      String surf = se.key;
+      int cnt = se.count;
       Candidate bestAnalysis = morphGenerator.analyzeStrictBest(surf);
       if (bestAnalysis != null && bestAnalysis.pos != PrimaryPos.Unknown) {
         validSurfaces.add(surf);
-        lemmaCounts.merge(bestAnalysis.lemmaHash, cnt, Integer::sum);
+        lemmaCounts.incrementByAmount(bestAnalysis.lemmaHash, cnt);
         if (bestAnalysis.baseLemmaHash != bestAnalysis.lemmaHash) {
-          lemmaCounts.merge(bestAnalysis.baseLemmaHash, cnt, Integer::sum);
+          lemmaCounts.incrementByAmount(bestAnalysis.baseLemmaHash, cnt);
         }
       }
     }
-    for (var e : eOnlySurfaceCounts.entrySet()) {
-      Candidate bestAnalysis = morphGenerator.analyzeStrictBest(e.getKey());
+    for (IntValueMap.Entry<String> e : eOnlySurfaceCounts.iterableEntries()) {
+      Candidate bestAnalysis = morphGenerator.analyzeStrictBest(e.key);
       if (bestAnalysis != null && bestAnalysis.pos != PrimaryPos.Unknown) {
-        lemmaCounts.merge(bestAnalysis.lemmaHash, e.getValue(), Integer::sum);
+        lemmaCounts.incrementByAmount(bestAnalysis.lemmaHash, e.count);
       }
     }
 
     // 1. Foreign ASCII-keep words.
-    List<Map.Entry<String, Integer>> foreignCandidates = new ArrayList<>();
-    for (var e : pureAsciiCounts.entrySet()) {
-      String ascii = e.getKey();
-      int pureCount = e.getValue();
+    List<IntValueMap.Entry<String>> foreignCandidates = new ArrayList<>();
+    for (IntValueMap.Entry<String> e : pureAsciiCounts.iterableEntries()) {
+      String ascii = e.key;
+      int pureCount = e.count;
       if (pureCount < 15
           || !TurkishTextCodec.hasCoreDiacriticAscii(ascii)
           || ALLCAPS_TURKISH_ACRONYMS.containsKey(ascii)
@@ -520,10 +526,10 @@ public final class LexiconPriors {
         foreignCandidates.add(e);
       }
     }
-    foreignCandidates.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+    Collections.sort(foreignCandidates);
     Set<String> minedForeign = new HashSet<>();
     for (int i = 0; i < Math.min(maxForeignKeep, foreignCandidates.size()); i++) {
-      minedForeign.add(foreignCandidates.get(i).getKey());
+      minedForeign.add(foreignCandidates.get(i).key);
     }
 
     // 2. Lowercase common-word confusion sets + mid-sentence ProperNoun confusion sets.
@@ -548,13 +554,15 @@ public final class LexiconPriors {
             true);
 
     // 3. Lemma log-counts table.
-    long[] lemmaKeys = new long[lemmaCounts.size()];
-    float[] lemmaVals = new float[lemmaCounts.size()];
+    long[] allLemmaKeys = lemmaCounts.keyArray();
+    long[] lemmaKeys = new long[allLemmaKeys.length];
+    float[] lemmaVals = new float[allLemmaKeys.length];
     int p = 0;
-    for (var e : lemmaCounts.entrySet()) {
-      if (e.getValue() >= 3) {
-        lemmaKeys[p] = e.getKey();
-        lemmaVals[p] = (float) Math.log1p(e.getValue());
+    for (long k : allLemmaKeys) {
+      int cnt = lemmaCounts.get(k);
+      if (cnt >= 3) {
+        lemmaKeys[p] = k;
+        lemmaVals[p] = (float) Math.log1p(cnt);
         p++;
       }
     }
@@ -569,7 +577,7 @@ public final class LexiconPriors {
       Map<String, Map<String, Integer>> bucketsMap,
       Map<String, Map<String, Integer>> circBucketsMap,
       Set<String> minedForeign,
-      Set<String> validSurfaces,
+      LookupSet<String> validSurfaces,
       MorphologicalCandidateGenerator morphGenerator,
       int maxEntries,
       boolean properMode) {
@@ -664,10 +672,10 @@ public final class LexiconPriors {
   }
 
   private static void accumulateSurfaces(
-      Map<String, Integer> dest, Map<String, Map<String, Integer>> source) {
+      UIntValueMap<String> dest, Map<String, Map<String, Integer>> source) {
     for (Map<String, Integer> map : source.values()) {
       for (var se : map.entrySet()) {
-        dest.merge(se.getKey(), se.getValue(), Integer::sum);
+        dest.incrementByAmount(se.getKey(), se.getValue());
       }
     }
   }
