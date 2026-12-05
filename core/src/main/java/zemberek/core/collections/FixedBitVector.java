@@ -5,18 +5,8 @@ package zemberek.core.collections;
  */
 public class FixedBitVector {
 
-  private static final int[] setMasks = new int[32];
-  private static final int[] resetMasks = new int[32];
-
-  static {
-    for (int i = 0; i < 32; i++) {
-      setMasks[i] = 1 << i;
-      resetMasks[i] = ~setMasks[i];
-    }
-  }
-
   public final int length;
-  private int[] words;
+  private final int[] words;
 
   public FixedBitVector(int length) {
     if (length < 0) {
@@ -48,7 +38,7 @@ public class FixedBitVector {
   }
 
   public boolean get(int n) {
-    return (words[n >> 5] & setMasks[n & 31]) != 0;
+    return (words[n >> 5] & (1 << n)) != 0;
   }
 
   public boolean safeGet(int n) {
@@ -64,7 +54,7 @@ public class FixedBitVector {
   }
 
   public void set(int n) {
-    words[n >> 5] |= setMasks[n & 31];
+    words[n >> 5] |= (1 << n);
   }
 
   public void safeSet(int n) {
@@ -73,7 +63,7 @@ public class FixedBitVector {
   }
 
   public void clear(int n) {
-    words[n >> 5] &= resetMasks[n & 31];
+    words[n >> 5] &= ~(1 << n);
   }
 
   public void safeClear(int n) {
@@ -83,8 +73,8 @@ public class FixedBitVector {
 
   public int numberOfOnes() {
     int count = 0;
-    int fullWords = length >>> 5;
-    int remainder = length & 31;
+    final int fullWords = length >>> 5;
+    final int remainder = length & 31;
     for (int i = 0; i < fullWords; i++) {
       count += Integer.bitCount(words[i]);
     }
@@ -106,22 +96,32 @@ public class FixedBitVector {
 
   public int numberOfNewOneBitCount(FixedBitVector other) {
     checkSameLength(other);
+    final int[] w1 = this.words;
+    final int[] w2 = other.words;
+    final int fullWords = length >>> 5;
+    final int remainder = length & 31;
     int total = 0;
-    for (int i = 0; i < this.length; i++) {
-      if (!this.get(i) && other.get(i)) {
-        total++;
-      }
+    for (int i = 0; i < fullWords; i++) {
+      total += Integer.bitCount(~w1[i] & w2[i]);
+    }
+    if (remainder > 0) {
+      total += Integer.bitCount((~w1[fullWords] & w2[fullWords]) & ((1 << remainder) - 1));
     }
     return total;
   }
 
   public int differentBitCount(FixedBitVector other) {
     checkSameLength(other);
+    final int[] w1 = this.words;
+    final int[] w2 = other.words;
+    final int fullWords = length >>> 5;
+    final int remainder = length & 31;
     int total = 0;
-    for (int i = 0; i < this.length; i++) {
-      if (this.get(i) != other.get(i)) {
-        total++;
-      }
+    for (int i = 0; i < fullWords; i++) {
+      total += Integer.bitCount(w1[i] ^ w2[i]);
+    }
+    if (remainder > 0) {
+      total += Integer.bitCount((w1[fullWords] ^ w2[fullWords]) & ((1 << remainder) - 1));
     }
     return total;
   }
@@ -138,10 +138,18 @@ public class FixedBitVector {
    */
   public int[] zeroIndexes() {
     int[] zeroIndexes = new int[numberOfZeroes()];
+    final int lastWord = words.length - 1;
+    final int remainder = length & 31;
     int j = 0;
-    for (int i = 0; i < length; i++) {
-      if (!get(i)) {
-        zeroIndexes[j++] = i;
+    for (int w = 0; w <= lastWord; w++) {
+      int inv = ~words[w];
+      if (w == lastWord && remainder != 0) {
+        inv &= (1 << remainder) - 1;
+      }
+      int base = w << 5;
+      while (inv != 0) {
+        zeroIndexes[j++] = base + Integer.numberOfTrailingZeros(inv);
+        inv &= inv - 1;
       }
     }
     return zeroIndexes;

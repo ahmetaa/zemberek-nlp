@@ -158,6 +158,57 @@ public class FixedBitVectorTest {
   }
 
   @Test
+  public void wordLevelComparisonsAndZeroIndexesIgnorePaddingAndMatchBitByBit() {
+    Random rnd = new Random(0xC0FFEE);
+    int[] lengths = {0, 1, 31, 32, 33, 63, 64, 65, 197, 1024, 1500};
+    for (int len : lengths) {
+      FixedBitVector a = new FixedBitVector(len);
+      FixedBitVector b = new FixedBitVector(len);
+      for (int i = 0; i < len; i++) {
+        if (rnd.nextBoolean()) {
+          a.set(i);
+        }
+        if (rnd.nextBoolean()) {
+          b.set(i);
+        }
+      }
+      // Dirty padding bits in the final partial word must never leak into counts or zeroIndexes.
+      if ((len & 31) != 0) {
+        a.set((len | 31));
+        b.set((len | 31) - 1);
+      }
+
+      int expectedDiff = 0;
+      int expectedNewOnes = 0;
+      int expectedZeroes = 0;
+      for (int i = 0; i < len; i++) {
+        boolean ai = a.get(i);
+        boolean bi = b.get(i);
+        if (ai != bi) {
+          expectedDiff++;
+        }
+        if (!ai && bi) {
+          expectedNewOnes++;
+        }
+        if (!ai) {
+          expectedZeroes++;
+        }
+      }
+      Assert.assertEquals("diff len=" + len, expectedDiff, a.differentBitCount(b));
+      Assert.assertEquals("newOnes len=" + len, expectedNewOnes, a.numberOfNewOneBitCount(b));
+
+      int[] zeros = a.zeroIndexes();
+      Assert.assertEquals("zeroCount len=" + len, expectedZeroes, zeros.length);
+      for (int idx = 0; idx < zeros.length; idx++) {
+        Assert.assertFalse(a.get(zeros[idx]));
+        if (idx > 0) {
+          Assert.assertTrue(zeros[idx] > zeros[idx - 1]);
+        }
+      }
+    }
+  }
+
+  @Test
   @Ignore("Not a test.")
   public void performanceTest() {
     int itCount = 5;
