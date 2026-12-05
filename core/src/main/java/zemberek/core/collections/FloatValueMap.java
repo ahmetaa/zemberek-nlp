@@ -32,24 +32,9 @@ public class FloatValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @return count of the key
    */
   public float get(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    int slot = hash(key) & modulo;
-    while (true) {
-      final T t = keys[slot];
-      if (t == null) {
-        return 0;
-      }
-      if (t == TOMB_STONE) {
-        slot = (slot + 1) & modulo;
-        continue;
-      }
-      if (t.equals(key)) {
-        return values[slot];
-      }
-      slot = (slot + 1) & modulo;
-    }
+    checkKey(key);
+    int slot = findSlot(key);
+    return slot >= 0 ? values[slot] : 0;
   }
 
   /**
@@ -60,35 +45,25 @@ public class FloatValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @return incremented value
    */
   public float incrementByAmount(T key, float amount) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int l = locate(key);
-    if (l < 0) {
-      l = -l - 1;
-      if (keys[l] == TOMB_STONE) {
-        removeCount--;
-      }
-      values[l] = amount;
-      keys[l] = key;
-      keyCount++;
-      return values[l];
-    } else {
-      values[l] += amount;
-      return values[l];
+    if (l >= 0) {
+      return values[l] += amount;
     }
+    int slot = claimSlot(key, l);
+    values[slot] = amount;
+    return amount;
   }
 
-  private void expand() {
+  @Override
+  void expand() {
     FloatValueMap<T> h = new FloatValueMap<>(newSize());
     for (int i = 0; i < keys.length; i++) {
       if (hasValidKey(i)) {
-        h.set(keys[i], values[i]);
+        h.values[h.insertFreshKey(keys[i])] = values[i];
       }
     }
+    h.keyCount = keyCount;
     expandCopyParameters(h);
     this.values = h.values;
   }
@@ -100,24 +75,14 @@ public class FloatValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @param value value
    */
   public void set(T key, float value) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int loc = locate(key);
     if (loc >= 0) {
       keys[loc] = key;
       values[loc] = value;
     } else {
-      loc = -loc - 1;
-      if (keys[loc] == TOMB_STONE) {
-        removeCount--;
-      }
-      keys[loc] = key;
-      values[loc] = value;
-      keyCount++;
+      int slot = claimSlot(key, loc);
+      values[slot] = value;
     }
   }
 
@@ -166,7 +131,7 @@ public class FloatValueMap<T> extends HashBase<T> implements Iterable<T> {
 
     @Override
     public int compareTo(Entry<T> o) {
-      return Double.compare(value, o.value);
+      return Float.compare(value, o.value);
     }
   }
 

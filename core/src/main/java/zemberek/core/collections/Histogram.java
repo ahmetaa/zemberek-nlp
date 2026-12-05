@@ -521,11 +521,4 @@ public class Histogram<T> implements Iterable<T> {
   public long totalCount() {
     return map.sumOfValues();
   }
-
-  private class CountComparator implements Comparator<Map.Entry<T, Integer>> {
-
-    public int compare(Map.Entry<T, Integer> o1, Map.Entry<T, Integer> o2) {
-      return (o2.getValue() < o1.getValue()) ? -1 : ((o2.getValue() > o1.getValue()) ? 1 : 0);
-    }
-  }
 }

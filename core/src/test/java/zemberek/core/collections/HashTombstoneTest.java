@@ -35,55 +35,55 @@ public class HashTombstoneTest {
       a.add(i);
       a.remove(i);
     }
-    assertCapacity("UIntSet", a.keys.length, 16);
+    assertCapacity("UIntSet", a.keys.length, 8);
 
     UIntMap<String> b = new UIntMap<>();
     for (int i = 0; i < CHURN; i++) {
       b.put(i, "v");
       b.remove(i);
     }
-    assertCapacity("UIntMap", b.keys.length, 16);
+    assertCapacity("UIntMap", b.keys.length, 8);
 
     UIntValueMap<String> c = new UIntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       c.put("k" + i, 1);
       c.remove("k" + i);
     }
-    assertCapacity("UIntValueMap", capacity(c), 16);
+    assertCapacity("UIntValueMap", capacity(c), 8);
 
     IntValueMap<String> d = new IntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       d.put("k" + i, 1);
       d.remove("k" + i);
     }
-    assertCapacity("IntValueMap", capacity(d), 16);
+    assertCapacity("IntValueMap", capacity(d), 8);
 
     IntValueMap<String> e = new IntValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       e.incrementByAmount("k" + i, 1);
       e.remove("k" + i);
     }
-    assertCapacity("IntValueMap.incrementByAmount", capacity(e), 16);
+    assertCapacity("IntValueMap.incrementByAmount", capacity(e), 8);
 
     FloatValueMap<String> f = new FloatValueMap<>();
     for (int i = 0; i < CHURN; i++) {
       f.set("k" + i, 1f);
       f.remove("k" + i);
     }
-    assertCapacity("FloatValueMap", capacity(f), 16);
+    assertCapacity("FloatValueMap", capacity(f), 8);
 
     LookupSet<String> g = new LookupSet<>();
     for (int i = 0; i < CHURN; i++) {
       g.add("k" + i);
       g.remove("k" + i);
     }
-    assertCapacity("LookupSet", capacity(g), 16);
+    assertCapacity("LookupSet", capacity(g), 8);
   }
 
   @Test
   public void stableWorkingSetDoesNotGrowTheTable() {
-    int live = 1000;
-    int limit = 8192;
+    int live = 1024;
+    int limit = 4096;
 
     UIntSet a = new UIntSet();
     for (int i = 0; i < live; i++) {
@@ -188,6 +188,45 @@ public class HashTombstoneTest {
     assertRejects(() -> new LookupSet<String>(tooBig));
     assertRejects(() -> new UIntSet(Integer.MAX_VALUE));
     assertRejects(() -> new IntValueMap<String>(Integer.MAX_VALUE));
+  }
+
+  @Test
+  public void updatingExistingKeyAtThresholdDoesNotExpand() {
+    UIntValueMap<String> uMap = new UIntValueMap<>(8); // capacity 8, threshold 4
+    IntValueMap<String> iMap = new IntValueMap<>(8);
+    FloatValueMap<String> fMap = new FloatValueMap<>(8);
+    LookupSet<String> set = new LookupSet<>(8);
+    for (int i = 0; i < 4; i++) {
+      String k = "k" + i;
+      uMap.put(k, i);
+      iMap.put(k, i);
+      fMap.set(k, i);
+      set.add(k);
+    }
+    Assert.assertEquals(8, capacity(uMap));
+    Assert.assertEquals(8, capacity(iMap));
+    Assert.assertEquals(8, capacity(fMap));
+    Assert.assertEquals(8, capacity(set));
+
+    // Updating or incrementing existing keys at size == threshold must not trigger expansion.
+    for (int r = 0; r < 100; r++) {
+      for (int i = 0; i < 4; i++) {
+        String k = "k" + i;
+        uMap.put(k, r);
+        uMap.increment(k);
+        iMap.put(k, r);
+        iMap.addOrIncrement(k);
+        fMap.set(k, r);
+        fMap.incrementByAmount(k, 1f);
+        Assert.assertFalse(set.add(k));
+        set.set(k);
+        set.getOrAdd(k);
+      }
+    }
+    Assert.assertEquals(8, capacity(uMap));
+    Assert.assertEquals(8, capacity(iMap));
+    Assert.assertEquals(8, capacity(fMap));
+    Assert.assertEquals(8, capacity(set));
   }
 
   private static void assertRejects(Runnable constructor) {

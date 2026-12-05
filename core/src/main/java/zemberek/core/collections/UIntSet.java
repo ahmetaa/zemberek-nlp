@@ -11,7 +11,7 @@ public class UIntSet extends UIntKeyHashBase {
   }
 
   public boolean contains(int key) {
-    return locate(key) >= 0;
+    return containsKey(key);
   }
 
   private void expand() {
