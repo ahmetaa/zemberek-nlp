@@ -13,13 +13,15 @@ public class LookupSet<T> extends HashBase<T> implements Iterable<T> {
     super(size);
   }
 
-  private void expand() {
+  @Override
+  void expand() {
     LookupSet<T> h = new LookupSet<>(newSize());
     for (T key : keys) {
       if (key != null && key != TOMB_STONE) {
-        h.set(key);
+        h.insertFreshKey(key);
       }
     }
+    h.keyCount = keyCount;
     expandCopyParameters(h);
   }
 
@@ -30,26 +32,15 @@ public class LookupSet<T> extends HashBase<T> implements Iterable<T> {
    * @param key key
    */
   public T set(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int loc = locate(key);
     if (loc >= 0) {
       T old = keys[loc];
       keys[loc] = key;
       return old;
-    } else {
-      loc = -loc - 1;
-      if (keys[loc] == TOMB_STONE) {
-        removeCount--;
-      }
-      keys[loc] = key;
-      keyCount++;
-      return null;
     }
+    claimSlot(key, loc);
+    return null;
   }
 
   @SafeVarargs
@@ -72,24 +63,13 @@ public class LookupSet<T> extends HashBase<T> implements Iterable<T> {
    * @param key input
    */
   public boolean add(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int loc = locate(key);
     if (loc >= 0) {
       return false;
-    } else {
-      loc = -loc - 1;
-      if (keys[loc] == TOMB_STONE) {
-        removeCount--;
-      }
-      keys[loc] = key;
-      keyCount++;
-      return true;
     }
+    claimSlot(key, loc);
+    return true;
   }
 
   /**
@@ -98,23 +78,12 @@ public class LookupSet<T> extends HashBase<T> implements Iterable<T> {
    * @param key input.
    */
   public T getOrAdd(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int loc = locate(key);
     if (loc >= 0) {
       return keys[loc];
-    } else {
-      loc = -loc - 1;
-      if (keys[loc] == TOMB_STONE) {
-        removeCount--;
-      }
-      keys[loc] = key;
-      keyCount++;
-      return key;
     }
+    claimSlot(key, loc);
+    return key;
   }
 }
