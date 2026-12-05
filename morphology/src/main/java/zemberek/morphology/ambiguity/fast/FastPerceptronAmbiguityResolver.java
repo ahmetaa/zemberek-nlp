@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import zemberek.core.collections.IntValueMap;
+import zemberek.core.collections.UIntValueMap;
 import zemberek.core.data.CompressedWeights;
 import zemberek.core.data.WeightLookup;
 import zemberek.core.data.Weights;
@@ -165,7 +166,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     private static final int L1_SIZE = 1 << L1_BITS; // 8,192 slots (2-way associative)
     private static final int L1_MASK = L1_SIZE - 1;
     private static final int L1_SHIFT = 64 - L1_BITS;
-    private static final int MAX_ID_ENTRIES = 16_384;
+    private static final int MAX_ID_ENTRIES = 131_072;
     private static final AnalysisTemplate[] L1_CACHE = new AnalysisTemplate[L1_SIZE];
 
     private record GroupEntry(String ig, String igDash, String[] singleArray, int id) {
@@ -175,8 +176,8 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     }
 
     private static final ConcurrentHashMap<String, GroupEntry> GROUP_ENTRIES = new ConcurrentHashMap<>(4_096);
-    private static final ConcurrentHashMap<String, Integer> IG_JOINED_IDS = new ConcurrentHashMap<>(4_096);
-    private static final ConcurrentHashMap<String, Integer> RIG_IDS = new ConcurrentHashMap<>(16_384);
+    private static final UIntValueMap<String> IG_JOINED_IDS = new UIntValueMap<>(4_096);
+    private static final UIntValueMap<String> RIG_IDS = new UIntValueMap<>(16_384);
 
     private static final AtomicInteger NEXT_GROUP_ID = new AtomicInteger(1);
     private static final AtomicInteger NEXT_RIG_ID = new AtomicInteger(1);
@@ -207,15 +208,15 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return new GroupEntry(ig, (ig.hashCode() & 0x0FFFFF) | 0x100000);
     }
 
-    private static int assignId(ConcurrentHashMap<String, Integer> map, AtomicInteger counter, String key) {
-      Integer existing = map.get(key);
-      if (existing != null) {
+    private static synchronized int assignId(UIntValueMap<String> map, AtomicInteger counter, String key) {
+      int existing = map.get(key);
+      if (existing >= 0) {
         return existing;
       }
       if (map.size() < MAX_ID_ENTRIES) {
         int created = counter.getAndIncrement();
-        Integer prev = map.putIfAbsent(key, created);
-        return prev != null ? prev : created;
+        map.put(key, created);
+        return created;
       }
       return (key.hashCode() & 0x0FFFFF) | 0x100000;
     }
