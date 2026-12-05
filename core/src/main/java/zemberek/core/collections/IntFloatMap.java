@@ -26,11 +26,6 @@ public final class IntFloatMap extends CompactIntMapBase {
     super(capacity);
   }
 
-  private void setValue(int i, float value) {
-    entries[i] =
-        (entries[i] & 0x0000_0000_FFFF_FFFFL) | (((long) Float.floatToIntBits(value)) << 32);
-  }
-
   private void setKeyValue(int i, int key, float value) {
     entries[i] = (key & 0xFFFF_FFFFL) | (((long) Float.floatToIntBits(value)) << 32);
   }
@@ -41,12 +36,12 @@ public final class IntFloatMap extends CompactIntMapBase {
 
   public void put(int key, float value) {
     checkKey(key);
-    expandIfNecessary();
     int loc = locate(key);
     if (loc >= 0) {
-      setValue(loc, value);
+      setKeyValue(loc, key, value);
     } else {
-      setKeyValue(claimSlot(loc), key, value);
+      int slot = claimSlot(key, loc);
+      setKeyValue(slot, key, value);
     }
   }
 
@@ -66,12 +61,12 @@ public final class IntFloatMap extends CompactIntMapBase {
 
   public void increment(int key, float value) {
     checkKey(key);
-    expandIfNecessary();
     int loc = locate(key);
     if (loc >= 0) {
-      setValue(loc, value + getValue(loc));
+      setKeyValue(loc, key, value + getValue(loc));
     } else {
-      setKeyValue(claimSlot(loc), key, value);
+      int slot = claimSlot(key, loc);
+      setKeyValue(slot, key, value);
     }
   }
 

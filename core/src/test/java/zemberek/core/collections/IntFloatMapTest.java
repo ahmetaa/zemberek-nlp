@@ -332,6 +332,38 @@ public class IntFloatMapTest {
   }
 
   @Test
+  public void sentinelContainsKeyReturnsFalseAfterRemovals() {
+    IntFloatMap map = new IntFloatMap(8);
+    for (int i = 0; i < 6; i++) {
+      map.put(i, i * 10f);
+    }
+    for (int i = 0; i < 6; i++) {
+      map.remove(i);
+    }
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE));
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+  }
+
+  @Test
+  public void updatingExistingKeysAtThresholdDoesNotExpand() {
+    IntFloatMap map = new IntFloatMap(4); // capacity 4, threshold = 3
+    map.put(1, 10f);
+    map.put(2, 20f);
+    map.put(3, 30f);
+    Assert.assertEquals(4, map.capacity());
+    for (int r = 0; r < 50; r++) {
+      map.put(1, r);
+      map.increment(2, 1f);
+      map.put(3, r * 2f);
+    }
+    Assert.assertEquals(3, map.size());
+    Assert.assertEquals(4, map.capacity());
+    assertEqualsF(49f, map.get(1));
+    assertEqualsF(70f, map.get(2));
+    assertEqualsF(98f, map.get(3));
+  }
+
+  @Test
   @Ignore("Not a unit test")
   public void speedAgainstHashMap() {
     Random r = new Random(0xBEEFCAFE);

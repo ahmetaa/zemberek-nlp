@@ -383,6 +383,39 @@ public class IntIntMapTest {
   }
 
   @Test
+  public void sentinelContainsKeyReturnsFalseAfterRemovals() {
+    IntIntMap map = new IntIntMap(8);
+    // Populate and remove enough keys so that deleted slots exist across buckets.
+    for (int i = 0; i < 6; i++) {
+      map.put(i, i * 10);
+    }
+    for (int i = 0; i < 6; i++) {
+      map.remove(i);
+    }
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE));
+    Assert.assertFalse(map.containsKey(Integer.MIN_VALUE + 1));
+  }
+
+  @Test
+  public void updatingExistingKeysAtThresholdDoesNotExpand() {
+    IntIntMap map = new IntIntMap(4); // capacity 4, threshold = (int)(4 * 0.9f) = 3
+    map.put(1, 10);
+    map.put(2, 20);
+    map.put(3, 30);
+    Assert.assertEquals(4, map.capacity());
+    for (int r = 0; r < 50; r++) {
+      map.put(1, r);
+      map.increment(2, 1);
+      map.put(3, r * 2);
+    }
+    Assert.assertEquals(3, map.size());
+    Assert.assertEquals(4, map.capacity());
+    Assert.assertEquals(49, map.get(1));
+    Assert.assertEquals(70, map.get(2));
+    Assert.assertEquals(98, map.get(3));
+  }
+
+  @Test
   @Ignore("Not a unit test")
   public void speedAgainstHashMap() {
     Random r = new Random(0xBEEFCAFE);
