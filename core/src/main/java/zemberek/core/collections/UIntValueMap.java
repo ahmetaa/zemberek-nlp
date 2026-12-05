@@ -26,33 +26,20 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @return count of the key
    */
   public int get(T key) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    int slot = hash(key) & modulo;
-    while (true) {
-      final T t = keys[slot];
-      if (t == null) {
-        return -1;
-      }
-      if (t == TOMB_STONE) {
-        slot = (slot + 1) & modulo;
-        continue;
-      }
-      if (t.equals(key)) {
-        return values[slot];
-      }
-      slot = (slot + 1) & modulo;
-    }
+    checkKey(key);
+    int slot = findSlot(key);
+    return slot >= 0 ? values[slot] : -1;
   }
 
-  private void expand() {
+  @Override
+  void expand() {
     UIntValueMap<T> h = new UIntValueMap<>(newSize());
     for (int i = 0; i < keys.length; i++) {
       if (hasValidKey(i)) {
-        h.put(keys[i], values[i]);
+        h.values[h.insertFreshKey(keys[i])] = values[i];
       }
     }
+    h.keyCount = keyCount;
     expandCopyParameters(h);
     this.values = h.values;
   }
@@ -64,27 +51,17 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @param value value
    */
   public void put(T key, int value) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
+    checkKey(key);
     if (value < 0) {
       throw new IllegalArgumentException("Value cannot be negative : " + value);
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
     }
     int loc = locate(key);
     if (loc >= 0) {
       keys[loc] = key;
       values[loc] = value;
     } else {
-      loc = -loc - 1;
-      if (keys[loc] == TOMB_STONE) {
-        removeCount--;
-      }
-      keys[loc] = key;
-      values[loc] = value;
-      keyCount++;
+      int slot = claimSlot(key, loc);
+      values[slot] = value;
     }
   }
 
@@ -123,27 +100,9 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
    * @return incremented value
    */
   public int incrementByAmount(T key, int amount) {
-    if (key == null) {
-      throw new IllegalArgumentException("Key cannot be null.");
-    }
-    if (keyCount + removeCount == threshold) {
-      expand();
-    }
+    checkKey(key);
     int l = locate(key);
-    if (l < 0) {
-      // Values of this map are unsigned, so validate before writing anything.
-      if (amount < 0) {
-        throw new IllegalStateException("Value reached to negative.");
-      }
-      l = -l - 1;
-      if (keys[l] == TOMB_STONE) {
-        removeCount--;
-      }
-      values[l] = amount;
-      keys[l] = key;
-      keyCount++;
-      return values[l];
-    } else {
+    if (l >= 0) {
       int newValue = values[l] + amount;
       if (newValue < 0) {
         throw new IllegalStateException("Value reached to negative.");
@@ -151,6 +110,13 @@ public class UIntValueMap<T> extends HashBase<T> implements Iterable<T> {
       values[l] = newValue;
       return newValue;
     }
+    // Values of this map are unsigned, so validate before writing anything.
+    if (amount < 0) {
+      throw new IllegalStateException("Value reached to negative.");
+    }
+    int slot = claimSlot(key, l);
+    values[slot] = amount;
+    return amount;
   }
 
   public List<IntValueMap.Entry<T>> getAsEntryList() {

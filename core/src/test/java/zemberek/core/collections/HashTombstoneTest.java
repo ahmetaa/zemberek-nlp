@@ -190,6 +190,45 @@ public class HashTombstoneTest {
     assertRejects(() -> new IntValueMap<String>(Integer.MAX_VALUE));
   }
 
+  @Test
+  public void updatingExistingKeyAtThresholdDoesNotExpand() {
+    UIntValueMap<String> uMap = new UIntValueMap<>(8); // capacity 8, threshold 4
+    IntValueMap<String> iMap = new IntValueMap<>(8);
+    FloatValueMap<String> fMap = new FloatValueMap<>(8);
+    LookupSet<String> set = new LookupSet<>(8);
+    for (int i = 0; i < 4; i++) {
+      String k = "k" + i;
+      uMap.put(k, i);
+      iMap.put(k, i);
+      fMap.set(k, i);
+      set.add(k);
+    }
+    Assert.assertEquals(8, capacity(uMap));
+    Assert.assertEquals(8, capacity(iMap));
+    Assert.assertEquals(8, capacity(fMap));
+    Assert.assertEquals(8, capacity(set));
+
+    // Updating or incrementing existing keys at size == threshold must not trigger expansion.
+    for (int r = 0; r < 100; r++) {
+      for (int i = 0; i < 4; i++) {
+        String k = "k" + i;
+        uMap.put(k, r);
+        uMap.increment(k);
+        iMap.put(k, r);
+        iMap.addOrIncrement(k);
+        fMap.set(k, r);
+        fMap.incrementByAmount(k, 1f);
+        Assert.assertFalse(set.add(k));
+        set.set(k);
+        set.getOrAdd(k);
+      }
+    }
+    Assert.assertEquals(8, capacity(uMap));
+    Assert.assertEquals(8, capacity(iMap));
+    Assert.assertEquals(8, capacity(fMap));
+    Assert.assertEquals(8, capacity(set));
+  }
+
   private static void assertRejects(Runnable constructor) {
     try {
       constructor.run();

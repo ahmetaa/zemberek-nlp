@@ -55,8 +55,8 @@ abstract class HashBase<T> {
   }
 
   final boolean hasValidKey(int i) {
-    if(i>=keys.length) {
-        return false;
+    if (i >= keys.length) {
+      return false;
     }
     final T key = keys[i];
     return key != null && key != TOMB_STONE;
@@ -99,59 +99,95 @@ abstract class HashBase<T> {
     }
   }
 
-  protected int hash(T key) {
+  protected final int hash(T key) {
     final int h = key.hashCode() * 0x9E3779B9;
-    return (h ^ (h >> 16)) & 0x7fff_ffff;
+    return h ^ (h >>> 16);
   }
 
   /**
-   * locate operation does the following: - finds the slot - if there was a deleted key before
-   * (key[slot]==TOMB_STONE) and pointer is not set yet (pointer==-1) pointer is set to this slot
-   * index and index is incremented. This is necessary for the following problem. Suppose we add key
-   * "foo" first then key "bar" with key collision. first one is put to slotindex=1 and the other
-   * one is located to slot=2. Then we remove the key "foo". Now if we do not use the TOMB_STONE,
-   * and want to access the value of key "bar". We would get "2" because slot will be 1 and key does
-   * not exist there. that is why we use a TOMB_STONE object for marking deleted slots. So when
-   * getting a value we pass the deleted slots. And when we insert, we use the first deleted slot if
-   * any.
-   * <pre>
-   *    Key Val  Key Val  Key Val
-   *     0   0    0   0    0   0
-   *     foo 2    foo 2    TOMB_STONE  2
-   *     0   0    bar 3    bar 3
-   *     0   0    0   0    0   0
-   * </pre>
-   * - if there was no deleted key in that slot, check the value. if value is null then we can put
-   * our key here. However, we cannot return the slot value immediately. if pointer value is set, we
-   * use it as the vacant index. we do not use the slot or the pointer value itself. we use negative
-   * of it, pointing the key does not exist in this list. Also we return -slot-1 or -pointer-1 to
-   * avoid the 0 index problem.
+   * Inserts {@code key} into a freshly allocated table that contains no duplicates or tombstones.
    */
-  protected int locate(T key) {
+  final int insertFreshKey(T key) {
     int slot = hash(key) & modulo;
+    while (keys[slot] != null) {
+      slot = (slot + 1) & modulo;
+    }
+    keys[slot] = key;
+    return slot;
+  }
+
+  /**
+   * Claims a vacant or tombstoned slot for a newly inserted {@code key}, expanding first only when
+   * {@code keyCount + removeCount >= threshold}.
+   */
+  final int claimSlot(T key, int locateResult) {
+    if (keyCount + removeCount >= threshold) {
+      expand();
+      locateResult = locate(key);
+    }
+    int slot = -locateResult - 1;
+    if (keys[slot] == TOMB_STONE) {
+      removeCount--;
+    }
+    keys[slot] = key;
+    keyCount++;
+    return slot;
+  }
+
+  abstract void expand();
+
+  /**
+   * Fast read-only probe for {@code key}. Returns its slot index when present, or {@code -1} when
+   * absent, without tracking tombstone insertion slots.
+   */
+  final int findSlot(T key) {
+    final T[] tab = keys;
+    final int mask = modulo;
+    int slot = hash(key) & mask;
+    while (true) {
+      final T t = tab[slot];
+      if (t == null) {
+        return -1;
+      }
+      if (t == key || (t != TOMB_STONE && t.equals(key))) {
+        return slot;
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  /**
+   * Probes for {@code key}. Returns its non-negative slot index when present, or {@code -slot - 1}
+   * pointing to the first tombstone (or terminating {@code null} slot) where {@code key} should be
+   * inserted.
+   */
+  protected final int locate(T key) {
+    final T[] tab = keys;
+    final int mask = modulo;
+    int slot = hash(key) & mask;
     int pointer = -1;
     while (true) {
-      final T t = keys[slot];
+      final T t = tab[slot];
       if (t == null) {
         return pointer < 0 ? (-slot - 1) : (-pointer - 1);
       }
-      if (t == TOMB_STONE) {
-        if (pointer < 0) {
-          pointer = slot; // marking the first deleted slot.
-        }
-        slot = (slot + 1) & modulo;
-        continue;
-      }
-      if (t.equals(key)) {
+      if (t == key) {
         return slot;
       }
-      slot = (slot + 1) & modulo;
+      if (t == TOMB_STONE) {
+        if (pointer < 0) {
+          pointer = slot;
+        }
+      } else if (t.equals(key)) {
+        return slot;
+      }
+      slot = (slot + 1) & mask;
     }
   }
 
   public boolean contains(T key) {
     checkKey(key);
-    return locate(key) >= 0;
+    return findSlot(key) >= 0;
   }
 
   public T remove(T key) {
@@ -173,11 +209,8 @@ abstract class HashBase<T> {
    */
   public T lookup(T key) {
     checkKey(key);
-    int k = locate(key);
-    if (k < 0) {
-      return null;
-    }
-    return keys[k];
+    int k = findSlot(key);
+    return k >= 0 ? keys[k] : null;
   }
 
 
