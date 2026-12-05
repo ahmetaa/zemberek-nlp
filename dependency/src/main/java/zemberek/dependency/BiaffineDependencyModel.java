@@ -9,10 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.zip.GZIPInputStream;
+import zemberek.core.collections.IntIntMap;
+import zemberek.core.collections.UIntValueMap;
 import zemberek.core.math.QuantizedMatrix;
 import zemberek.core.turkish.Turkish;
 import zemberek.morphology.analysis.format.ConlluSentence;
@@ -119,11 +119,11 @@ public final class BiaffineDependencyModel {
   final String[] featVocab;
   final String[] labelVocab;
 
-  private final Map<String, Integer> lemmaToId;
-  private final Map<Integer, Integer> charToId;
-  private final Map<String, Integer> uposToId;
-  private final Map<String, Integer> xposToId;
-  private final Map<String, Integer> featToId;
+  private final UIntValueMap<String> lemmaToId;
+  private final IntIntMap charToId;
+  private final UIntValueMap<String> uposToId;
+  private final UIntValueMap<String> xposToId;
+  private final UIntValueMap<String> featToId;
   private final int rootLabelIndex;
 
   // Embeddings & CharCNN
@@ -230,7 +230,7 @@ public final class BiaffineDependencyModel {
     this.uposToId = buildVocabMap(uposVocab);
     this.xposToId = buildVocabMap(xposVocab);
     this.featToId = buildVocabMap(featVocab);
-    this.charToId = new HashMap<>(charVocab.length * 2);
+    this.charToId = new IntIntMap(charVocab.length * 2);
     for (int i = CHAR_UNK_ID + 1; i < charVocab.length; i++) {
       if (!charVocab[i].isEmpty()) {
         this.charToId.put(charVocab[i].codePointAt(0), i);
@@ -427,15 +427,15 @@ public final class BiaffineDependencyModel {
 
       // Lemma embedding (Turkish lowercase)
       String normLemma = tok.lemma().toLowerCase(Turkish.LOCALE);
-      int lemmaId = lemmaToId.getOrDefault(normLemma, UNK_ID);
+      int lemmaId = lookupId(lemmaToId, normLemma);
       lemmaEmb.rowToFloat(lemmaId, raw, 0);
 
       // Character CNN over surface form
       encodeCharCnn(tok.form(), raw, offChar, sc);
 
       // UPOS & XPOS embeddings
-      int uposId = uposToId.getOrDefault(tok.upos(), UNK_ID);
-      int xposId = xposToId.getOrDefault(tok.xpos(), UNK_ID);
+      int uposId = lookupId(uposToId, tok.upos());
+      int xposId = lookupId(xposToId, tok.xpos());
       uposEmb.rowToFloat(uposId, raw, offUpos);
       xposEmb.rowToFloat(xposId, raw, offXpos);
 
@@ -443,8 +443,8 @@ public final class BiaffineDependencyModel {
       List<String> featPairs = tok.featPairs();
       int matchedFeats = 0;
       for (String fp : featPairs) {
-        Integer fid = featToId.get(fp);
-        if (fid != null) {
+        int fid = fp != null ? featToId.get(fp) : -1;
+        if (fid >= 0) {
           featEmb.addRowToFloat(fid, raw, offFeat);
           matchedFeats++;
         }
@@ -470,7 +470,8 @@ public final class BiaffineDependencyModel {
     int cpCount = 0;
     for (int idx = 0; idx < form.length() && cpCount < MAX_WORD_CHARS; ) {
       int cp = form.codePointAt(idx);
-      charIds[len++] = charToId.getOrDefault(cp, CHAR_UNK_ID);
+      int cid = charToId.get(cp);
+      charIds[len++] = cid != IntIntMap.NO_RESULT ? cid : CHAR_UNK_ID;
       idx += Character.charCount(cp);
       cpCount++;
     }
@@ -581,10 +582,17 @@ public final class BiaffineDependencyModel {
     }
   }
 
-  private static Map<String, Integer> buildVocabMap(String[] vocab) {
-    Map<String, Integer> map = new HashMap<>(vocab.length * 2);
+  private static int lookupId(UIntValueMap<String> map, String key) {
+    int id = key != null ? map.get(key) : -1;
+    return id >= 0 ? id : UNK_ID;
+  }
+
+  private static UIntValueMap<String> buildVocabMap(String[] vocab) {
+    UIntValueMap<String> map = new UIntValueMap<>(vocab.length * 2);
     for (int i = 0; i < vocab.length; i++) {
-      map.putIfAbsent(vocab[i], i);
+      if (!map.contains(vocab[i])) {
+        map.put(vocab[i], i);
+      }
     }
     return map;
   }
