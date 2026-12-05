@@ -61,7 +61,7 @@ public class TurkicLetter {
   }
 
   public boolean isConsonant() {
-    return !vowel;
+    return !vowel && this != UNDEFINED && charValue != 0;
   }
 
   public boolean isFrontal() {

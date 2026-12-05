@@ -54,7 +54,7 @@ public class TurkishAlphabet {
 
 
   private String foreignDiacritics = "ÀÁÂÃÄÅÈÉÊËÌÍÎÏÑÒÓÔÕÙÚÛàáâãäåèéêëìíîïñòóôõùúû";
-  private String diacriticsToTurkish = "AAAAAAEEEEIIIINOOOOUUUaaaaaaeeeeiiiinoooouuu";
+  private String diacriticsToTurkish = "AAAAAAEEEEİİİİNOOOOUUUaaaaaaeeeeiiiinoooouuu";
   private IntIntMap foreignDiacriticsMap = new IntIntMap();
   private FixedBitVector foreignDiacriticsLookup = TextUtil.generateBitLookup(foreignDiacritics);
 
@@ -467,7 +467,7 @@ public class TurkishAlphabet {
    */
   public boolean checkVowelHarmonyA(CharSequence source, CharSequence target) {
     TurkicLetter sourceLastVowel = getLastVowel(source);
-    TurkicLetter targetFirstVowel = getLastVowel(target);
+    TurkicLetter targetFirstVowel = getFirstVowel(target);
     return checkVowelHarmonyA(sourceLastVowel, targetFirstVowel);
   }
 
@@ -482,7 +482,7 @@ public class TurkishAlphabet {
    */
   public boolean checkVowelHarmonyI(CharSequence source, CharSequence target) {
     TurkicLetter sourceLastVowel = getLastVowel(source);
-    TurkicLetter targetFirstVowel = getLastVowel(target);
+    TurkicLetter targetFirstVowel = getFirstVowel(target);
     return checkVowelHarmonyI(sourceLastVowel, targetFirstVowel);
   }
 
