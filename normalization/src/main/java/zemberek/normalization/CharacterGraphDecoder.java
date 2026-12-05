@@ -4,14 +4,14 @@ import static java.util.Map.entry;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import zemberek.core.ScoredItem;
 import zemberek.core.collections.FloatValueMap;
 import zemberek.core.collections.IntMap;
+import zemberek.core.collections.LookupSet;
+import zemberek.core.collections.UIntMap;
 import zemberek.core.turkish.Turkish;
 import zemberek.core.turkish.TurkishAlphabet;
 
@@ -48,11 +48,13 @@ public class CharacterGraphDecoder {
   public final float maxPenalty;
   public final boolean checkNearKeySubstitution;
   public Map<Character, String> nearKeyMap = Map.of();
+  private final UIntMap<String> nearKeyLookup;
   private CharacterGraph graph = new CharacterGraph();
 
   public CharacterGraphDecoder(float maxPenalty) {
     this.maxPenalty = maxPenalty;
     this.checkNearKeySubstitution = false;
+    this.nearKeyLookup = null;
   }
 
   public CharacterGraphDecoder() {
@@ -63,11 +65,19 @@ public class CharacterGraphDecoder {
     this.graph = graph;
     this.maxPenalty = 1;
     this.checkNearKeySubstitution = false;
+    this.nearKeyLookup = null;
   }
 
   public CharacterGraphDecoder(float maxPenalty, Map<Character, String> nearKeyMap) {
     this.maxPenalty = maxPenalty;
     this.nearKeyMap = Collections.unmodifiableMap(nearKeyMap);
+    UIntMap<String> lookup = new UIntMap<>(Math.max(8, nearKeyMap.size() * 2));
+    for (Map.Entry<Character, String> entry : nearKeyMap.entrySet()) {
+      if (entry.getKey() != null && entry.getValue() != null) {
+        lookup.put(entry.getKey(), entry.getValue());
+      }
+    }
+    this.nearKeyLookup = lookup;
     this.checkNearKeySubstitution = true;
   }
 
@@ -357,19 +367,19 @@ public class CharacterGraphDecoder {
 
     FloatValueMap<String> decode(String input) {
       Hypothesis rootHyp = new Hypothesis(null, graph.getRoot(), 0, Operation.N_A, null, null);
-      Set<Hypothesis> current = expand(rootHyp, input);
-      while (!current.isEmpty()) {
-        Set<Hypothesis> next = new HashSet<>();
+      LookupSet<Hypothesis> current = new LookupSet<>(16);
+      expand(rootHyp, input, current);
+      while (current.size() > 0) {
+        LookupSet<Hypothesis> next = new LookupSet<>(Math.max(16, current.size() * 2));
         for (Hypothesis hypothesis : current) {
-          next.addAll(expand(hypothesis, input));
+          expand(hypothesis, input, next);
         }
         current = next;
       }
       return finished;
     }
 
-    private Set<Hypothesis> expand(Hypothesis hypothesis, String input) {
-      Set<Hypothesis> next = new HashSet<>();
+    private void expand(Hypothesis hypothesis, String input, LookupSet<Hypothesis> next) {
       int nextIndex = hypothesis.charIndex + 1;
       boolean inBounds = nextIndex < input.length();
       boolean atInputEnd = nextIndex == input.length() - 1;
@@ -381,7 +391,7 @@ public class CharacterGraphDecoder {
       }
 
       if (hypothesis.penalty >= maxPenalty) {
-        return next;
+        return;
       }
 
       Iterable<Node> allChildNodes = hypothesis.node.hasEpsilonConnection()
@@ -393,7 +403,7 @@ public class CharacterGraphDecoder {
       }
 
       if (hypothesis.penalty + DELETION_PENALTY > maxPenalty) {
-        return next;
+        return;
       }
 
       if (inBounds) {
@@ -410,11 +420,10 @@ public class CharacterGraphDecoder {
       if (inBounds) {
         expandTranspositions(hypothesis, input, nextIndex, next);
       }
-      return next;
     }
 
     private void expandExactMatches(
-        Hypothesis hypothesis, char nextChar, boolean atInputEnd, Set<Hypothesis> next) {
+        Hypothesis hypothesis, char nextChar, boolean atInputEnd, LookupSet<Hypothesis> next) {
       for (Node child : hypothesis.node.getMatchingChildren(nextChar, matcher)) {
         Hypothesis h = hypothesis.getNewMoveForward(child, 0, Operation.NO_ERROR);
         h.setWord(child);
@@ -430,7 +439,7 @@ public class CharacterGraphDecoder {
         Iterable<Node> allChildNodes,
         char nextChar,
         boolean atInputEnd,
-        Set<Hypothesis> next) {
+        LookupSet<Hypothesis> next) {
       for (Node child : allChildNodes) {
         float penalty = substitutionPenalty(child.chr, nextChar);
         if (penalty <= 0 || hypothesis.penalty + penalty > maxPenalty) {
@@ -455,14 +464,14 @@ public class CharacterGraphDecoder {
       if (candidateChar == inputChar) {
         return 0;
       }
-      String nearChars = nearKeyMap.get(candidateChar);
+      String nearChars = nearKeyLookup.get(candidateChar);
       return (nearChars != null && nearChars.indexOf(inputChar) >= 0)
           ? NEAR_KEY_SUBSTITUTION_PENALTY
           : SUBSTITUTION_PENALTY;
     }
 
     private void expandTranspositions(
-        Hypothesis hypothesis, String input, int nextIndex, Set<Hypothesis> next) {
+        Hypothesis hypothesis, String input, int nextIndex, LookupSet<Hypothesis> next) {
       if (input.length() <= 2 || nextIndex >= input.length() - 1) {
         return;
       }

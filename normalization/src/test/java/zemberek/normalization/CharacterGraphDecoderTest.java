@@ -197,7 +197,24 @@ public class CharacterGraphDecoderTest {
     FloatValueMap<String> res2 = spellChecker.decode("ylma");
     Assert.assertTrue(res2.contains("elma"));
     Assert.assertTrue(res1.get("elma") < res2.get("elma"));
+  }
 
+  @Test
+  public void nearKeyCheckTurkishNonAscii() {
+    CharacterGraphDecoder spellChecker = new CharacterGraphDecoder(
+        1,
+        CharacterGraphDecoder.TURKISH_Q_NEAR_KEY_MAP);
+    spellChecker.addWords("çay", "dağ", "kuş");
+
+    // 'ö' is near 'ç' on Turkish Q keyboard (0.5 penalty vs 1.0 for distant 'k').
+    FloatValueMap<String> nearC = spellChecker.decode("öay");
+    FloatValueMap<String> farC = spellChecker.decode("kay");
+    Assert.assertEquals(0.5f, nearC.get("çay"), 0.0001f);
+    Assert.assertEquals(1.0f, farC.get("çay"), 0.0001f);
+
+    // 'ü' is near 'ğ', and 'l' is near 'ş'.
+    Assert.assertEquals(0.5f, spellChecker.decode("daü").get("dağ"), 0.0001f);
+    Assert.assertEquals(0.5f, spellChecker.decode("kul").get("kuş"), 0.0001f);
   }
 
   Set<String> randomDelete(String input, int d) {
