@@ -19,13 +19,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
-from transformers import AutoModelForTokenClassification, AutoTokenizer, get_cosine_schedule_with_warmup
 
 from model_zner import compute_strict_f1
 
@@ -246,7 +246,24 @@ def predict_hf_teacher(
     return all_tags, all_confs
 
 
+def _make_cosine_warmup_scheduler(
+    optimizer: torch.optim.Optimizer, warmup_steps: int, total_steps: int
+) -> torch.optim.lr_scheduler.LambdaLR:
+    total = max(1, total_steps)
+    warmup = max(0, min(warmup_steps, total))
+
+    def lr_lambda(step: int) -> float:
+        if warmup > 0 and step < warmup:
+            return float(step) / float(warmup)
+        progress = float(step - warmup) / float(max(1, total - warmup))
+        return max(0.0, 0.5 * (1.0 + math.cos(math.pi * min(1.0, progress))))
+
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+
 def train_hf_teacher(args: argparse.Namespace, device: torch.device):
+    from transformers import AutoModelForTokenClassification, AutoTokenizer
+
     train_recs = load_jsonl(Path(args.train))
     dev_recs = load_jsonl(Path(args.dev))
 
@@ -276,8 +293,8 @@ def train_hf_teacher(args: argparse.Namespace, device: torch.device):
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     total_steps = len(train_loader) * args.epochs
-    scheduler = get_cosine_schedule_with_warmup(
-        optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps
+    scheduler = _make_cosine_warmup_scheduler(
+        optimizer, warmup_steps=int(0.1 * total_steps), total_steps=total_steps
     )
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
 
@@ -454,6 +471,8 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if args.pretrained_teacher:
+        from transformers import AutoModelForTokenClassification, AutoTokenizer
+
         print(f"Loading pretrained HF NER teacher: {args.pretrained_teacher}")
         tokenizer = AutoTokenizer.from_pretrained(args.pretrained_teacher)
         model = AutoModelForTokenClassification.from_pretrained(args.pretrained_teacher).to(device)
