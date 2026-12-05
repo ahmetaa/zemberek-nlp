@@ -62,4 +62,16 @@ public class TextUtilTest {
           expected, TextUtil.normalizeApostrophes(s));
     }
   }
+
+  @Test
+  public void htmlAmpersandEntityConversionAndCleaningTest() {
+    Assert.assertEquals(
+        "Ar&Ge, A & B, \"test\", 'tek', şğ",
+        TextUtil.convertAmpersandStrings(
+            "Ar&amp;Ge, A &#38; B, &quot;test&quot;, &apos;tek&apos;, &#351;&#287;"));
+
+    Assert.assertEquals(
+        "Ar&Ge ve A & B ",
+        TextUtil.cleanAllHtmlRelated("<p>Ar&amp;Ge <b>ve</b> A &amp; B &foo;</p>"));
+  }
 }
