@@ -93,3 +93,28 @@ A complete reproducible training, teacher-student distillation (Milliyet BERTurk
 - **Teacher Distillation (Python):** [`train_ner_teacher_distill.py`](../experiment/scripts/ner/train_ner_teacher_distill.py)
 - **Student Trainer (Python):** [`train_ner_student.py`](../experiment/scripts/ner/train_ner_student.py)
 - **Pure-Java Evaluator & Parity Check:** [`EvaluateNerModel.java`](../experiment/src/main/java/zemberek/ner/EvaluateNerModel.java)
+
+### Custom Tagsets (e.g. `gliner_7type`) & Running Multiple Models Together
+
+The `ZNER` v1 binary format is **tagset-agnostic**: each model stores its own `tagVocab` (`BIOES` or `BIO`), and [`BioesViterbiCrf`](src/main/java/zemberek/ner/BioesViterbiCrf.java) dynamically builds the transition mask at load time. A 7-type model trained with the Colab `gliner_7type` recipe (`PER`, `ORG`, `LOC`, `EVENT`, `PRODUCT`, `WORK_OF_ART`, `MISC`) loads with zero Java code changes and combines with [`StructuredEntityDetector`](src/main/java/zemberek/ner/StructuredEntityDetector.java) for **13 total entity types**.
+
+Multiple [`TurkishNer`](src/main/java/zemberek/ner/TurkishNer.java) instances are immutable, thread-safe, and share a single `TurkishMorphology` instance, so 3-type and 7-type (or domain-specific) models can coexist in the same JVM:
+
+```java
+TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+TurkishNer newsNer = TurkishNer.createWithDefaults(morphology);
+TurkishNer extendedNer = TurkishNer.fromModelFile(
+    morphology, Paths.get("ner_tr_7type_medium_int8.bin.gz"));
+```
+
+---
+
+## References
+
+- **IDCNN-CRF Architecture:** Emma Strubell, Patrick Verga, David Belanger, and Andrew McCallum. *Fast and Accurate Entity Recognition with Iterated Dilated Convolutions.* EMNLP 2017. https://aclanthology.org/D17-1283/
+- **Neural CharCNN + CRF Sequence Labeling:** Xuezhe Ma and Eduard Hovy. *End-to-end Sequence Labeling via Bi-directional LSTM-CNNs-CRF.* ACL 2016. https://aclanthology.org/P16-1101/ · Guillaume Lample, Miguel Ballesteros, Sandeep Subramanian, Kazuya Kawakami, and Chris Dyer. *Neural Architectures for Named Entity Recognition.* NAACL 2016. https://aclanthology.org/N16-1030/
+- **BIOES Tagging Scheme:** Lev Ratinov and Dan Roth. *Design Challenges and Misconceptions in Named Entity Recognition.* CoNLL 2009. https://aclanthology.org/W09-1119/
+- **Knowledge Distillation:** Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. *Distilling the Knowledge in a Neural Network.* 2015. https://arxiv.org/abs/1503.02531
+- **Turkish NER & Morphology:** Gökhan Tür, Dilek Hakkani-Tür, and Kemal Oflazer. *A Statistical Information Extraction System for Turkish.* Natural Language Engineering, 2003. · Reyyan Yeniterzi. *Exploiting Morphology in Turkish Named Entity Recognition System.* ACL Student Session 2011. https://aclanthology.org/P11-3019/ · Gökhan Akın Şeker and Gülşen Eryiğit. *Initial Explorations on Using CRFs for Turkish Named Entity Recognition.* COLING 2012. https://aclanthology.org/C12-1150/
+- **Teacher Models:** Stefan Schweter. *BERTurk — BERT models for Turkish.* 2020. (`dbmdz/bert-base-turkish-cased`, fine-tuned NER teacher `savasy/bert-base-turkish-ner-cased`) · Urchade Zaratiana, Nadi Tomeh, Pierre Holat, and Thierry Charnois. *GLiNER: Generalist Model for Named Entity Recognition using Bidirectional Transformer.* NAACL 2024. https://aclanthology.org/2024.naacl-long.300/ (`urchade/gliner_multi-v2.1`)
+
