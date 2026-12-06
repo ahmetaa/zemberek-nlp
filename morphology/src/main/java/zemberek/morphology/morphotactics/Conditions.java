@@ -6,8 +6,9 @@ import static zemberek.morphology.morphotactics.Operator.OR;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
-import zemberek.core.collections.LookupSet;
+import java.util.Set;
 import zemberek.core.turkish.PhoneticAttribute;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.RootAttribute;
@@ -16,16 +17,6 @@ import zemberek.morphology.analysis.SearchPath;
 import zemberek.morphology.lexicon.DictionaryItem;
 
 class Conditions {
-
-  private static <T> LookupSet<T> toLookupSet(T[] elements) {
-    LookupSet<T> set = new LookupSet<>(Math.max(4, elements.length * 2));
-    for (T element : elements) {
-      if (element != null) {
-        set.add(element);
-      }
-    }
-    return set;
-  }
 
   public static final Condition HAS_TAIL = new HasTail();
   public static final Condition HAS_NO_TAIL = new HasNoTail();
@@ -271,41 +262,39 @@ class Conditions {
 
   private static class DictionaryItemIsAny extends AbstractCondition {
 
-    private final LookupSet<DictionaryItem> items;
+    Set<DictionaryItem> items;
 
     DictionaryItemIsAny(DictionaryItem... items) {
-      this.items = toLookupSet(items);
+      this.items = new HashSet<>(Arrays.asList(items));
     }
 
     @Override
     public boolean accept(SearchPath visitor) {
-      DictionaryItem item = visitor.getDictionaryItem();
-      return item != null && items.contains(item);
+      return items.contains(visitor.getDictionaryItem());
     }
 
     @Override
     public String toString() {
-      return "DictionaryItemIsAny{" + items.getKeyList() + '}';
+      return "DictionaryItemIsAny{" + items + '}';
     }
   }
 
   private static class DictionaryItemIsNone extends AbstractCondition {
 
-    private final LookupSet<DictionaryItem> items;
+    Set<DictionaryItem> items;
 
     DictionaryItemIsNone(DictionaryItem... items) {
-      this.items = toLookupSet(items);
+      this.items = new HashSet<>(Arrays.asList(items));
     }
 
     @Override
     public boolean accept(SearchPath visitor) {
-      DictionaryItem item = visitor.getDictionaryItem();
-      return item == null || !items.contains(item);
+      return !items.contains(visitor.getDictionaryItem());
     }
 
     @Override
     public String toString() {
-      return "DictionaryItemIsNone{" + items.getKeyList() + '}';
+      return "DictionaryItemIsNone{" + items + '}';
     }
   }
 
@@ -645,10 +634,11 @@ class Conditions {
 
   public static class LastDerivationIsAny extends AbstractCondition {
 
-    private final LookupSet<MorphemeState> states;
+    Set<MorphemeState> states;
 
     LastDerivationIsAny(MorphemeState... states) {
-      this.states = toLookupSet(states);
+      this.states = new HashSet<>(states.length);
+      this.states.addAll(Arrays.asList(states));
     }
 
     @Override
@@ -663,7 +653,7 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "LastDerivationIsAny{" + states.getKeyList() + '}';
+      return "LastDerivationIsAny{" + states + '}';
     }
   }
 
@@ -672,10 +662,11 @@ class Conditions {
   // If previous group starts after a derivation, derivation MorphemeState is also checked.
   public static class CurrentGroupContainsAny extends AbstractCondition {
 
-    private final LookupSet<MorphemeState> states;
+    Set<MorphemeState> states;
 
     CurrentGroupContainsAny(MorphemeState... states) {
-      this.states = toLookupSet(states);
+      this.states = new HashSet<>(states.length);
+      this.states.addAll(Arrays.asList(states));
     }
 
     @Override
@@ -694,7 +685,7 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "CurrentGroupContainsAny{" + states.getKeyList() + '}';
+      return "CurrentGroupContainsAny{" + states + '}';
     }
   }
 
@@ -703,10 +694,11 @@ class Conditions {
   // TODO: this may have a bug. Add test
   public static class PreviousGroupContains extends AbstractCondition {
 
-    private final LookupSet<MorphemeState> states;
+    Set<MorphemeState> states;
 
     PreviousGroupContains(MorphemeState... states) {
-      this.states = toLookupSet(states);
+      this.states = new HashSet<>(states.length);
+      this.states.addAll(Arrays.asList(states));
     }
 
     @Override
@@ -734,7 +726,7 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "PreviousGroupContains{" + states.getKeyList() + '}';
+      return "PreviousGroupContains{" + states + '}';
     }
   }
 
@@ -742,10 +734,11 @@ class Conditions {
   // If previous group starts after a derivation, derivation MorphemeState is also checked.
   public static class PreviousGroupContainsMorpheme extends AbstractCondition {
 
-    private final LookupSet<Morpheme> morphemes;
+    Set<Morpheme> morphemes;
 
     PreviousGroupContainsMorpheme(Morpheme... morphemes) {
-      this.morphemes = toLookupSet(morphemes);
+      this.morphemes = new HashSet<>(morphemes.length);
+      this.morphemes.addAll(Arrays.asList(morphemes));
     }
 
     @Override
@@ -773,7 +766,7 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "PreviousGroupContainsMorpheme{" + morphemes.getKeyList() + '}';
+      return "PreviousGroupContainsMorpheme{" + morphemes + '}';
     }
   }
 
@@ -802,10 +795,11 @@ class Conditions {
 
   public static class ContainsMorpheme extends AbstractCondition {
 
-    private final LookupSet<Morpheme> morphemes;
+    Set<Morpheme> morphemes;
 
     ContainsMorpheme(Morpheme... morphemes) {
-      this.morphemes = toLookupSet(morphemes);
+      this.morphemes = new HashSet<>(morphemes.length);
+      this.morphemes.addAll(Arrays.asList(morphemes));
     }
 
     @Override
@@ -820,16 +814,17 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "ContainsMorpheme{" + morphemes.getKeyList() + '}';
+      return "ContainsMorpheme{" + morphemes + '}';
     }
   }
 
   public static class PreviousMorphemeIsAny extends AbstractCondition {
 
-    private final LookupSet<Morpheme> morphemes;
+    Set<Morpheme> morphemes;
 
     PreviousMorphemeIsAny(Morpheme... morphemes) {
-      this.morphemes = toLookupSet(morphemes);
+      this.morphemes = new HashSet<>(morphemes.length);
+      this.morphemes.addAll(Arrays.asList(morphemes));
     }
 
     @Override
@@ -840,17 +835,18 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "PreviousMorphemeIsAny{" + morphemes.getKeyList() + '}';
+      return "PreviousMorphemeIsAny{" + morphemes + '}';
     }
 
   }
 
   public static class CurrentMorphemeIsAny extends AbstractCondition {
 
-    private final LookupSet<Morpheme> morphemes;
+    Set<Morpheme> morphemes;
 
     CurrentMorphemeIsAny(Morpheme... morphemes) {
-      this.morphemes = toLookupSet(morphemes);
+      this.morphemes = new HashSet<>(morphemes.length);
+      this.morphemes.addAll(Arrays.asList(morphemes));
     }
 
     @Override
@@ -861,17 +857,18 @@ class Conditions {
 
     @Override
     public String toString() {
-      return "CurrentMorphemeIsAny{" + morphemes.getKeyList() + '}';
+      return "CurrentMorphemeIsAny{" + morphemes + '}';
     }
 
   }
 
   public static class PreviousStateIsAny extends AbstractCondition {
 
-    private final LookupSet<MorphemeState> states;
+    Set<MorphemeState> states;
 
     PreviousStateIsAny(MorphemeState... states) {
-      this.states = toLookupSet(states);
+      this.states = new HashSet<>(states.length);
+      this.states.addAll(Arrays.asList(states));
     }
 
     @Override

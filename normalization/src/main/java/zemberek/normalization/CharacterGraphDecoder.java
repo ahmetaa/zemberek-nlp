@@ -4,13 +4,14 @@ import static java.util.Map.entry;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import zemberek.core.ScoredItem;
 import zemberek.core.collections.FloatValueMap;
 import zemberek.core.collections.IntMap;
-import zemberek.core.collections.LookupSet;
 import zemberek.core.collections.UIntMap;
 import zemberek.core.turkish.Turkish;
 import zemberek.core.turkish.TurkishAlphabet;
@@ -367,10 +368,10 @@ public class CharacterGraphDecoder {
 
     FloatValueMap<String> decode(String input) {
       Hypothesis rootHyp = new Hypothesis(null, graph.getRoot(), 0, Operation.N_A, null, null);
-      LookupSet<Hypothesis> current = new LookupSet<>(16);
+      Set<Hypothesis> current = new HashSet<>(16);
       expand(rootHyp, input, current);
-      while (current.size() > 0) {
-        LookupSet<Hypothesis> next = new LookupSet<>(Math.max(16, current.size() * 2));
+      while (!current.isEmpty()) {
+        Set<Hypothesis> next = new HashSet<>(Math.max(16, current.size() * 2));
         for (Hypothesis hypothesis : current) {
           expand(hypothesis, input, next);
         }
@@ -379,7 +380,7 @@ public class CharacterGraphDecoder {
       return finished;
     }
 
-    private void expand(Hypothesis hypothesis, String input, LookupSet<Hypothesis> next) {
+    private void expand(Hypothesis hypothesis, String input, Set<Hypothesis> next) {
       int nextIndex = hypothesis.charIndex + 1;
       boolean inBounds = nextIndex < input.length();
       boolean atInputEnd = nextIndex == input.length() - 1;
@@ -423,7 +424,7 @@ public class CharacterGraphDecoder {
     }
 
     private void expandExactMatches(
-        Hypothesis hypothesis, char nextChar, boolean atInputEnd, LookupSet<Hypothesis> next) {
+        Hypothesis hypothesis, char nextChar, boolean atInputEnd, Set<Hypothesis> next) {
       for (Node child : hypothesis.node.getMatchingChildren(nextChar, matcher)) {
         Hypothesis h = hypothesis.getNewMoveForward(child, 0, Operation.NO_ERROR);
         h.setWord(child);
@@ -439,7 +440,7 @@ public class CharacterGraphDecoder {
         Iterable<Node> allChildNodes,
         char nextChar,
         boolean atInputEnd,
-        LookupSet<Hypothesis> next) {
+        Set<Hypothesis> next) {
       for (Node child : allChildNodes) {
         float penalty = substitutionPenalty(child.chr, nextChar);
         if (penalty <= 0 || hypothesis.penalty + penalty > maxPenalty) {
@@ -471,7 +472,7 @@ public class CharacterGraphDecoder {
     }
 
     private void expandTranspositions(
-        Hypothesis hypothesis, String input, int nextIndex, LookupSet<Hypothesis> next) {
+        Hypothesis hypothesis, String input, int nextIndex, Set<Hypothesis> next) {
       if (input.length() <= 2 || nextIndex >= input.length() - 1) {
         return;
       }
