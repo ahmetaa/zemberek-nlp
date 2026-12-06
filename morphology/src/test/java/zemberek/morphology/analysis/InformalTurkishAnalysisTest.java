@@ -326,4 +326,39 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
     t.expectFail("kavuruluyo");
   }
 
+  @Test
+  public void testDeYeInformalNegativeUnableAndOptative() {
+    AnalysisTester t = getTester("demek", "yemek");
+    t.expectSingle("demiycem", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectSingle("demicem", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectSingle("yemiycem", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectAny("demiycek", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A3sg"));
+    t.expectAny("yemiyceği", matchesTailLex("Verb + Neg_Informal + FutPart_Informal + Noun + A3sg + P3sg"));
+    t.expectSingle("diyemiycem", matchesTailLex("Verb + Able + Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectSingle("yiyemiycem", matchesTailLex("Verb + Able + Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectAny("diyemiycek", matchesTailLex("Verb + Able + Verb + Neg_Informal + Fut_Informal + A3sg"));
+    t.expectSingle("diyim", matchesTailLex("Verb + Opt_Informal + A1sg_Informal"));
+    t.expectSingle("yiyim", matchesTailLex("Verb + Opt_Informal + A1sg_Informal"));
+    t.expectFail("dimiycem", "yimiycem", "deyemiycem", "deyim");
+
+    TurkishMorphology morph = TurkishMorphology.builder()
+        .setLexicon("demek", "yemek")
+        .useInformalAnalysis()
+        .disableCache()
+        .build();
+    InformalAnalysisConverter converter = new InformalAnalysisConverter(morph.getWordGenerator());
+    String[][] pairs = {
+        {"demiycem", "demeyeceğim"},
+        {"yemiycem", "yemeyeceğim"},
+        {"diyemiycem", "diyemeyeceğim"},
+        {"yiyemiycem", "yiyemeyeceğim"},
+        {"diyim", "diyeyim"},
+        {"yiyim", "yiyeyim"},
+    };
+    for (String[] pair : pairs) {
+      SingleAnalysis a = morph.analyze(pair[0]).getAnalysisResults().get(0);
+      Assert.assertEquals(pair[1], converter.convert(pair[0], a).surface);
+    }
+  }
+
 }

@@ -255,13 +255,17 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
         .add(vFutPart_S_Inf, "ycA~k")
         .add(vFutPart_S_Inf, "ycA!ğ");
 
+    RootSurfaceIsAny deYeCondition = new RootSurfaceIsAny("de", "ye");
     s.vDeYeRoot_S
+        .add(vNeg_S_Inf, "mi", deYeCondition)
+        .addEmpty(vOpt_S_Empty_Inf, diYiCondition)
         .add(vFut_S_Inf, "yce~k", diYiCondition)
         .add(vFut_S_Inf, "yce!ğ", diYiCondition)
         .add(vFut_S_Inf2, "yce", diYiCondition)
         .add(vFut_S_Inf2, "yece", diYiCondition)
         .add(vFutPart_S_Inf, "yce~k", diYiCondition)
         .add(vFutPart_S_Inf, "yce!ğ", diYiCondition);
+    s.vAbleNegDerivRoot_S.add(vNeg_S_Inf, "mI");
 
     vFutPart_S_Inf.addEmpty(s.noun_S, Conditions.HAS_TAIL);
     vFutPart_S_Inf.addEmpty(adjAfterVerb_S_Inf);
