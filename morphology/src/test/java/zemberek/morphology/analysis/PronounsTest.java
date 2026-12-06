@@ -524,6 +524,14 @@ public class PronounsTest extends AnalyzerTestBase {
     tester.expectAny("nereler", matchesTailLex("Pron + A3pl"));
     tester.expectAny("nereyi", matchesTailLex("Pron + A3sg + Acc"));
     tester.expectAny("nereli", matchesTailLex("Pron + A3sg + With + Adj"));
+    tester.expectFail("neresili", "nerelerli", "neresisiz");
+
+    AnalysisTester pronDeriv = getTester(
+        "bu [P:Pron,Demons]", "o [P:Pron,Pers]", "ben [P:Pron,Pers]", "ne [P:Pron,Ques]");
+    pronDeriv.expectAny("bensiz", matchesTailLex("Pron + A1sg + Without + Adj"));
+    pronDeriv.expectAny("onlarsız", matchesTailLex("Pron + A3pl + Without + Adj"));
+    pronDeriv.expectAny("bunlarsız", matchesTailLex("Pron + A3pl + Without + Adj"));
+    pronDeriv.expectFail("bunlarlı", "onlarlı", "neyimli", "neyimsiz", "benimkili");
   }
 
   @Test

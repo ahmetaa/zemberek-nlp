@@ -280,12 +280,18 @@ final class PronounMorphotactics {
         .add(s.pEqu_ST, "+ncA", hepsiCnd)
         .add(s.pIns_ST, "+ylA", hepsiCnd);
 
-    s.pNom_ST.add(s.with_S, "+nlI", rootIsAny(bu, su, o_demons, ben, sen, o, biz, siz));
-    s.pNom_ST.add(s.with_S, "lI", rootIsAny(nere));
-    s.pNom_ST.add(s.with_S, "+ylI", rootIsAny(ne));
+    Condition barePronoun = Conditions.HAS_NO_SURFACE;
+    Condition bareOrPluralThird = barePronoun.or(
+        Conditions.HAS_NO_DERIVATION
+            .and(new Conditions.PreviousStateIs(s.pPnon_S))
+            .and(rootIsAny(bu, su, o_demons, o)));
+    s.pNom_ST.add(s.with_S, "+nlI",
+        barePronoun.and(rootIsAny(bu, su, o_demons, ben, sen, o, biz, siz)));
+    s.pNom_ST.add(s.with_S, "lI", barePronoun.and(rootIsAny(nere)));
+    s.pNom_ST.add(s.with_S, "+ylI", barePronoun.and(rootIsAny(ne)));
     s.pNom_ST.add(s.without_S, "+nsIz",
-        rootIsAny(nere, bu, su, o_demons, ben, sen, o, biz, siz));
-    s.pNom_ST.add(s.without_S, "+ysIz", rootIsAny(ne));
+        bareOrPluralThird.and(rootIsAny(nere, bu, su, o_demons, ben, sen, o, biz, siz)));
+    s.pNom_ST.add(s.without_S, "+ysIz", barePronoun.and(rootIsAny(ne)));
     s.pGen_ST.add(s.relToPron_S, "ki",
         rootIsAny(nere, bu, su, o_demons, ne, ben, sen, o, biz, siz, kim, kendi));
 

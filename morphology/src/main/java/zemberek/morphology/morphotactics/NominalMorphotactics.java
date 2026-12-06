@@ -271,7 +271,8 @@ final class NominalMorphotactics {
 
     Condition time2 = Conditions.rootIsAny(dun, gun, bugun);
     s.nom_ST.add(s.rel_S, "ki", time.andNot(time2));
-    s.nom_ST.add(s.rel_S, "ki", Conditions.rootIsAny(ileri, geri, ote, beri));
+    s.nom_ST.add(s.rel_S, "ki",
+        Conditions.HAS_NO_SURFACE.and(Conditions.rootIsAny(ileri, geri, ote, beri)));
     s.nom_ST.add(s.rel_S, "kü", time2.and(time));
 
     // After Genitive suffix, Rel suffix makes a Pronoun derivation.

@@ -155,7 +155,10 @@ public class NounDerivationTest extends AnalyzerTestBase {
     tester.expectFail(
         "dünki",
         "akşamkü",
-        "akşamkı"
+        "akşamkı",
+        "ilerilerki",
+        "ilerisiki",
+        "ilerilikki"
     );
   }
 
