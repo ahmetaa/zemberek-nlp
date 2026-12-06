@@ -76,13 +76,13 @@ final class VerbMorphotactics {
     s.vReflex_S.addEmpty(s.verbRoot_S);
 
     // Passive ("In", "InIl", "+nIl")
-    s.verbRoot_S.add(s.vPass_S, "In", has(RootAttribute.Passive_In)
-        .andNot(new ContainsMorpheme(pass)));
-    s.verbRoot_S.add(s.vPass_S, "InIl", has(RootAttribute.Passive_In)
-        .andNot(new ContainsMorpheme(pass)));
+    Condition afterCaus = new PreviousStateIsAny(s.vCausT_S, s.vCausTır_S);
+    Condition canPass = new ContainsMorpheme(pass).not().andNot(lastDerivationIs(s.vAble_S));
+    Condition passiveInCond = has(RootAttribute.Passive_In).and(canPass).andNot(afterCaus);
+    s.verbRoot_S.add(s.vPass_S, "In", passiveInCond);
+    s.verbRoot_S.add(s.vPass_S, "InIl", passiveInCond);
     s.verbRoot_S.add(s.vPass_S, "+nIl",
-        new PreviousStateIsAny(s.vCausT_S, s.vCausTır_S)
-            .or(notHave(RootAttribute.Passive_In).andNot(new ContainsMorpheme(pass))));
+        afterCaus.or(notHave(RootAttribute.Passive_In)).and(canPass));
     s.vPass_S.addEmpty(s.verbRoot_S);
 
     // Positive Ability.

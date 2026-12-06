@@ -355,4 +355,26 @@ public class VerbDerivationTest extends AnalyzerTestBase {
 
   }
 
+  @Test
+  public void passiveBlockedAfterCausativeAndAbility() {
+    AnalysisTester t = getTester("okumak", "başlamak", "almak [A:Aorist_I]", "yapmak");
+    t.expectSingle("okutul", matchesTailLex("Verb + Caus + Verb + Pass + Verb + Imp + A2sg"));
+    t.expectSingle("okutun", matchesTailLex("Verb + Caus + Verb + Imp + A2pl"));
+    t.expectSingle("başlatın", matchesTailLex("Verb + Caus + Verb + Imp + A2pl"));
+    t.expectSingle("aldırın", matchesTailLex("Verb + Caus + Verb + Imp + A2pl"));
+    t.expectAny("okunabilir", matchesTailLex("Verb + Pass + Verb + Able + Verb + Aor + A3sg"));
+    t.expectAny("yapılabilir", matchesTailLex("Verb + Pass + Verb + Able + Verb + Aor + A3sg"));
+    t.expectAny("okutulabilir",
+        matchesTailLex("Verb + Caus + Verb + Pass + Verb + Able + Verb + Aor + A3sg"));
+    t.expectFail(
+        "okutunmak",
+        "okutunulmak",
+        "başlatınmak",
+        "aldırınmak",
+        "okuyabilinmek",
+        "okuyabilinilmek",
+        "yapabililmek",
+        "okutabililmek");
+  }
+
 }
