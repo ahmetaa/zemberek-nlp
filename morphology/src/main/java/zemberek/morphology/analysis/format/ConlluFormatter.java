@@ -356,12 +356,12 @@ public final class ConlluFormatter implements AnalysisFormatter {
   private static int findSecondaryCopulaIndex(List<MorphemeData> mds) {
     boolean seenPrimary = false;
     for (int i = 0; i < mds.size(); i++) {
-      String id = mds.get(i).morpheme.id;
+      String id = UdFeatureMapper.canonical(mds.get(i).morpheme).id;
       if (!seenPrimary) {
         seenPrimary = PRIMARY_VERB_TAM_IDS.contains(id);
       } else if (SECONDARY_COPULA_TAM_IDS.contains(id)) {
         for (int j = i + 1; j < mds.size(); j++) {
-          String nextId = mds.get(j).morpheme.id;
+          String nextId = UdFeatureMapper.canonical(mds.get(j).morpheme).id;
           if ("While".equals(nextId) || "AsIf".equals(nextId)) {
             return -1;
           }

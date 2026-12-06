@@ -2,6 +2,7 @@ package zemberek.morphology.analysis.format;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.morphology.analysis.AnalysisFormatter;
@@ -145,10 +146,10 @@ public final class SegmentedSurfaceFormatter implements AnalysisFormatter {
 
     for (int i = 1; i < mds.size(); i++) {
       MorphemeData md = mds.get(i);
-      Morpheme m = md.morpheme;
+      Morpheme m = UdFeatureMapper.canonical(md.morpheme);
       if (!md.surface.isEmpty()) {
         surfSegments.add(md.surface);
-        glossSegments.add(LEIPZIG_GLOSS.getOrDefault(m, m.id.toUpperCase()));
+        glossSegments.add(LEIPZIG_GLOSS.getOrDefault(m, m.id.toUpperCase(Locale.ROOT)));
       } else if (m != TurkishMorphotactics.a3sg
           && m != TurkishMorphotactics.pres
           && m != TurkishMorphotactics.zero

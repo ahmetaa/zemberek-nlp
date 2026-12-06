@@ -65,6 +65,10 @@ final class UdFeatureMapper {
     return s.replace("[", "").replace("]", "").toLowerCase(Locale.ROOT);
   }
 
+  static Morpheme canonical(Morpheme m) {
+    return (m != null && m.informal && m.mappedMorpheme != null) ? m.mappedMorpheme : m;
+  }
+
   private UdFeatureMapper() {}
 
   static ProjectedToken projectUnknown(String surface) {
@@ -193,7 +197,7 @@ final class UdFeatureMapper {
       MorphemeGroup grp = analysis.getGroup(g);
       if (g > 0 && !grp.getMorphemes().isEmpty()) {
         MorphemeData derivMd = grp.getMorphemes().getFirst();
-        Morpheme deriv = derivMd.morpheme;
+        Morpheme deriv = canonical(derivMd.morpheme);
         PrimaryPos gPos = grp.getPos();
 
         if (LEXICAL_DERIVATION_IDS.contains(deriv.id)) {
@@ -240,7 +244,7 @@ final class UdFeatureMapper {
     }
 
     for (MorphemeData md : mds) {
-      String id = md.morpheme.id;
+      String id = canonical(md.morpheme).id;
       if (PARTICIPLE_IDS.contains(id)) hasParticiple = true;
       else if (VNOUN_IDS.contains(id)) {
         hasVnoun = true;
@@ -527,7 +531,7 @@ final class UdFeatureMapper {
     String futAspect = dialect == ConlluFormatter.Dialect.UD_TURKIC_BOUN ? "Imp" : "Perf";
 
     for (MorphemeData md : mds) {
-      String id = md.morpheme.id;
+      String id = canonical(md.morpheme).id;
       if (LEXICAL_DERIVATION_IDS.contains(id) || "Rel".equals(id)) {
         feats.keySet().removeAll(
             Set.of("Case", "Number", "Person", "Number[psor]", "Person[psor]"));

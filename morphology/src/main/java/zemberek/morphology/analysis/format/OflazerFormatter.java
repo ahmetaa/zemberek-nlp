@@ -63,7 +63,7 @@ public final class OflazerFormatter implements AnalysisFormatter {
       if (groupIndex == 0) {
         return new GroupView(null, item.primaryPos, extractMorphemes(mds, 1));
       }
-      Morpheme deriv = mds.getFirst().morpheme;
+      Morpheme deriv = UdFeatureMapper.canonical(mds.getFirst().morpheme);
       PrimaryPos targetPos = mds.size() > 1 ? mds.get(1).morpheme.pos : PrimaryPos.Unknown;
       int start = (mds.size() > 1 && targetPos != null) ? 2 : 1;
       PrimaryPos resolvedPos = targetPos != null ? targetPos : PrimaryPos.Unknown;
@@ -73,7 +73,7 @@ public final class OflazerFormatter implements AnalysisFormatter {
     private static List<Morpheme> extractMorphemes(List<MorphemeData> mds, int from) {
       List<Morpheme> list = new ArrayList<>(Math.max(0, mds.size() - from));
       for (int i = from; i < mds.size(); i++) {
-        list.add(mds.get(i).morpheme);
+        list.add(UdFeatureMapper.canonical(mds.get(i).morpheme));
       }
       return list;
     }
@@ -122,7 +122,7 @@ public final class OflazerFormatter implements AnalysisFormatter {
     for (int g = 0; g < groupCount; g++) {
       GroupView cur = GroupView.of(item, analysis.getGroup(g), g);
       Morpheme nextDeriv = (g + 1 < groupCount)
-          ? analysis.getGroup(g + 1).getMorphemes().getFirst().morpheme
+          ? UdFeatureMapper.canonical(analysis.getGroup(g + 1).getMorphemes().getFirst().morpheme)
           : null;
       appendGroup(out, item, cur, g, nextDeriv);
     }

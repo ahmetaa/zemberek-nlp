@@ -384,4 +384,39 @@ public class ConlluFormatterTest {
     Assert.assertEquals(List.of("Case=Loc", "Number=Sing", "Person=3"), s.tokenById(1).featPairs());
     Assert.assertEquals(List.of("Evdeydi", "."), s.surfaceForms());
   }
+
+  @Test
+  public void informalMorphemesProjectCanonicalUdFeaturesAndMwtSplits() {
+    TurkishMorphology informal = TurkishMorphology.builder()
+        .disableCache()
+        .useInformalAnalysis()
+        .setLexicon("gelmek", "yapmak", "gitmek [A:Voicing]")
+        .build();
+
+    SingleAnalysis gelmiycem = informal.analyze("gelmiycem").getAnalysisResults().get(0);
+    UdFeatureMapper.ProjectedToken pGel = UdFeatureMapper.projectFull(
+        gelmiycem, "gelmiycem", ConlluFormatter.Dialect.UD_TURKIC_BOUN);
+    Assert.assertEquals("VERB", pGel.upos());
+    Assert.assertEquals("Neg", extractFeat(pGel.feats(), "Polarity"));
+    Assert.assertEquals("Fut", extractFeat(pGel.feats(), "Tense"));
+    Assert.assertEquals("1", extractFeat(pGel.feats(), "Person"));
+
+    SingleAnalysis yapcagini = informal.analyze("yapcağını").getAnalysisResults().stream()
+        .filter(a -> a.formatLong().contains("FutPart_Informal"))
+        .findFirst()
+        .orElseThrow();
+    UdFeatureMapper.ProjectedToken pYap = UdFeatureMapper.projectFull(
+        yapcagini, "yapcağını", ConlluFormatter.Dialect.UD_TURKIC_BOUN);
+    Assert.assertEquals("VERB", pYap.upos());
+    Assert.assertEquals("Part", extractFeat(pYap.feats(), "VerbForm"));
+    Assert.assertEquals("Fut", extractFeat(pYap.feats(), "Tense"));
+
+    SentenceAnalysis sa = informal.analyzeAndDisambiguate("gidiyodu");
+    ConlluSentence sent = ConlluFormatter.bounDefault().projectSentence("inf-1", sa);
+    Assert.assertEquals(1, sent.mwtSpans().size());
+    Assert.assertEquals(2, sent.size());
+    Assert.assertEquals("Prog", extractFeat(sent.tokenById(1).feats(), "Aspect"));
+    Assert.assertEquals("AUX", sent.tokenById(2).upos());
+    Assert.assertEquals("Past", extractFeat(sent.tokenById(2).feats(), "Tense"));
+  }
 }
