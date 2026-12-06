@@ -214,7 +214,8 @@ abstract class StemTransitionsBase {
            "yukarı_Noun", "yukarı_Adj", "ileri_Noun", "şura_Noun", "bura_Noun", "ora_Noun" -> {
         MorphemeState rootForModified = switch (item.primaryPos) {
           case Noun -> morphotactics.nounLastVowelDropRoot_S;
-          case Adjective, PostPositive -> morphotactics.adjLastVowelDropRoot_S;
+          case Adjective -> morphotactics.adjLastVowelDropRoot_S;
+          case PostPositive -> morphotactics.postpLastVowelDropRoot_S;
           default -> throw new IllegalStateException("No root morpheme state found for " + item);
         };
         String truncated = item.root.substring(0, item.root.length() - 1);

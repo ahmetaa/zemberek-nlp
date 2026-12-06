@@ -29,4 +29,11 @@ public class PostpTest extends AnalyzerTestBase {
     tester.expectSingle("gibimize", matchesTailLex("Postp + Zero + Noun + A3sg + P1pl + Dat"));
   }
 
+  @Test
+  public void disariPostpLastVowelDropTest() {
+    AnalysisTester tester = getTester("dışarı [P:Postp]");
+    tester.expectSingle("dışarda", matchesTailLex("Postp + Zero + Noun + A3sg + Loc"));
+    tester.expectSingle("dışardan", matchesTailLex("Postp + Zero + Noun + A3sg + Abl"));
+  }
+
 }
