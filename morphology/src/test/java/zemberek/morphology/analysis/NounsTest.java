@@ -77,6 +77,17 @@ public class NounsTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void suCompoundsTest() {
+    String[] stems = {"aksu", "karasu", "tatlısu", "özsu", "atıksu", "pissu", "bengisu"};
+    AnalysisTester t = getTester(stems);
+    for (String stem : stems) {
+      t.expectAny(stem + "yu", matchesTailLex("Noun + A3sg + P3sg"));
+      t.expectAny(stem + "yun", matchesTailLex("Noun + A3sg + Gen"));
+      t.expectFail(stem + "su", stem + "nun");
+    }
+  }
+
+  @Test
   public void P2pl() {
     AnalysisTester t = getTester("ev");
 
