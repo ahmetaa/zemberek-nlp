@@ -16,14 +16,21 @@ final class RootStateResolver {
 
   RootStateResolver(MorphotacticStates states) {
     this.s = states;
-    this.specialItemStates = Map.of(
-        "değil_Verb", states.nVerbDegil_S,
-        "imek_Verb", states.imekRoot_S,
-        "su_Noun", states.nounSuRoot_S,
-        "akarsu_Noun", states.nounSuRoot_S,
-        "öyle_Adv", states.advForVerbDeriv_ST,
-        "böyle_Adv", states.advForVerbDeriv_ST,
-        "şöyle_Adv", states.advForVerbDeriv_ST);
+    this.specialItemStates = Map.ofEntries(
+        Map.entry("değil_Verb", states.nVerbDegil_S),
+        Map.entry("imek_Verb", states.imekRoot_S),
+        Map.entry("su_Noun", states.nounSuRoot_S),
+        Map.entry("akarsu_Noun", states.nounSuRoot_S),
+        Map.entry("aksu_Noun", states.nounSuRoot_S),
+        Map.entry("karasu_Noun", states.nounSuRoot_S),
+        Map.entry("tatlısu_Noun", states.nounSuRoot_S),
+        Map.entry("özsu_Noun", states.nounSuRoot_S),
+        Map.entry("atıksu_Noun", states.nounSuRoot_S),
+        Map.entry("pissu_Noun", states.nounSuRoot_S),
+        Map.entry("bengisu_Noun", states.nounSuRoot_S),
+        Map.entry("öyle_Adv", states.advForVerbDeriv_ST),
+        Map.entry("böyle_Adv", states.advForVerbDeriv_ST),
+        Map.entry("şöyle_Adv", states.advForVerbDeriv_ST));
   }
 
   MorphemeState resolve(
