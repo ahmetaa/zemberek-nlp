@@ -121,7 +121,8 @@ abstract class StemTransitionsBase {
   }
 
   private List<StemTransition> generateModifiedRootNodes(DictionaryItem dicItem) {
-    StringBuilder modifiedSeq = new StringBuilder(dicItem.pronunciation);
+    StringBuilder modifiedRoot = new StringBuilder(dicItem.root);
+    StringBuilder modifiedPron = new StringBuilder(dicItem.pronunciation);
     AttributeSet<PhoneticAttribute> originalAttrs = calculateAttributes(dicItem.pronunciation);
     AttributeSet<PhoneticAttribute> modifiedAttrs = originalAttrs.copy();
 
@@ -131,7 +132,7 @@ abstract class StemTransitionsBase {
     for (RootAttribute attribute : dicItem.attributes) {
       switch (attribute) {
         case Voicing -> {
-          char last = ALPHABET.lastChar(modifiedSeq);
+          char last = ALPHABET.lastChar(modifiedRoot);
           char voiced = ALPHABET.voice(last);
           if (last == voiced) {
             throw new LexiconException("Voicing letter is not proper in:" + dicItem);
@@ -139,26 +140,26 @@ abstract class StemTransitionsBase {
           if (dicItem.lemma.endsWith("nk")) {
             voiced = 'g';
           }
-          modifiedSeq.setCharAt(modifiedSeq.length() - 1, voiced);
+          modifiedRoot.setCharAt(modifiedRoot.length() - 1, voiced);
           modifiedAttrs.remove(PhoneticAttribute.LastLetterVoicelessStop);
           originalAttrs.add(PhoneticAttribute.ExpectsConsonant);
           modifiedAttrs.add(PhoneticAttribute.ExpectsVowel);
           modifiedAttrs.add(PhoneticAttribute.CannotTerminate);
         }
         case Doubling -> {
-          modifiedSeq.append(ALPHABET.lastChar(modifiedSeq));
+          modifiedRoot.append(ALPHABET.lastChar(modifiedRoot));
           originalAttrs.add(PhoneticAttribute.ExpectsConsonant);
           modifiedAttrs.add(PhoneticAttribute.ExpectsVowel);
           modifiedAttrs.add(PhoneticAttribute.CannotTerminate);
         }
         case LastVowelDrop -> {
-          TurkicLetter lastLetter = ALPHABET.getLastLetter(modifiedSeq);
+          TurkicLetter lastLetter = ALPHABET.getLastLetter(modifiedRoot);
           if (lastLetter.isVowel()) {
-            modifiedSeq.deleteCharAt(modifiedSeq.length() - 1);
+            modifiedRoot.deleteCharAt(modifiedRoot.length() - 1);
             modifiedAttrs.add(PhoneticAttribute.ExpectsConsonant);
             modifiedAttrs.add(PhoneticAttribute.CannotTerminate);
           } else {
-            modifiedSeq.deleteCharAt(modifiedSeq.length() - 2);
+            modifiedRoot.deleteCharAt(modifiedRoot.length() - 2);
             if (dicItem.primaryPos == PrimaryPos.Verb) {
               unmodifiedRootState = morphotactics.verbLastVowelDropUnmodRoot_S;
               modifiedRootState = morphotactics.verbLastVowelDropModRoot_S;
@@ -176,10 +177,13 @@ abstract class StemTransitionsBase {
           modifiedAttrs.remove(PhoneticAttribute.LastVowelBack);
         }
         case ProgressiveVowelDrop -> {
-          if (modifiedSeq.length() > 1) {
-            modifiedSeq.deleteCharAt(modifiedSeq.length() - 1);
-            if (ALPHABET.containsVowel(modifiedSeq)) {
-              modifiedAttrs = calculateAttributes(modifiedSeq);
+          if (modifiedRoot.length() > 1) {
+            modifiedRoot.deleteCharAt(modifiedRoot.length() - 1);
+            if (modifiedPron.length() > 1) {
+              modifiedPron.deleteCharAt(modifiedPron.length() - 1);
+            }
+            if (ALPHABET.containsVowel(modifiedPron)) {
+              modifiedAttrs = calculateAttributes(modifiedPron);
             }
             modifiedAttrs.add(PhoneticAttribute.LastLetterDropped);
           }
@@ -192,7 +196,7 @@ abstract class StemTransitionsBase {
     StemTransition original =
         stemTransition(dicItem.root, dicItem, originalAttrs, unmodifiedRootState);
     StemTransition modified =
-        stemTransition(modifiedSeq.toString(), dicItem, modifiedAttrs, modifiedRootState);
+        stemTransition(modifiedRoot.toString(), dicItem, modifiedAttrs, modifiedRootState);
 
     if (original.equals(modified)) {
       return List.of(original);
