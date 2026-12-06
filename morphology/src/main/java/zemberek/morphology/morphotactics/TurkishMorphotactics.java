@@ -310,12 +310,16 @@ public class TurkishMorphotactics {
   }
 
   protected void makeGraph() {
+    connectCoreStates();
+    VerbMorphotactics.connectPostProcessing(states);
+  }
+
+  void connectCoreStates() {
     NominalMorphotactics.connect(states, lexicon);
     CopulaMorphotactics.connect(states, lexicon);
     PronounMorphotactics.connect(states, lexicon);
     MinorPosMorphotactics.connect(states, lexicon);
     VerbMorphotactics.connect(states);
-    VerbMorphotactics.connectPostProcessing(states);
   }
 
   public MorphemeState getRootState(
