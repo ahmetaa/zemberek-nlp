@@ -138,6 +138,15 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
     t.expectAny("yazıcam", matchesTailLex("Verb + Fut_Informal + A1sg"));
     t.expectAny("yazmayacam", matchesTailLex("Verb + Neg + Fut_Informal + A1sg"));
     t.expectAny("yazamayacam", matchesTailLex("Verb + Unable + Fut_Informal + A1sg"));
+    t.expectAny("yapmaycam", matchesTailLex("Verb + Neg + Fut_Informal + A1sg"));
+    t.expectAny("yapmaycak", matchesTailLex("Verb + Neg + Fut_Informal + A3sg"));
+    t.expectAny("yapmaycağım", matchesTailLex("Verb + Neg + Fut_Informal + A1sg"));
+    t.expectAny("yapamaycam", matchesTailLex("Verb + Unable + Fut_Informal + A1sg"));
+    t.expectAny("yapamaycak", matchesTailLex("Verb + Unable + Fut_Informal + A3sg"));
+    t.expectFalse("yapmayacak", matchesTailLex("Verb + Neg + Fut_Informal + A3sg"));
+    t.expectFalse("yapamayacak", matchesTailLex("Verb + Unable + Fut_Informal + A3sg"));
+    t.expectAny("yapmayacak", matchesTailLex("Verb + Neg + Fut + A3sg"));
+    t.expectAny("yapamayacak", matchesTailLex("Verb + Unable + Fut + A3sg"));
 
     t.expectAny("yapcağım", matchesTailLex("Verb + Fut_Informal + A1sg"));
     t.expectAny("yapmıycağım", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
@@ -149,6 +158,18 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
     t.expectAny("yazamıycam", matchesTailLex("Verb + Unable_Informal + Fut_Informal + A1sg"));
 
     t.expectFail("yapcakım", "yapmıycakım", "yapmayacakım", "yapmayaca");
+
+    t = getTester("demek", "yemek");
+    t.expectAny("diycek", matchesTailLex("Verb + Fut_Informal + A3sg"));
+    t.expectAny("diyceksin", matchesTailLex("Verb + Fut_Informal + A2sg"));
+    t.expectAny("diyceğim", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("diycem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("diycez", matchesTailLex("Verb + Fut_Informal + A1pl"));
+    t.expectAny("diyecem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("yiycek", matchesTailLex("Verb + Fut_Informal + A3sg"));
+    t.expectAny("yiyceğim", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("yiycem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("yiyecem", matchesTailLex("Verb + Fut_Informal + A1sg"));
 
     t = getTester("eğlenmek");
     t.expectAny("eğlenicem", matchesTailLex("Verb + Fut_Informal + A1sg"));
