@@ -1,6 +1,7 @@
 package zemberek.morphology.analysis;
 
 import static zemberek.core.turkish.PhoneticAttribute.ExpectsConsonant;
+import static zemberek.core.turkish.PhoneticAttribute.ExpectsVowel;
 import static zemberek.core.turkish.PhoneticAttribute.FirstLetterConsonant;
 import static zemberek.core.turkish.PhoneticAttribute.FirstLetterVowel;
 import static zemberek.core.turkish.PhoneticAttribute.HasNoVowel;
@@ -74,7 +75,12 @@ public class AttributesHelper {
       attrs.copyFrom(predecessorAttrs);
       attrs.addAll(NO_VOWEL_ATTRIBUTES);
       attrs.remove(LastLetterVowel);
+      attrs.remove(FirstLetterVowel);
+      attrs.remove(LastLetterVoiced);
+      attrs.remove(LastLetterVoiceless);
+      attrs.remove(LastLetterVoicelessStop);
       attrs.remove(ExpectsConsonant);
+      attrs.remove(ExpectsVowel);
     }
 
     if (last.isVoiceless()) {
