@@ -101,6 +101,16 @@ public class VerbsTest extends AnalyzerTestBase {
 
     t.expectSingle("deniyorum", matchesTailLex("Verb + Prog1 + A1sg"));
     t.expectSingle("deniyor", matchesTailLex("Verb + Prog1 + A3sg"));
+
+    t = getTester("yumak");
+    t.expectSingle("yuyor", matchesTailLex("Verb + Prog1 + A3sg"));
+    t.expectSingle("yuyorum", matchesTailLex("Verb + Prog1 + A1sg"));
+    t.expectFail("yyor");
+
+    t = getTester("sımak");
+    t.expectSingle("sıyor", matchesTailLex("Verb + Prog1 + A3sg"));
+    t.expectSingle("sıyorum", matchesTailLex("Verb + Prog1 + A1sg"));
+    t.expectFail("syor");
   }
 
   @Test
