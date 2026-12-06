@@ -124,4 +124,32 @@ public class UnidentifiedTokenAnalyzerTest {
             .map(a -> a.getDictionaryItem().secondaryPos)
             .toList());
   }
+
+  @Test
+  public void analyzeCurlyApostropheTokens() {
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .setLexicon(RootLexicon.fromLines(
+            "üç [P:Num,Card]",
+            "dört [P:Num,Card; A:Voicing]"))
+        .disableCache()
+        .build();
+
+    WordAnalysis oov = morphology.analyze("Matsumoto’ya");
+    Assert.assertTrue(oov.isCorrect());
+    Assert.assertEquals(
+        SecondaryPos.ProperNoun,
+        oov.getAnalysisResults().get(0).getDictionaryItem().secondaryPos);
+
+    WordAnalysis num = morphology.analyze("153’ü");
+    Assert.assertTrue(num.isCorrect());
+    Assert.assertEquals(
+        SecondaryPos.Cardinal,
+        num.getAnalysisResults().get(0).getDictionaryItem().secondaryPos);
+
+    WordAnalysis roman = morphology.analyze("XIV’e");
+    Assert.assertTrue(roman.isCorrect());
+    Assert.assertEquals(
+        SecondaryPos.RomanNumeral,
+        roman.getAnalysisResults().get(0).getDictionaryItem().secondaryPos);
+  }
 }

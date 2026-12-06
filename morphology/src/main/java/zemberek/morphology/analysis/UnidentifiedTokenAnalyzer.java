@@ -128,8 +128,7 @@ public class UnidentifiedTokenAnalyzer {
 
 
   public synchronized List<SingleAnalysis> analyzeWord(String word, SecondaryPos secondaryPos) {
-    int index = word.indexOf('\'');
-    if (index >= 0) {
+    if (ALPHABET.containsApostrophe(word)) {
       return tryWordWithApostrophe(word, secondaryPos);
     } else if (secondaryPos == SecondaryPos.ProperNoun
         || secondaryPos == SecondaryPos.Abbreviation) {
@@ -287,6 +286,7 @@ public class UnidentifiedTokenAnalyzer {
   }
 
   private StemAndEnding getFromNumeral(String s) {
+    s = ALPHABET.normalizeApostrophe(s);
     if (s.contains("'")) {
       int i = s.indexOf('\'');
       return new StemAndEnding(s.substring(0, i), s.substring(i + 1));
@@ -309,7 +309,7 @@ public class UnidentifiedTokenAnalyzer {
   }
 
   private List<SingleAnalysis> getForRomanNumeral(Token token) {
-    String content = token.getText();
+    String content = ALPHABET.normalizeApostrophe(token.getText());
     StemAndEnding se;
     if (content.contains("'")) {
       int i = content.indexOf('\'');
