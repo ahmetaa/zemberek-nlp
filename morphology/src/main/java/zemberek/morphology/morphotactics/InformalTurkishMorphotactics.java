@@ -15,8 +15,9 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
 
   public InformalTurkishMorphotactics(RootLexicon lexicon) {
     this.lexicon = lexicon;
-    makeGraph();
+    connectCoreStates();
     addGraph();
+    VerbMorphotactics.connectPostProcessing(states);
     this.stemTransitions = new StemTransitionsMapBased(lexicon, this);
   }
 

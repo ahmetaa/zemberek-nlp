@@ -286,5 +286,23 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
     }
   }
 
+  @Test
+  public void testLastVowelDropInformalForms() {
+    AnalysisTester t = getTester(
+        "bağırmak [A:LastVowelDrop]",
+        "çağırmak [A:LastVowelDrop]",
+        "çevirmek [A:LastVowelDrop]",
+        "ayırmak [A:LastVowelDrop]",
+        "kavurmak [A:LastVowelDrop]");
+    t.expectSingle("bağırıyo", matchesTailLex("Verb + Prog1_Informal + A3sg"));
+    t.expectSingle("çağırıyom", matchesTailLex("Verb + Prog1_Informal + A1sg"));
+    t.expectSingle("çeviriyo", matchesTailLex("Verb + Prog1_Informal + A3sg"));
+    t.expectSingle("ayırıyo", matchesTailLex("Verb + Prog1_Informal + A3sg"));
+    t.expectAny("çağırcam", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("çevircem", matchesTailLex("Verb + Fut_Informal + A1sg"));
+    t.expectAny("ayırmıycam", matchesTailLex("Verb + Neg_Informal + Fut_Informal + A1sg"));
+    t.expectAny("kavruluyo", matchesTailLex("Verb + Pass + Verb + Prog1_Informal + A3sg"));
+    t.expectFail("kavuruluyo");
+  }
 
 }
