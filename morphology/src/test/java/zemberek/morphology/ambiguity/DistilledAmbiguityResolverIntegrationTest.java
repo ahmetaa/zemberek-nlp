@@ -69,4 +69,17 @@ public class DistilledAmbiguityResolverIntegrationTest {
     Assert.assertTrue(analyses.get(5).getBestAnalysis().formatLong().startsWith("[kırsal:Adj]"));
     Assert.assertTrue(analyses.get(6).getBestAnalysis().formatLong().startsWith("[drone:Noun]"));
   }
+
+  @Test
+  public void testDefaultModelProperVsCommonCasingDisambiguation() {
+    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+
+    List<SentenceWordAnalysis> properMid =
+        morphology.analyzeAndDisambiguate("Bugün Meclis gündemi oldukça yoğun.").getWordAnalyses();
+    Assert.assertTrue(properMid.get(1).getBestAnalysis().formatLong().startsWith("[Meclis:Noun,Prop]"));
+
+    List<SentenceWordAnalysis> commonMid =
+        morphology.analyzeAndDisambiguate("Bugün meclis gündemi oldukça yoğun.").getWordAnalyses();
+    Assert.assertTrue(commonMid.get(1).getBestAnalysis().formatLong().startsWith("[meclis:Noun]"));
+  }
 }

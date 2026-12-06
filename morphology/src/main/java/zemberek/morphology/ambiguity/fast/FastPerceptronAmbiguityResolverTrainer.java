@@ -84,7 +84,8 @@ public class FastPerceptronAmbiguityResolverTrainer {
         }
         numExamples++;
 
-        FastDecodeResult result = decoder.bestPath(sentence.ambiguousAnalysis());
+        List<WordAnalysis> ambiguous = sentence.ambiguousAnalysis();
+        FastDecodeResult result = decoder.bestPath(ambiguous);
         if (sentence.bestAnalysis().equals(result.bestParse)) {
           continue;
         }
@@ -95,9 +96,9 @@ public class FastPerceptronAmbiguityResolverTrainer {
         }
 
         IntValueMap<String> correctFeatures =
-            extractor.extractFeatureCounts(sentence.bestAnalysis());
+            extractor.extractFeatureCounts(sentence.bestAnalysis(), ambiguous);
         IntValueMap<String> predictedFeatures =
-            extractor.extractFeatureCounts(result.bestParse);
+            extractor.extractFeatureCounts(result.bestParse, ambiguous);
 
         updateModel(correctFeatures, predictedFeatures, numExamples);
       }

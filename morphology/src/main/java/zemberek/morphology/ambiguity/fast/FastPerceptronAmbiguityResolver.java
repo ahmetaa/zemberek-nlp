@@ -222,6 +222,24 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return (key.hashCode() & 0x0FFFFF) | OVERFLOW_ID_BIT;
     }
 
+    static final byte CASE_NONE = 0;
+    static final byte CASE_UPPER = 1;
+    static final byte CASE_LOWER = 2;
+
+    static byte firstCharCase(String surface) {
+      if (surface == null || surface.isEmpty()) {
+        return CASE_NONE;
+      }
+      char c = surface.charAt(0);
+      if (Character.isUpperCase(c)) {
+        return CASE_UPPER;
+      }
+      if (Character.isLowerCase(c)) {
+        return CASE_LOWER;
+      }
+      return CASE_NONE;
+    }
+
     final SingleAnalysis sa;
     final String lemma;
     final String[] igsArray;
@@ -230,8 +248,8 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     final boolean isVerb;
     final boolean isNonBeginVerb;
     final boolean isEndOrDot;
-    final boolean firstCharUpperProper;
-    final boolean firstCharLowerProper;
+    final boolean isProperNoun;
+    final byte defaultFirstCharCase;
 
     final int lastGroupId;
     final int igJoinedId;
@@ -291,7 +309,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           : assignId(IG_JOINED_IDS, NEXT_GROUP_ID, igJoined);
       this.rIgId = assignId(RIG_IDS, NEXT_RIG_ID, this.rIg);
 
-      boolean isProperNoun = (!isSpecial
+      this.isProperNoun = (!isSpecial
           && sa.getDictionaryItem() != null
           && sa.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun);
       this.isVerb = (!isSpecial
@@ -299,15 +317,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           && sa.getDictionaryItem().primaryPos == PrimaryPos.Verb);
       this.isNonBeginVerb = (sa != sentenceBegin && this.isVerb);
       this.isEndOrDot = (sa == sentenceEnd || ".".equals(surface));
-
-      if (!isSpecial && isProperNoun && surface != null && !surface.isEmpty()) {
-        char firstChar = surface.charAt(0);
-        this.firstCharUpperProper = Character.isUpperCase(firstChar);
-        this.firstCharLowerProper = Character.isLowerCase(firstChar);
-      } else {
-        this.firstCharUpperProper = false;
-        this.firstCharLowerProper = false;
-      }
+      this.defaultFirstCharCase = this.isProperNoun ? firstCharCase(surface) : CASE_NONE;
 
       this.biStateId = (this.rIgId << 2) | (this.isNonBeginVerb ? 2 : 0) | (this.isEndOrDot ? 1 : 0);
     }
@@ -363,15 +373,18 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
 
     private static final class TrigramKey {
       final SingleAnalysis a1, a2, a3;
+      final byte a3Case;
       final int hash;
 
-      TrigramKey(SingleAnalysis a1, SingleAnalysis a2, SingleAnalysis a3) {
+      TrigramKey(SingleAnalysis a1, SingleAnalysis a2, SingleAnalysis a3, byte a3Case) {
         this.a1 = a1;
         this.a2 = a2;
         this.a3 = a3;
+        this.a3Case = a3Case;
         int h = a1.hashCode();
         h = 31 * h + a2.hashCode();
         h = 31 * h + a3.hashCode();
+        h = 31 * h + a3Case;
         this.hash = h;
       }
 
@@ -380,7 +393,10 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         TrigramKey that = (TrigramKey) o;
-        return a1.equals(that.a1) && a2.equals(that.a2) && a3.equals(that.a3);
+        return a3Case == that.a3Case
+            && a1.equals(that.a1)
+            && a2.equals(that.a2)
+            && a3.equals(that.a3);
       }
 
       @Override
@@ -399,6 +415,17 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     }
 
     public IntValueMap<String> extractFeatureCounts(List<SingleAnalysis> bestSequence) {
+      return extractFeatureCounts(bestSequence, null);
+    }
+
+    public IntValueMap<String> extractFeatureCounts(
+        List<SingleAnalysis> bestSequence,
+        List<WordAnalysis> inputs) {
+      if (inputs != null && inputs.size() != bestSequence.size()) {
+        throw new IllegalArgumentException(
+            "inputs size (" + inputs.size() + ") must match bestSequence size ("
+                + bestSequence.size() + ").");
+      }
       List<SingleAnalysis> seq = new ArrayList<>(bestSequence.size() + 3);
       seq.add(sentenceBegin);
       seq.add(sentenceBegin);
@@ -410,7 +437,10 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
             seq.get(i - 2),
             seq.get(i - 1),
             seq.get(i)};
-        IntValueMap<String> trigramFeatures = extractFromTrigram(trigram);
+        int wordIdx = i - 2;
+        String targetSurface =
+            (inputs != null && wordIdx < inputs.size()) ? inputs.get(wordIdx).getInput() : null;
+        IntValueMap<String> trigramFeatures = extractFromTrigram(trigram, targetSurface);
         for (IntValueMap.Entry<String> s : trigramFeatures.iterableEntries()) {
           featureCounts.incrementByAmount(s.key, s.count);
         }
@@ -419,9 +449,20 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     }
 
     public IntValueMap<String> extractFromTrigram(SingleAnalysis[] trigram) {
+      return extractFromTrigram(trigram, null);
+    }
+
+    public IntValueMap<String> extractFromTrigram(SingleAnalysis[] trigram, String targetSurface) {
+      AnalysisTemplate t3 = AnalysisTemplate.get(trigram[2]);
+      byte targetCase = t3.isProperNoun
+          ? (targetSurface != null
+              ? AnalysisTemplate.firstCharCase(targetSurface)
+              : t3.defaultFirstCharCase)
+          : AnalysisTemplate.CASE_NONE;
+
       TrigramKey key = null;
       if (useCache) {
-        key = new TrigramKey(trigram[0], trigram[1], trigram[2]);
+        key = new TrigramKey(trigram[0], trigram[1], trigram[2], targetCase);
         IntValueMap<String> cached = featureCache.getIfPresent(key);
         if (cached != null) {
           return cached;
@@ -431,7 +472,6 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       IntValueMap<String> feats = new IntValueMap<>();
       AnalysisTemplate t1 = AnalysisTemplate.get(trigram[0]);
       AnalysisTemplate t2 = AnalysisTemplate.get(trigram[1]);
-      AnalysisTemplate t3 = AnalysisTemplate.get(trigram[2]);
 
       // Baseline Perceptron features
       feats.addOrIncrement("2:" + t1.rIg + "-" + t3.rIg);
@@ -463,7 +503,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       feats.addOrIncrement(f22);
 
       // --- Surface & Linguistic Rules (PROPER & ENDSVERB) ---
-      if (t3.firstCharUpperProper) {
+      if (targetCase == AnalysisTemplate.CASE_UPPER) {
         boolean isSentenceInitial = (trigram[0] == sentenceBegin && trigram[1] == sentenceBegin);
         if (isSentenceInitial) {
           feats.addOrIncrement("P:INIT_PROPER:" + t3.lemma);
@@ -471,7 +511,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           feats.addOrIncrement("P:PROPER");
           feats.addOrIncrement("P:PROPER:" + t3.lemma);
         }
-      } else if (t3.firstCharLowerProper) {
+      } else if (targetCase == AnalysisTemplate.CASE_LOWER) {
         feats.addOrIncrement("P:LOWER_PROPER");
       }
 
@@ -497,16 +537,26 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     final int igJoinedId;
     final int rIgId;
     final int biStateId;
-    final CandidateContext initialVariant;
+    // [CASE_NONE, CASE_UPPER non-init, CASE_LOWER, CASE_UPPER init], null when variant-independent.
+    final CandidateContext[] properVariants;
 
     public CandidateContext(SingleAnalysis sa, WeightLookup model, boolean isSentenceInitial, int index) {
       this(AnalysisTemplate.get(sa), model, isSentenceInitial, index);
     }
 
     CandidateContext(AnalysisTemplate t, WeightLookup model, boolean isSentenceInitial, int index) {
+      this(t, model, isSentenceInitial, t.defaultFirstCharCase, index);
+    }
+
+    CandidateContext(
+        AnalysisTemplate t,
+        WeightLookup model,
+        boolean isSentenceInitial,
+        byte inputCase,
+        int index) {
       this(
           t,
-          computeUniScore(t, model, isSentenceInitial),
+          computeUniScore(t, model, isSentenceInitial, inputCase),
           model.get("10b:", t.lemma),
           model.get("10c:", t.lemma),
           index,
@@ -514,14 +564,17 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     }
 
     private static float computeUniScore(
-        AnalysisTemplate t, WeightLookup model, boolean isSentenceInitial) {
+        AnalysisTemplate t, WeightLookup model, boolean isSentenceInitial, byte inputCase) {
       float base = computeBaseUniScore(t, model);
-      if (t.firstCharUpperProper) {
+      if (!t.isProperNoun) {
+        return base;
+      }
+      if (inputCase == AnalysisTemplate.CASE_UPPER) {
         return isSentenceInitial
             ? base + model.get("P:INIT_PROPER:", t.lemma)
             : base + model.get("P:PROPER") + model.get("P:PROPER:", t.lemma);
       }
-      return t.firstCharLowerProper ? base + model.get("P:LOWER_PROPER") : base;
+      return inputCase == AnalysisTemplate.CASE_LOWER ? base + model.get("P:LOWER_PROPER") : base;
     }
 
     static float computeBaseUniScore(AnalysisTemplate t, WeightLookup model) {
@@ -543,18 +596,35 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
         AnalysisTemplate t,
         WeightLookup model,
         float properWeight,
-        float lowerProperWeight) {
+        float lowerProperWeight,
+        boolean useInputProperCasing) {
       float c10b = model.get("10b:", t.lemma);
       float c10c = model.get("10c:", t.lemma);
       float base = computeBaseUniScore(t, model);
-      if (t.firstCharUpperProper) {
-        float uniInit = base + model.get("P:INIT_PROPER:", t.lemma);
-        float uniNonInit = base + properWeight + model.get("P:PROPER:", t.lemma);
-        CandidateContext initCtx = new CandidateContext(t, uniInit, c10b, c10c, 0, null);
-        return new CandidateContext(t, uniNonInit, c10b, c10c, 0, initCtx);
+      if (!t.isProperNoun) {
+        return new CandidateContext(t, base, c10b, c10c, 0, null);
       }
-      float uni = t.firstCharLowerProper ? (base + lowerProperWeight) : base;
-      return new CandidateContext(t, uni, c10b, c10c, 0, null);
+      if (!useInputProperCasing) {
+        float uni = t.defaultFirstCharCase == AnalysisTemplate.CASE_LOWER
+            ? base + lowerProperWeight : base;
+        return new CandidateContext(t, uni, c10b, c10c, 0, null);
+      }
+      CandidateContext[] variants = new CandidateContext[]{
+          new CandidateContext(t, base, c10b, c10c, 0, null),
+          new CandidateContext(
+              t, base + properWeight + model.get("P:PROPER:", t.lemma), c10b, c10c, 0, null),
+          new CandidateContext(t, base + lowerProperWeight, c10b, c10c, 0, null),
+          new CandidateContext(
+              t, base + model.get("P:INIT_PROPER:", t.lemma), c10b, c10c, 0, null)
+      };
+      return new CandidateContext(t, base, c10b, c10c, 0, variants);
+    }
+
+    CandidateContext selectVariant(boolean isSentenceInitial, byte inputCase) {
+      return properVariants == null
+          ? this
+          : properVariants[
+              inputCase == AnalysisTemplate.CASE_UPPER && isSentenceInitial ? 3 : inputCase];
     }
 
     private CandidateContext(
@@ -563,7 +633,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
         float c10bScore,
         float c10cScore,
         int index,
-        CandidateContext initialVariant) {
+        CandidateContext[] properVariants) {
       this.sa = t.sa;
       this.t = t;
       this.index = index;
@@ -574,7 +644,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       this.igJoinedId = t.igJoinedId;
       this.rIgId = t.rIgId;
       this.biStateId = t.biStateId;
-      this.initialVariant = initialVariant != null ? initialVariant : this;
+      this.properVariants = properVariants;
     }
   }
 
@@ -618,6 +688,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     public final WeightLookup model;
     public final FastFeatureExtractor extractor;
     private final boolean immutableModel;
+    private final boolean useInputProperCasing;
     private final float properWeight;
     private final float lowerProperWeight;
     private final float endsVerbWeight;
@@ -639,6 +710,9 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       if (this.immutableModel) {
         this.properWeight = model.get("P:PROPER");
         this.lowerProperWeight = model.get("P:LOWER_PROPER");
+        // Legacy compressed models (e.g. model_15k_v25.bin) were trained with lowercased
+        // surfaceForm(), leaving P:PROPER at 0 and folding the proper-noun prior into P:LOWER_PROPER.
+        this.useInputProperCasing = (this.properWeight != 0f || this.lowerProperWeight == 0f);
         this.endsVerbWeight = model.get("P:ENDSVERB");
         this.ownerThread = Thread.currentThread();
         this.mainCache = new DecoderCache(-1);
@@ -648,6 +722,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       } else {
         this.properWeight = 0f;
         this.lowerProperWeight = 0f;
+        this.useInputProperCasing = true;
         this.endsVerbWeight = 0f;
         this.ownerThread = null;
         this.mainCache = null;
@@ -707,40 +782,41 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     private CandidateContext getCandidateContext(
         SingleAnalysis sa,
         boolean isSentenceInitial,
+        byte inputCase,
         int index) {
       CandidateContext[] table = this.l1Scored;
       if (table != null) {
         int base = (int) ((sa.hashCode() * 0x9E3779B97F4A7C15L) >>> L1_SCORED_SHIFT) & L1_SCORED_MASK;
         CandidateContext sc0 = table[base];
         if (sc0 != null && (sc0.sa == sa || sc0.sa.equals(sa))) {
-          return isSentenceInitial ? sc0.initialVariant : sc0;
+          return sc0.selectVariant(isSentenceInitial, inputCase);
         }
         CandidateContext sc1 = table[base + 1];
         if (sc1 != null && (sc1.sa == sa || sc1.sa.equals(sa))) {
-          return isSentenceInitial ? sc1.initialVariant : sc1;
+          return sc1.selectVariant(isSentenceInitial, inputCase);
         }
         CandidateContext sc2 = table[base + 2];
         if (sc2 != null && (sc2.sa == sa || sc2.sa.equals(sa))) {
           table[base + 2] = sc0;
           table[base] = sc2;
-          return isSentenceInitial ? sc2.initialVariant : sc2;
+          return sc2.selectVariant(isSentenceInitial, inputCase);
         }
         CandidateContext sc3 = table[base + 3];
         if (sc3 != null && (sc3.sa == sa || sc3.sa.equals(sa))) {
           table[base + 3] = sc1;
           table[base + 1] = sc0;
           table[base] = sc3;
-          return isSentenceInitial ? sc3.initialVariant : sc3;
+          return sc3.selectVariant(isSentenceInitial, inputCase);
         }
         CandidateContext loaded = CandidateContext.createCached(
-            AnalysisTemplate.get(sa), model, properWeight, lowerProperWeight);
+            AnalysisTemplate.get(sa), model, properWeight, lowerProperWeight, useInputProperCasing);
         table[base + 3] = sc2;
         table[base + 2] = sc1;
         table[base + 1] = sc0;
         table[base] = loaded;
-        return isSentenceInitial ? loaded.initialVariant : loaded;
+        return loaded.selectVariant(isSentenceInitial, inputCase);
       }
-      return new CandidateContext(AnalysisTemplate.get(sa), model, isSentenceInitial, index);
+      return new CandidateContext(AnalysisTemplate.get(sa), model, isSentenceInitial, inputCase, index);
     }
 
     private float getEndsVerbWeight() {
@@ -991,16 +1067,20 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           List<SingleAnalysis> analyses = analysisData.getAnalysisResults();
           int K = analyses.size();
           boolean isSentenceInitial = (wordIdx == 0);
+          byte inputCase = useInputProperCasing
+              ? AnalysisTemplate.firstCharCase(analysisData.getInput())
+              : AnalysisTemplate.CASE_NONE;
           CandidateContext[] candidates;
           if (K == 0) {
             K = 1;
             candidates = new CandidateContext[]{
-                getCandidateContext(SingleAnalysis.unknown(analysisData.getInput()), isSentenceInitial, 0)
+                getCandidateContext(
+                    SingleAnalysis.unknown(analysisData.getInput()), isSentenceInitial, inputCase, 0)
             };
           } else {
             candidates = new CandidateContext[K];
             for (int i = 0; i < K; i++) {
-              candidates[i] = getCandidateContext(analyses.get(i), isSentenceInitial, i);
+              candidates[i] = getCandidateContext(analyses.get(i), isSentenceInitial, inputCase, i);
             }
           }
 
@@ -1296,12 +1376,15 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           }
 
           boolean isSentenceInitial = (wordIdx == 0);
+          byte inputCase = useInputProperCasing
+              ? AnalysisTemplate.firstCharCase(analysisData.getInput())
+              : AnalysisTemplate.CASE_NONE;
           CandidateContext bestCandidate = null;
           float bestStepScore = -Float.MAX_VALUE;
 
           for (int i = 0; i < analyses.size(); i++) {
             SingleAnalysis sa = analyses.get(i);
-            CandidateContext cand = getCandidateContext(sa, isSentenceInitial, i);
+            CandidateContext cand = getCandidateContext(sa, isSentenceInitial, inputCase, i);
             float stepScore = cand.uniScore
                 + getCachedBigram(cache, prev, cand)
                 + getCachedF2(cache, prevPrev, cand)
