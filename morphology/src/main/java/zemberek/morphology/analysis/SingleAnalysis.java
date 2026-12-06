@@ -446,6 +446,7 @@ public class SingleAnalysis {
 
     if (groupBoundaries.length > 1) {
       String previousStem = getGroup(0).surfaceForm();
+      boolean trailingSoftGVoiced = false;
       if (!previousStem.equals(item.root) && previousStem.endsWith("ğ")) {
         previousStem = previousStem.substring(0, previousStem.length() - 1) + "k";
       }
@@ -455,15 +456,20 @@ public class SingleAnalysis {
         MorphemeData suffixData = ig.morphemes.get(0);
 
         String surface = suffixData.surface;
+        boolean stemSoftGVoiced = surface.isEmpty() ? trailingSoftGVoiced : surface.endsWith("ğ");
         String stem = previousStem + surface;
-        if (stem.endsWith("ğ")) {
+        if (stemSoftGVoiced && stem.endsWith("ğ")) {
           stem = stem.substring(0, stem.length() - 1) + "k";
         }
         if (!lemmas.contains(stem)) {
           lemmas.add(stem);
         }
         if (i + 1 < groupBoundaries.length) {
-          previousStem = previousStem + ig.surfaceForm();
+          String igSurf = ig.surfaceForm();
+          trailingSoftGVoiced = igSurf.isEmpty()
+              ? trailingSoftGVoiced
+              : (igSurf.equals(surface) && surface.endsWith("ğ"));
+          previousStem = previousStem + igSurf;
         }
       }
     }
