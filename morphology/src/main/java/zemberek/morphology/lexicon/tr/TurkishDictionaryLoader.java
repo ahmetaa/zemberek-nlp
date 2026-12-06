@@ -356,10 +356,16 @@ public class TurkishDictionaryLoader {
         if (parts.isEmpty()) {
           throw new LexiconException("Empty pronunciation in: " + data.word);
         }
+        if (posInfo.primaryPos == PrimaryPos.Verb) {
+          parts = parts.stream().map(this::stripVerbInfinitive).toList();
+        }
         pronunciation = parts.get(0);
         alternativePronunciations = parts.subList(1, parts.size());
       } else {
         pronunciation = pronunciation.toLowerCase(locale);
+        if (posInfo.primaryPos == PrimaryPos.Verb) {
+          pronunciation = stripVerbInfinitive(pronunciation);
+        }
       }
 
       EnumSet<RootAttribute> attributes = morphemicAttributes(
@@ -469,6 +475,10 @@ public class TurkishDictionaryLoader {
 
     private PrimaryPos inferPrimaryPos(String word) {
       return isVerb(word) ? PrimaryPos.Verb : PrimaryPos.Noun;
+    }
+
+    private String stripVerbInfinitive(String word) {
+      return isVerb(word) ? word.substring(0, word.length() - 3) : word;
     }
 
     private boolean isVerb(String word) {

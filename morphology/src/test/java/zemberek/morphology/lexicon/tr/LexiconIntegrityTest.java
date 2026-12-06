@@ -190,4 +190,25 @@ public class LexiconIntegrityTest {
       Assert.assertTrue("Expected lexical ProperNoun parse for: " + form, hasProperNoun);
     }
   }
+
+  @Test
+  public void loanwordVerbsWithExplicitPronunciationAndNoGhostStems() {
+    TurkishMorphology morph = TurkishMorphology.createWithDefaults();
+    String[] valid = {
+        "hackledi", "hackliyor", "hacklendi", "hackleyecek",
+        "tweetledi", "tweetliyor", "retweetledi", "retweetliyor",
+        "renderladı", "renderlıyor",
+        "stalkladı", "stalkluyor",
+        "ghostladı", "ghostluyor",
+        "Capital'e"
+    };
+    for (String form : valid) {
+      Assert.assertTrue(
+          "Expected valid lexical parse for: " + form,
+          hasValidLexicalAnalysis(morph, form));
+    }
+    Assert.assertFalse(hasValidLexicalAnalysis(morph, "hackleti"));
+    Assert.assertFalse(hasValidLexicalAnalysis(morph, "kepital"));
+    Assert.assertFalse(hasValidLexicalAnalysis(morph, "tvitliyor"));
+  }
 }
