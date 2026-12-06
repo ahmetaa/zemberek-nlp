@@ -45,6 +45,7 @@ public class TurkishMorphology {
 
   private boolean useUnidentifiedTokenAnalyzer;
   private boolean useCache;
+  private boolean ignoreDiacriticsInAnalysis;
 
   private TurkishMorphology(Builder builder) {
 
@@ -56,6 +57,7 @@ public class TurkishMorphology {
     this.morphotactics = builder.informalAnalysis ?
         new InformalTurkishMorphotactics(this.lexicon) : new TurkishMorphotactics(this.lexicon);
 
+    this.ignoreDiacriticsInAnalysis = builder.ignoreDiacriticsInAnalysis;
     this.analyzer = builder.ignoreDiacriticsInAnalysis ?
         RuleBasedAnalyzer.ignoreDiacriticsInstance(morphotactics) :
         RuleBasedAnalyzer.instance(morphotactics);
@@ -248,7 +250,10 @@ public class TurkishMorphology {
     return noQuotesParses.stream()
         .filter(
             a -> a.getDictionaryItem().primaryPos == PrimaryPos.Noun &&
-                (a.containsMorpheme(TurkishMorphotactics.p3sg) || a.getStem().equals(stem)))
+                (a.containsMorpheme(TurkishMorphotactics.p3sg)
+                    || (ignoreDiacriticsInAnalysis
+                        ? TurkishAlphabet.INSTANCE.equalsIgnoreDiacritics(a.getStem(), stem)
+                        : a.getStem().equals(stem))))
         .collect(Collectors.toList());
   }
 

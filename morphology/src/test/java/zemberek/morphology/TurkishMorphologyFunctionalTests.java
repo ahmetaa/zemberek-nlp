@@ -443,6 +443,18 @@ public class TurkishMorphologyFunctionalTests {
     Assert.assertTrue(containsAllDictionaryLemma(result, "kazan"));
     result = analyzer.analyze("ınsanların");
     Assert.assertTrue(containsAllDictionaryLemma(result, "insan"));
+
+    TurkishMorphology propTolerant = getAsciiTolerantMorphology("Türkiye", "İstanbul");
+    Assert.assertTrue(propTolerant.analyze("Turkiye'ye").stream()
+        .anyMatch(a -> !a.isRuntime() && a.getDictionaryItem().lemma.equals("Türkiye")));
+    Assert.assertTrue(propTolerant.analyze("Istanbul'da").stream()
+        .anyMatch(a -> !a.isRuntime() && a.getDictionaryItem().lemma.equals("İstanbul")));
+    Assert.assertTrue(propTolerant.analyze("Turkiye'den").stream()
+        .anyMatch(a -> !a.isRuntime() && a.getDictionaryItem().lemma.equals("Türkiye")));
+
+    TurkishMorphology propStrict = getMorphology("Türkiye");
+    Assert.assertTrue(propStrict.analyze("Turkiye'ye").stream()
+        .noneMatch(a -> !a.isRuntime() && a.getDictionaryItem().lemma.equals("Türkiye")));
   }
 
   @Test
