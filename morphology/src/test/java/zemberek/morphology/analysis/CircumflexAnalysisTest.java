@@ -77,10 +77,22 @@ public class CircumflexAnalysisTest extends AnalyzerTestBase {
     Assert.assertEquals("Bâbıâli", oovProper.getAnalysisResults().get(0).getDictionaryItem().lemma);
     Assert.assertEquals(0, emptyMorphology.analyze("Bâbıâli'dâ").analysisCount());
 
-    // CompoundP3sg word with circumflex ("denizlâleleri")
+    // CompoundP3sg words with circumflex parse both with and without circumflexes
     WordAnalysis compound = defaultMorphology.analyze("denizlâleleri");
     Assert.assertTrue(
         compound.stream().anyMatch(a -> a.getDictionaryItem().lemma.equals("denizlâlesi")));
+    Assert.assertTrue(defaultMorphology.analyze("denizlaleleri").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("denizlâlesi")));
+    Assert.assertTrue(defaultMorphology.analyze("rüzgargülleri").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("rüzgârgülü")));
+    Assert.assertTrue(defaultMorphology.analyze("silahaltları").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("silâhaltı")));
+    Assert.assertTrue(defaultMorphology.analyze("ademoğulları").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("âdemoğlu")));
+    Assert.assertTrue(defaultMorphology.analyze("ademelmaları").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("âdemelması")));
+    Assert.assertTrue(defaultMorphology.analyze("yarenbaşları").stream()
+        .anyMatch(a -> a.getDictionaryItem().lemma.equals("yârenbaşı")));
 
     // Direct RuleBasedAnalyzer.analyze("hâlâ") also works.
     RuleBasedAnalyzer directAnalyzer = getAnalyzer(

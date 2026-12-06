@@ -259,7 +259,7 @@ public class TurkishDictionaryLoader {
             rootLexicon.add(item);
           }
           String r = lateEntry.getMetaData(MetaDataId.ROOTS); // at-kuyruk
-          String root = r.replaceAll("-", ""); // atkuyruk
+          String root = alphabet.normalizeCircumflex(r.replaceAll("-", "")); // atkuyruk
 
           if (r.contains("-")) { // r = kuyruk
             r = r.substring(r.indexOf('-') + 1);
