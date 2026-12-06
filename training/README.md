@@ -6,7 +6,7 @@ This module is built by the root Maven reactor for compile-time safety, but is *
 
 ## Pipelines
 
-- **[`disambiguation/`](disambiguation/README.md)** — Corpus refinement, `SCSS-v1` slice selection, `ZCS-v2` candidate extraction, Gemini Batch API annotation (lean prompt), and `FastPerceptronAmbiguityResolver` training.
+- **[`disambiguation/`](disambiguation/README.md)** — Corpus refinement, unbiased test & diverse train slice selection, minimal candidate extraction, Gemini Batch API annotation (lean prompt), and `FastPerceptronAmbiguityResolver` training.
 
 ## Conventions
 

@@ -8,8 +8,8 @@ Usage: run.sh <stage> [args...]
 
 Stages:
   refine      Clean raw .txt corpora into length-bounded, 0-Unk refined .txt files
-  select      Select balanced natural + challenge train/test slices (SCSS-v1)
-  candidates  Export ZCS-v2 candidate parse JSONL files for selected slices
+  select      Select unbiased test slices and diverse training slices
+  candidates  Export minimal candidate parse JSONL files for selected slices
   train       Train a compressed FastPerceptronAmbiguityResolver binary model
 
 Pass --help after any stage name to see its options (e.g. ./run.sh select --help).
@@ -32,7 +32,7 @@ case "$STAGE" in
     ;;
   select)
     MAIN_CLASS="zemberek.training.disambiguation.SentenceSelector"
-    DEFAULT_JAVA_OPTS="-Xmx14g -XX:+UseG1GC"
+    DEFAULT_JAVA_OPTS="-Xmx4g -XX:+UseG1GC"
     ;;
   candidates)
     MAIN_CLASS="zemberek.training.disambiguation.SliceCandidateGenerator"
@@ -63,6 +63,7 @@ needs_build() {
 if needs_build; then
   mvn -f "$REPO_ROOT/pom.xml" -q compile dependency:build-classpath -pl training -am -DskipTests \
     -DincludeScope=runtime -Dmdep.outputFile=target/pipeline.classpath
+  touch "$CP_FILE"
 fi
 
 CP="$REPO_ROOT/training/target/classes:$REPO_ROOT/morphology/target/classes:$REPO_ROOT/tokenization/target/classes:$REPO_ROOT/core/target/classes:$(cat "$CP_FILE")"

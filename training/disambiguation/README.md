@@ -22,7 +22,7 @@ All file paths and `--model` are **required** (no default paths or default model
 ## Stages
 
 ### 1. Refine raw corpora (`RefineCorpus`)
-Splits paragraphs into sentences and keeps length-bounded, 100%-parseable (`0-Unk`) Turkish sentences:
+Splits paragraphs into sentences and keeps length-bounded, 100%-parseable (`0-Unk`) Turkish sentences (automatically skipping `[`-prefixed surface tokens that conflict with `DataSet.load()`):
 ```bash
 ./training/disambiguation/run.sh refine \
   --inputDir /path/to/raw_corpora \
@@ -31,20 +31,19 @@ Splits paragraphs into sentences and keeps length-bounded, 100%-parseable (`0-Un
   --reportOut /path/to/refined/corpus_refinement_report.md
 ```
 
-### 2. Select balanced train/test slices (`SentenceSelector`, `SCSS-v1`)
-Builds stratified natural + `ZAS-v3` challenge slices (`test_slices/test_slice_XXX.txt`, `train_slices/train_slice_XXX.txt`). Use `--excludeShinglesFrom` to firewall against previously created slices (exact hashes + normalized 4-gram shingles):
+### 2. Select unbiased test & diverse train slices (`SentenceSelector`)
+Draws unbiased domain-stratified random test slices (`test_slices/test_slice_XXX.txt`) and lazy-greedy `(signature, lemma)` diverse training slices (`train_slices/train_slice_XXX.txt`) with an exact-hash + normalized 4-gram shingle firewall (`-Xmx4g` default heap). Use `--excludeShinglesFrom` to also firewall against previously created slices:
 ```bash
 ./training/disambiguation/run.sh select \
   --inputDir /path/to/refined \
   --outputDir /path/to/selected_slices \
   --numTestSlices 1 --numTrainSlices 10 --sliceSize 1000 \
   --excludeShinglesFrom /path/to/existing_slices \
-  --reportOut /path/to/selected_slices/sentence_selection_report.md \
-  --jsonOut /path/to/selected_slices/sentence_selection_manifest.json
+  --summaryOut /path/to/selected_slices/selection_summary.json
 ```
 
-### 3. Extract Zemberek candidate parses (`SliceCandidateGenerator`, `ZCS-v2`)
-Exports `*_candidates.jsonl` containing native `SingleAnalysis.formatLong()` strings (`zemberek_key`) and `ZAS-v3` token diagnostics. *(Stage 4 invokes this automatically if `*_candidates.jsonl` is missing.)*
+### 3. Extract Zemberek candidate parses (`SliceCandidateGenerator`)
+Exports minimal `*_candidates.jsonl` files (`sentence_id`, `text`, and `tokens[].{index, surface, is_ambiguous, selected_candidate_id, candidates[].{id, zemberek_key}}` using native `SingleAnalysis.formatLong()` strings). *(Stage 4 invokes this automatically if `*_candidates.jsonl` is missing.)*
 ```bash
 ./training/disambiguation/run.sh candidates \
   --slicesDir /path/to/selected_slices \
@@ -70,7 +69,6 @@ Run batch annotation and export `.zemberek.txt`:
 export GEMINI_API_KEY="..."
 python3 training/disambiguation/annotate_slices_batch.py \
   --model <gemini-model-id> \
-  --thinking-level MEDIUM \
   --group-size 5 \
   --pool train --slices 1-5 \
   --slices-dir /path/to/selected_slices \
@@ -78,7 +76,7 @@ python3 training/disambiguation/annotate_slices_batch.py \
   --export-zemberek-txt
 ```
 
-Use `--thinking-budget <tokens>` instead of `--thinking-level` if your target model takes a numeric thinking budget.
+`--thinking-level` defaults to `MEDIUM` unless `--thinking-budget <tokens>` is passed (for models that take a numeric thinking budget).
 
 ### 5. Train `FastPerceptronAmbiguityResolver` (`TrainFastAmbiguityModel`)
 Concatenate annotated training slices (`cat train_slice_*.zemberek.txt > train_all.zemberek.txt`) and run:
@@ -91,6 +89,6 @@ Concatenate annotated training slices (`cat train_slice_*.zemberek.txt > train_a
 ```
 
 ## Notes
-- **Override JVM heap:** `JAVA_OPTS="-Xmx16g" ./training/disambiguation/run.sh select ...`
-- **Bracket-prefixed tokens:** `FastPerceptronAmbiguityResolverTrainer.DataSet.load()` treats lines beginning with `[` as candidate analysis lines for the preceding token, so avoid surface tokens starting with `[` (e.g. statutory footnotes like `[2]`) when preparing `.zemberek.txt` datasets.
+- **Override JVM heap:** `JAVA_OPTS="-Xmx8g" ./training/disambiguation/run.sh select ...` (defaults to `-Xmx4g` for `select`, `-Xmx8g` for `refine`/`candidates`/`train`).
+- **Bracket-prefixed tokens:** `FastPerceptronAmbiguityResolverTrainer.DataSet.load()` treats lines beginning with `[` as candidate analysis lines for the preceding token. `RefineCorpus` and `SentenceSelector` reject these automatically; also avoid them if supplying custom `.zemberek.txt` files directly.
 - **Stage help:** `./training/disambiguation/run.sh <stage> --help` or `python3 training/disambiguation/annotate_slices_batch.py --help`.
