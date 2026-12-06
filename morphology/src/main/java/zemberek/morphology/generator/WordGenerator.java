@@ -3,9 +3,11 @@ package zemberek.morphology.generator;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import zemberek.core.turkish.PhoneticAttribute;
+import zemberek.core.turkish.PrimaryPos;
 import zemberek.morphology.analysis.AnalysisDebugData;
 import zemberek.morphology.analysis.AnalysisDebugData.RejectedTransition;
 import zemberek.morphology.analysis.AttributesHelper;
@@ -16,6 +18,7 @@ import zemberek.morphology.analysis.SurfaceTransition;
 import zemberek.morphology.analysis.SurfaceTransition.SuffixTemplateToken;
 import zemberek.morphology.analysis.SurfaceTransition.TemplateTokenType;
 import zemberek.morphology.lexicon.DictionaryItem;
+import zemberek.morphology.lexicon.RootLexicon;
 import zemberek.morphology.morphotactics.AttributeSet;
 import zemberek.morphology.morphotactics.CombinedCondition;
 import zemberek.morphology.morphotactics.Condition;
@@ -72,8 +75,32 @@ public class WordGenerator {
       Morpheme morpheme = TurkishMorphotactics.getMorpheme(morphemeId);
       morphemes.add(morpheme);
     }
-    List<StemTransition> candidates = stemTransitions.getPrefixMatches(stem, false);
+    List<StemTransition> candidates = resolveStemCandidates(stem);
     return generate(stem, candidates, morphemes);
+  }
+
+  private List<StemTransition> resolveStemCandidates(String stem) {
+    RootLexicon lexicon = morphotactics.getRootLexicon();
+    LinkedHashSet<StemTransition> matched = new LinkedHashSet<>();
+    for (DictionaryItem item : lexicon.getMatchingItems(stem)) {
+      matched.addAll(stemTransitions.getTransitions(item));
+    }
+    for (DictionaryItem item : lexicon.getMatchingItems(stem + "mak", PrimaryPos.Verb)) {
+      matched.addAll(stemTransitions.getTransitions(item));
+    }
+    for (DictionaryItem item : lexicon.getMatchingItems(stem + "mek", PrimaryPos.Verb)) {
+      matched.addAll(stemTransitions.getTransitions(item));
+    }
+    if (!matched.isEmpty()) {
+      return new ArrayList<>(matched);
+    }
+    List<StemTransition> exact = new ArrayList<>();
+    for (StemTransition st : stemTransitions.getPrefixMatches(stem, false)) {
+      if (st.surface.equals(stem)) {
+        exact.add(st);
+      }
+    }
+    return exact;
   }
 
   public List<Result> generate(DictionaryItem item, List<Morpheme> morphemes) {
