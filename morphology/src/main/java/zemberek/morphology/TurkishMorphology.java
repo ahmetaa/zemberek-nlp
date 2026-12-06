@@ -292,6 +292,11 @@ public class TurkishMorphology {
     return new WordGenerator(morphotactics);
   }
 
+  /**
+   * Returns a builder initialized with an empty {@link RootLexicon}. Call
+   * {@link Builder#useDefaultLexicon()} or {@link Builder#setLexicon(RootLexicon)} before
+   * {@link Builder#build()}, or use {@link #createWithDefaults()}.
+   */
   public static Builder builder() {
     return new Builder();
   }
@@ -313,6 +318,11 @@ public class TurkishMorphology {
 
     public Builder setLexicon(RootLexicon lexicon) {
       this.lexicon = lexicon;
+      return this;
+    }
+
+    public Builder useDefaultLexicon() {
+      this.lexicon = RootLexicon.getDefault();
       return this;
     }
 
