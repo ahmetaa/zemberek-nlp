@@ -187,11 +187,15 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
 
     s.vNeg_S
         .add(vFut_S_Inf2, "yAcA")   // yap-ma-yaca-m
-        .add(vFut_S_Inf, "yAcA~k"); // yap-ma-yacak-(A3sg|A3pl)
+        .add(vFut_S_Inf2, "ycA")    // yap-ma-yca-m
+        .add(vFut_S_Inf, "ycA~k")   // yap-ma-ycak-sın
+        .add(vFut_S_Inf, "ycA!ğ");  // yap-ma-ycağ-ım
 
     s.vUnable_S
         .add(vFut_S_Inf2, "yAcA")   // yap-ama-yaca-m
-        .add(vFut_S_Inf, "yAcA~k"); // yap-ama-yacak-(A3sg|A3pl)
+        .add(vFut_S_Inf2, "ycA")    // yap-ama-yca-m
+        .add(vFut_S_Inf, "ycA~k")   // yap-ama-ycak-sın
+        .add(vFut_S_Inf, "ycA!ğ");  // yap-ama-ycağ-ım
 
     vFut_S_Inf
         .add(s.vA1sg_ST, "+Im")
@@ -251,6 +255,10 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
         .add(vFutPart_S_Inf, "ycA!ğ");
 
     s.vDeYeRoot_S
+        .add(vFut_S_Inf, "yce~k", diYiCondition)
+        .add(vFut_S_Inf, "yce!ğ", diYiCondition)
+        .add(vFut_S_Inf2, "yce", diYiCondition)
+        .add(vFut_S_Inf2, "yece", diYiCondition)
         .add(vFutPart_S_Inf, "yce~k", diYiCondition)
         .add(vFutPart_S_Inf, "yce!ğ", diYiCondition);
 

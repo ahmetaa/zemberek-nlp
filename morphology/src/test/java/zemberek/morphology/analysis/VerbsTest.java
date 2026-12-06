@@ -500,9 +500,21 @@ public class VerbsTest extends AnalyzerTestBase {
     t.expectSingle("yesinler", matchesTailLex("Verb + Imp + A3pl"));
     t.expectSingle("yiyesim", matchesTailLex("Verb + FeelLike + Noun + A3sg + P1sg"));
     t.expectSingle("dedikçe", matchesTailLex("Verb + AsLongAs + Adv"));
+    t.expectSingle("deyince", matchesTailLex("Verb + When + Adv"));
+    t.expectSingle("deyinceye", matchesTailLex("Verb + When + Adv + Zero + Noun + A3sg + Dat"));
+    t.expectSingle("diyekal", matchesTailLex("Verb + Stay + Verb + Imp + A2sg"));
+    t.expectAny("diyesiye", matchesTailLex("Verb + Adamantly + Adv"));
+    t.expectAny("demece", matchesTailLex("Verb + ActOf + Noun + A3sg"));
+    t.expectAny("deyici", matchesTailLex("Verb + Agt + Noun + A3sg"));
     t.expectAny("demeden", matchesTailLex("Verb + WithoutHavingDoneSo + Adv"));
     t.expectAny("demeli", matchesTailLex("Verb + Neces + A3sg"));
     t.expectSingle("yedikçe", matchesTailLex("Verb + AsLongAs + Adv"));
+    t.expectSingle("yiyince", matchesTailLex("Verb + When + Adv"));
+    t.expectSingle("yiyinceye", matchesTailLex("Verb + When + Adv + Zero + Noun + A3sg + Dat"));
+    t.expectSingle("yiyekal", matchesTailLex("Verb + Stay + Verb + Imp + A2sg"));
+    t.expectAny("yiyesiye", matchesTailLex("Verb + Adamantly + Adv"));
+    t.expectAny("yemece", matchesTailLex("Verb + ActOf + Noun + A3sg"));
+    t.expectAny("yiyici", matchesTailLex("Verb + Agt + Noun + A3sg"));
     t.expectAny("yemeden", matchesTailLex("Verb + WithoutHavingDoneSo + Adv"));
     t.expectAny("yemeli", matchesTailLex("Verb + Neces + A3sg"));
 
@@ -511,6 +523,8 @@ public class VerbsTest extends AnalyzerTestBase {
         "dimez",
         "di",
         "diyip",
+        "diyince",
+        "diyici",
         "din",
         "didir",
         "deyor",
@@ -541,6 +555,8 @@ public class VerbsTest extends AnalyzerTestBase {
         "yeyecek",
         "yidi",
         "yeyip",
+        "yeyince",
+        "yeyici",
         "yeyiş",
         "yimek",
         "yime",
