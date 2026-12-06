@@ -62,6 +62,11 @@ public class RootLexicon implements Iterable<DictionaryItem> {
     this(INITIAL_CAPACITY);
   }
 
+  private RootLexicon(RootLexicon other) {
+    this.lemmaMap = new HashMap<>(other.lemmaMap);
+    this.idMap = new LinkedHashMap<>(other.idMap);
+  }
+
   public void add(DictionaryItem item) {
     if (idMap.containsKey(item.id)) {
       Log.warn("Duplicated item:" + item + " with " + idMap.get(item.id));
@@ -221,8 +226,8 @@ public class RootLexicon implements Iterable<DictionaryItem> {
     RootLexicon lexicon = new RootLexicon();
 
     public Builder addDefaultLexicon() {
-      if(lexicon.size()==0) {
-        lexicon = getDefault();
+      if (lexicon.size() == 0) {
+        lexicon = new RootLexicon(getDefault());
       } else {
         addLexicon(getDefault());
       }
@@ -230,7 +235,7 @@ public class RootLexicon implements Iterable<DictionaryItem> {
     }
 
     public Builder setLexicon(RootLexicon lexicon) {
-      this.lexicon = lexicon;
+      this.lexicon = new RootLexicon(lexicon);
       return this;
     }
 
