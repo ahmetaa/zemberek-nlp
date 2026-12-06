@@ -132,6 +132,18 @@ public class PronounMorphotacticsAndLexiconTest extends AnalyzerTestBase {
             "Noun + A3sg + Rel + Adj + Zero + Noun + A3pl"));
   }
 
+  @Test
+  public void pronounPastCopulaDevoicing() {
+    AnalysisTester tester =
+        getTester("herkes [P:Pron,Quant]", "ben [P:Pron,Pers]", "o [P:Pron,Pers]");
+    tester.expectSingle("herkesti", matchesTailLex("Pron + A3pl + Zero + Verb + Past + A3sg"));
+    tester.expectSingle("herkestik", matchesTailLex("Pron + A3pl + Zero + Verb + Past + A1pl"));
+    tester.expectSingle("herkestiler", matchesTailLex("Pron + A3pl + Zero + Verb + Past + A3pl"));
+    tester.expectFail("herkesdi");
+    tester.expectSingle("bendim", matchesTailLex("Pron + A1sg + Zero + Verb + Past + A1sg"));
+    tester.expectSingle("onlardı", matchesTailLex("Pron + A3pl + Zero + Verb + Past + A3sg"));
+  }
+
   private boolean hasMatch(WordAnalysis analysis, String lemma, String lexicalTail) {
     return analysis.getAnalysisResults().stream()
         .anyMatch(
