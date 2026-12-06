@@ -184,6 +184,9 @@ abstract class StemTransitionsBase {
             }
             if (ALPHABET.containsVowel(modifiedPron)) {
               modifiedAttrs = calculateAttributes(modifiedPron);
+            } else {
+              modifiedAttrs.remove(PhoneticAttribute.LastLetterVowel);
+              modifiedAttrs.add(PhoneticAttribute.LastLetterConsonant);
             }
             modifiedAttrs.add(PhoneticAttribute.LastLetterDropped);
           }
