@@ -19,15 +19,13 @@ public class WordAnalysis implements Iterable<SingleAnalysis> {
   final List<SingleAnalysis> analysisResults;
 
   public WordAnalysis(String input, List<SingleAnalysis> analysisResults) {
-    this.input = input;
-    this.normalizedInput = input;
-    this.analysisResults = analysisResults;
+    this(input, input, analysisResults);
   }
 
   public WordAnalysis(String input, String normalizedInput, List<SingleAnalysis> analysisResults) {
     this.input = input;
     this.normalizedInput = normalizedInput;
-    this.analysisResults = analysisResults;
+    this.analysisResults = List.copyOf(analysisResults);
   }
 
   public String getInput() {
