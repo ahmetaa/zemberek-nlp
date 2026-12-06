@@ -454,4 +454,58 @@ public class FastPerceptronResolverTest {
       }
     }
   }
+
+  @Test
+  public void testDecoderCacheBypassesOverflowIds() throws Exception {
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .setLexicon("kitap", "ev", "gitmek [A:Voicing]")
+        .disableCache()
+        .build();
+    SingleAnalysis saKitap = morphology.analyze("kitaba").getAnalysisResults().get(0);
+    SingleAnalysis saEv = morphology.analyze("evde").getAnalysisResults().get(0);
+    SingleAnalysis saGit = morphology.analyze("gitti").getAnalysisResults().get(0);
+
+    var ctxKitap = new FastPerceptronAmbiguityResolver.CandidateContext(saKitap, new Weights(), false, 0);
+    var ctxEv = new FastPerceptronAmbiguityResolver.CandidateContext(saEv, new Weights(), false, 0);
+    var ctxGit = new FastPerceptronAmbiguityResolver.CandidateContext(saGit, new Weights(), false, 0);
+
+    Weights weights = new Weights();
+    weights.put("3:" + ctxKitap.t.rIg + "-" + ctxGit.t.rIg, 1.5f);
+    weights.put("3:" + ctxEv.t.rIg + "-" + ctxGit.t.rIg, -2.5f);
+    weights.put("2:" + ctxKitap.t.rIg + "-" + ctxGit.t.rIg, 3.0f);
+    weights.put("2:" + ctxEv.t.rIg + "-" + ctxGit.t.rIg, -4.0f);
+    weights.put("17:" + ctxKitap.t.lastGroupDash + ctxGit.t.igsArray[0], 0.75f);
+    weights.put("17:" + ctxEv.t.lastGroupDash + ctxGit.t.igsArray[0], -1.25f);
+    weights.put("15:" + ctxKitap.t.lastGroupDash + ctxGit.t.lastGroupDash + ctxGit.t.igsArray[0], 2.0f);
+    weights.put("15:" + ctxEv.t.lastGroupDash + ctxGit.t.lastGroupDash + ctxGit.t.igsArray[0], -3.0f);
+
+    ctxKitap = new FastPerceptronAmbiguityResolver.CandidateContext(saKitap, weights, false, 0);
+    ctxEv = new FastPerceptronAmbiguityResolver.CandidateContext(saEv, weights, false, 0);
+    ctxGit = new FastPerceptronAmbiguityResolver.CandidateContext(saGit, weights, false, 0);
+
+    int collidingOverflowId = FastPerceptronAmbiguityResolver.AnalysisTemplate.OVERFLOW_ID_BIT | 42;
+    for (String fieldName : new String[]{"lastGroupId", "igJoinedId", "rIgId"}) {
+      var f = FastPerceptronAmbiguityResolver.CandidateContext.class.getDeclaredField(fieldName);
+      f.setAccessible(true);
+      f.setInt(ctxKitap, collidingOverflowId);
+      f.setInt(ctxEv, collidingOverflowId);
+    }
+    var biField = FastPerceptronAmbiguityResolver.CandidateContext.class.getDeclaredField("biStateId");
+    biField.setAccessible(true);
+    biField.setInt(ctxKitap, collidingOverflowId << 2);
+    biField.setInt(ctxEv, collidingOverflowId << 2);
+
+    var decoder = new FastPerceptronAmbiguityResolver.FastDecoder(
+        weights, new FastPerceptronAmbiguityResolver.FastFeatureExtractor(false));
+    var cache = new FastPerceptronAmbiguityResolver.FastDecoder.DecoderCache(-1);
+
+    Assert.assertEquals(0.75f, decoder.getCachedF17(cache, ctxKitap, ctxGit), 1e-6f);
+    Assert.assertEquals(-1.25f, decoder.getCachedF17(cache, ctxEv, ctxGit), 1e-6f);
+    Assert.assertEquals(2.25f, decoder.getCachedBigram(cache, ctxKitap, ctxGit), 1e-6f);
+    Assert.assertEquals(-3.75f, decoder.getCachedBigram(cache, ctxEv, ctxGit), 1e-6f);
+    Assert.assertEquals(3.0f, decoder.getCachedF2(cache, ctxKitap, ctxGit), 1e-6f);
+    Assert.assertEquals(-4.0f, decoder.getCachedF2(cache, ctxEv, ctxGit), 1e-6f);
+    Assert.assertEquals(2.0f, decoder.getCachedF15(cache, ctxKitap, ctxGit, ctxGit), 1e-6f);
+    Assert.assertEquals(-3.0f, decoder.getCachedF15(cache, ctxEv, ctxGit, ctxGit), 1e-6f);
+  }
 }

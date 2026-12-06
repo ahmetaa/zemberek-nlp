@@ -167,6 +167,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     private static final int L1_MASK = L1_SIZE - 1;
     private static final int L1_SHIFT = 64 - L1_BITS;
     private static final int MAX_ID_ENTRIES = 131_072;
+    static final int OVERFLOW_ID_BIT = 0x100000;
     private static final AnalysisTemplate[] L1_CACHE = new AnalysisTemplate[L1_SIZE];
 
     private record GroupEntry(String ig, String igDash, String[] singleArray, int id) {
@@ -205,7 +206,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
         GroupEntry prev = GROUP_ENTRIES.putIfAbsent(ig, created);
         return prev != null ? prev : created;
       }
-      return new GroupEntry(ig, (ig.hashCode() & 0x0FFFFF) | 0x100000);
+      return new GroupEntry(ig, (ig.hashCode() & 0x0FFFFF) | OVERFLOW_ID_BIT);
     }
 
     private static synchronized int assignId(UIntValueMap<String> map, AtomicInteger counter, String key) {
@@ -218,7 +219,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
         map.put(key, created);
         return created;
       }
-      return (key.hashCode() & 0x0FFFFF) | 0x100000;
+      return (key.hashCode() & 0x0FFFFF) | OVERFLOW_ID_BIT;
     }
 
     final SingleAnalysis sa;
@@ -598,7 +599,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return (int) (z >>> TRANSITION_HASH_SHIFT);
     }
 
-    private static final class DecoderCache {
+    static final class DecoderCache {
       final int homeSlot;
       final long[] biKeys = new long[TRANSITION_CACHE_SIZE];
       final float[] biVals = new float[TRANSITION_CACHE_SIZE];
@@ -746,7 +747,16 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return immutableModel ? endsVerbWeight : model.get("P:ENDSVERB");
     }
 
-    private float getCachedF17(DecoderCache cache, CandidateContext w2, CandidateContext w3) {
+    float getCachedF17(DecoderCache cache, CandidateContext w2, CandidateContext w3) {
+      if (cache == null || ((w2.lastGroupId | w3.igJoinedId) & AnalysisTemplate.OVERFLOW_ID_BIT) != 0) {
+        float s17 = 0f;
+        String w2LastDash = w2.t.lastGroupDash;
+        String[] w3Igs = w3.t.igsArray;
+        for (int i = 0; i < w3Igs.length; i++) {
+          s17 += model.get("17:", w2LastDash, w3Igs[i]);
+        }
+        return s17;
+      }
       long key = (((long) w2.lastGroupId) << 32) | (w3.igJoinedId & 0xFFFFFFFFL);
       long[] keys = cache.f17Keys;
       float[] vals = cache.f17Vals;
@@ -771,8 +781,8 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return s17;
     }
 
-    private float getCachedBigram(DecoderCache cache, CandidateContext w2, CandidateContext w3) {
-      if (cache == null) {
+    float getCachedBigram(DecoderCache cache, CandidateContext w2, CandidateContext w3) {
+      if (cache == null || ((w2.rIgId | w3.rIgId) & AnalysisTemplate.OVERFLOW_ID_BIT) != 0) {
         return computeBigramScore(w2, w3);
       }
       long key = (((long) w2.biStateId) << 32) | (w3.biStateId & 0xFFFFFFFFL);
@@ -800,8 +810,8 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return score;
     }
 
-    private float getCachedF2(DecoderCache cache, CandidateContext w1, CandidateContext w3) {
-      if (cache == null) {
+    float getCachedF2(DecoderCache cache, CandidateContext w1, CandidateContext w3) {
+      if (cache == null || ((w1.rIgId | w3.rIgId) & AnalysisTemplate.OVERFLOW_ID_BIT) != 0) {
         return model.get("2:", w1.t.rIg, "-", w3.t.rIg) + w1.c10cScore;
       }
       long key = (((long) w1.rIgId) << 32) | (w3.rIgId & 0xFFFFFFFFL);
@@ -823,12 +833,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
       return score;
     }
 
-    private float getCachedF15(
+    float getCachedF15(
         DecoderCache cache,
         CandidateContext w1,
         CandidateContext w2,
         CandidateContext w3) {
-      if (cache == null || ((w1.lastGroupId | w2.lastGroupId | w3.igJoinedId) >>> 21) != 0) {
+      if (cache == null || ((w1.lastGroupId | w2.lastGroupId | w3.igJoinedId) >>> 20) != 0) {
         float score = 0f;
         String d1 = w1.t.lastGroupDash;
         String d2 = w2.t.lastGroupDash;
@@ -1071,10 +1081,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           CandidateContext p = prevCandidates[j];
           int pBiId = p.biStateId;
           int sameJ = -1;
-          for (int j0 = 0; j0 < j; j0++) {
-            if (prevCandidates[j0].biStateId == pBiId) {
-              sameJ = j0;
-              break;
+          if ((p.rIgId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+            for (int j0 = 0; j0 < j; j0++) {
+              if (prevCandidates[j0].biStateId == pBiId) {
+                sameJ = j0;
+                break;
+              }
             }
           }
           if (sameJ >= 0) {
@@ -1087,10 +1099,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
             CandidateContext cand = candidates[k];
             int cBiId = cand.biStateId;
             int sameK = -1;
-            for (int k0 = 0; k0 < k; k0++) {
-              if (candidates[k0].biStateId == cBiId) {
-                sameK = k0;
-                break;
+            if ((cand.rIgId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+              for (int k0 = 0; k0 < k; k0++) {
+                if (candidates[k0].biStateId == cBiId) {
+                  sameK = k0;
+                  break;
+                }
               }
             }
             biRow[k] = (sameK >= 0) ? biRow[sameK] : getCachedBigram(cache, p, cand);
@@ -1104,10 +1118,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           CandidateContext prevPrev = prevPrevCandidates[pp];
           int ppRigId = prevPrev.rIgId;
           int samePp = -1;
-          for (int pp0 = 0; pp0 < pp; pp0++) {
-            if (prevPrevCandidates[pp0].rIgId == ppRigId) {
-              samePp = pp0;
-              break;
+          if ((ppRigId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+            for (int pp0 = 0; pp0 < pp; pp0++) {
+              if (prevPrevCandidates[pp0].rIgId == ppRigId) {
+                samePp = pp0;
+                break;
+              }
             }
           }
           if (samePp >= 0) {
@@ -1119,10 +1135,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
             CandidateContext cand = candidates[k];
             int cRigId = cand.rIgId;
             int sameK = -1;
-            for (int k0 = 0; k0 < k; k0++) {
-              if (candidates[k0].rIgId == cRigId) {
-                sameK = k0;
-                break;
+            if ((cRigId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+              for (int k0 = 0; k0 < k; k0++) {
+                if (candidates[k0].rIgId == cRigId) {
+                  sameK = k0;
+                  break;
+                }
               }
             }
             row[k] = (sameK >= 0) ? row[sameK] : getCachedF2(cache, prevPrev, cand);
@@ -1205,10 +1223,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           CandidateContext p = prevCandidates[j];
           int pBiId = p.biStateId;
           int sameJ = -1;
-          for (int j0 = 0; j0 < j; j0++) {
-            if (prevCandidates[j0].biStateId == pBiId) {
-              sameJ = j0;
-              break;
+          if ((p.rIgId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+            for (int j0 = 0; j0 < j; j0++) {
+              if (prevCandidates[j0].biStateId == pBiId) {
+                sameJ = j0;
+                break;
+              }
             }
           }
           endBiScores[j] = (sameJ >= 0) ? endBiScores[sameJ] : getCachedBigram(cache, p, endContext);
@@ -1219,10 +1239,12 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
           CandidateContext prevPrev = prevPrevCandidates[pp];
           int ppRigId = prevPrev.rIgId;
           int samePp = -1;
-          for (int pp0 = 0; pp0 < pp; pp0++) {
-            if (prevPrevCandidates[pp0].rIgId == ppRigId) {
-              samePp = pp0;
-              break;
+          if ((ppRigId & AnalysisTemplate.OVERFLOW_ID_BIT) == 0) {
+            for (int pp0 = 0; pp0 < pp; pp0++) {
+              if (prevPrevCandidates[pp0].rIgId == ppRigId) {
+                samePp = pp0;
+                break;
+              }
             }
           }
           endF2Scores[pp] = (samePp >= 0) ? endF2Scores[samePp] : getCachedF2(cache, prevPrev, endContext);
