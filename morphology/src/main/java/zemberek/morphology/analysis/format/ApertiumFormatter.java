@@ -2,6 +2,7 @@ package zemberek.morphology.analysis.format;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.SecondaryPos;
@@ -65,7 +66,7 @@ public final class ApertiumFormatter implements AnalysisFormatter {
       boolean isZeroCopula = false;
 
       if (g > 0) {
-        Morpheme deriv = mds.getFirst().morpheme;
+        Morpheme deriv = UdFeatureMapper.canonical(mds.getFirst().morpheme);
         PrimaryPos targetPos = mds.size() > 1 ? mds.get(1).morpheme.pos : PrimaryPos.Unknown;
         startIdx = (mds.size() > 1 && targetPos != null) ? 2 : 1;
         groupPos = (targetPos != null && targetPos != PrimaryPos.Unknown) ? targetPos : groupPos;
@@ -230,7 +231,7 @@ public final class ApertiumFormatter implements AnalysisFormatter {
       case "AsLongAs" -> "<gna_cond>";
       case "WithoutHavingDoneSo" -> "<gna_neg>";
       case "WithoutBeingAbleToHaveDoneSo" -> "<abil><gna_neg>";
-      default -> "<" + deriv.id.toLowerCase() + ">";
+      default -> "<" + deriv.id.toLowerCase(Locale.ROOT) + ">";
     });
   }
 
@@ -239,7 +240,7 @@ public final class ApertiumFormatter implements AnalysisFormatter {
     boolean sawCase = false;
     boolean sawAgreement = false;
     for (MorphemeData md : tail) {
-      switch (md.morpheme.id) {
+      switch (UdFeatureMapper.canonical(md.morpheme).id) {
         case "A1sg" -> { sb.append("<p1><sg>"); sawAgreement = true; }
         case "A2sg" -> { sb.append("<p2><sg>"); sawAgreement = true; }
         case "A3sg" -> { if (isPronoun) sb.append("<p3><sg>"); sawAgreement = true; }
@@ -272,7 +273,7 @@ public final class ApertiumFormatter implements AnalysisFormatter {
       StringBuilder sb, List<MorphemeData> tail, boolean isCopula) {
     boolean seenPrimaryTam = false;
     for (MorphemeData md : tail) {
-      switch (md.morpheme.id) {
+      switch (UdFeatureMapper.canonical(md.morpheme).id) {
         case "Neg" -> { if (!isCopula) sb.append("<neg>"); }
         case "Unable" -> sb.append("<abil><neg>");
         case "Past" -> { sb.append("<ifi>"); seenPrimaryTam = true; }

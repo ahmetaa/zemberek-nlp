@@ -2,6 +2,7 @@ package zemberek.morphology.analysis.format;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.morphology.analysis.AnalysisFormatter;
@@ -58,7 +59,7 @@ public final class UniMorphFormatter implements AnalysisFormatter {
     PrimaryPos basePos = item.primaryPos;
     for (int g = 1; g < gc; g++) {
       MorphemeGroup grp = analysis.getGroup(g);
-      Morpheme deriv = grp.getMorphemes().getFirst().morpheme;
+      Morpheme deriv = UdFeatureMapper.canonical(grp.getMorphemes().getFirst().morpheme);
       if (LEXICAL_DERIVATION_IDS.contains(deriv.id)) {
         lastLexGroup = g;
         if (grp.getPos() != PrimaryPos.Unknown) {
@@ -82,14 +83,17 @@ public final class UniMorphFormatter implements AnalysisFormatter {
       if (isZeroVerbGroup) {
         copulaMorphemes = new ArrayList<>(mds.size() - start);
         for (int i = start; i < mds.size(); i++) {
-          copulaMorphemes.add(mds.get(i).morpheme);
+          copulaMorphemes.add(UdFeatureMapper.canonical(mds.get(i).morpheme));
         }
       } else {
-        if (g > lastLexGroup && !mds.isEmpty() && !LEXICAL_DERIVATION_IDS.contains(mds.getFirst().morpheme.id)) {
-          baseMorphemes.add(mds.getFirst().morpheme);
+        if (g > lastLexGroup && !mds.isEmpty()) {
+          Morpheme first = UdFeatureMapper.canonical(mds.getFirst().morpheme);
+          if (!LEXICAL_DERIVATION_IDS.contains(first.id)) {
+            baseMorphemes.add(first);
+          }
         }
         for (int i = start; i < mds.size(); i++) {
-          baseMorphemes.add(mds.get(i).morpheme);
+          baseMorphemes.add(UdFeatureMapper.canonical(mds.get(i).morpheme));
         }
       }
     }
@@ -311,7 +315,7 @@ public final class UniMorphFormatter implements AnalysisFormatter {
         case "P1pl" -> possTag = "PSS1P";
         case "P2pl" -> possTag = "PSS2P";
         case "P3pl" -> possTag = "PSS3P";
-        case "Acc", "Dat", "Loc", "Abl", "Gen", "Ins" -> caseTag = m.id.toUpperCase();
+        case "Acc", "Dat", "Loc", "Abl", "Gen", "Ins" -> caseTag = m.id.toUpperCase(Locale.ROOT);
         default -> {}
       }
     }

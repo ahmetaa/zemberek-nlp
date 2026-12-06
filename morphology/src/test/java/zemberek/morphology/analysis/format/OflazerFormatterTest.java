@@ -207,4 +207,24 @@ public class OflazerFormatterTest {
       }
     }
   }
+
+  @Test
+  public void informalMorphemesMapToCanonicalTags() {
+    TurkishMorphology informal = TurkishMorphology.builder()
+        .disableCache()
+        .useInformalAnalysis()
+        .setLexicon("gelmek", "yapmak", "gitmek [A:Voicing]")
+        .build();
+    OflazerFormatter sak = OflazerFormatter.sak2008();
+
+    Assert.assertEquals(
+        "gel+Verb+Neg+Fut+A1sg",
+        sak.format(informal.analyze("gelmiycem").getAnalysisResults().get(0)));
+    Assert.assertEquals(
+        "yap+Verb^DB+Verb+Able+Neg+Fut+A1sg",
+        sak.format(informal.analyze("yapamıycam").getAnalysisResults().get(0)));
+    Assert.assertEquals(
+        "git+Verb+Pos+Prog1+Past+A3sg",
+        sak.format(informal.analyze("gidiyodu").getAnalysisResults().get(0)));
+  }
 }

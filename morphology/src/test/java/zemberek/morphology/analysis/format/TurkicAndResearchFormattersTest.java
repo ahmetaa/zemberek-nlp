@@ -2,6 +2,7 @@ package zemberek.morphology.analysis.format;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -173,6 +174,46 @@ public class TurkicAndResearchFormattersTest {
           Assert.assertEquals(2, SegmentedSurfaceFormatter.LEIPZIG.format(cand).split("\t", -1).length);
         }
       }
+    }
+  }
+
+  @Test
+  public void informalMorphemesAndTurkishLocaleUseCanonicalAsciiTags() {
+    TurkishMorphology informal = TurkishMorphology.builder()
+        .disableCache()
+        .useInformalAnalysis()
+        .setLexicon("gelmek", "yapmak", "gitmek [A:Voicing]", "kitap")
+        .build();
+
+    SingleAnalysis gelmiycem = informal.analyze("gelmiycem").getAnalysisResults().get(0);
+    Assert.assertEquals("gel<v><neg><fut><p1><sg>", AnalysisFormatters.APERTIUM_TURKIC.format(gelmiycem));
+    Assert.assertEquals("gelmek\tgelmiycem\tV;IND;FUT;1;SG;NEG;DECL",
+        AnalysisFormatters.UNIMORPH.format(gelmiycem));
+    Assert.assertTrue(AnalysisFormatters.LEIPZIG_INTERLINEAR.format(gelmiycem).endsWith("\tgel-NEG-FUT-1SG"));
+
+    SingleAnalysis yapamiycam = informal.analyze("yapamıycam").getAnalysisResults().get(0);
+    Assert.assertEquals("yap<v><abil><neg><fut><p1><sg>", AnalysisFormatters.APERTIUM_TURKIC.format(yapamiycam));
+    Assert.assertEquals("yapmak\tyapamıycam\tV;POT;IND;FUT;1;SG;NEG;DECL",
+        AnalysisFormatters.UNIMORPH.format(yapamiycam));
+    Assert.assertTrue(AnalysisFormatters.LEIPZIG_INTERLINEAR.format(yapamiycam).endsWith("\tyap-ABIL.NEG-FUT-1SG"));
+
+    SingleAnalysis gidiyo = informal.analyze("gidiyo").getAnalysisResults().get(0);
+    Assert.assertEquals("git<v><prog><p3><sg>", AnalysisFormatters.APERTIUM_TURKIC.format(gidiyo));
+    Assert.assertEquals("gitmek\tgidiyo\tV;IND;PRS;PROG;3;SG;POS;DECL",
+        AnalysisFormatters.UNIMORPH.format(gidiyo));
+    Assert.assertEquals("gid-iyo\tgit-PROG", AnalysisFormatters.LEIPZIG_INTERLINEAR.format(gidiyo));
+
+    Locale prev = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr"));
+    try {
+      SingleAnalysis asIf = findAnalysis("okurcasına", "AsIf");
+      Assert.assertTrue(AnalysisFormatters.APERTIUM_TURKIC.format(asIf).contains("<asif>"));
+      SingleAnalysis justLike = findAnalysis("kitapsı", "JustLike");
+      Assert.assertTrue(AnalysisFormatters.LEIPZIG_INTERLINEAR.format(justLike).endsWith("-JUSTLIKE"));
+      SingleAnalysis infIns = findAnalysis("gelmekle", "Inf1→Noun+A3sg+le:Ins");
+      Assert.assertTrue(UniMorphFormatter.BUNDLE_ONLY.format(infIns).contains(";INS"));
+    } finally {
+      Locale.setDefault(prev);
     }
   }
 }
