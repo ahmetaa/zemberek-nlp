@@ -74,5 +74,28 @@ public class WordGeneratorTest extends AnalyzerTestBase {
     Assert.assertEquals("yapalım", results.get(0).surface);
   }
 
+  @Test
+  public void testExactStemAndModifiedStemLookup() {
+    WordGenerator gen = new WordGenerator(getMorphotactics(
+        "e", "el", "elma", "kitap", "okumak", "gitmek [A:Voicing]"));
 
+    Assert.assertEquals(
+        List.of("elmaya"),
+        gen.generate("elma", List.of("Dat")).stream().map(r -> r.surface).toList());
+    Assert.assertEquals(
+        List.of("kitaba"),
+        gen.generate("kitap", List.of("Dat")).stream().map(r -> r.surface).toList());
+    Assert.assertEquals(
+        List.of("okuyorum"),
+        gen.generate("oku", List.of("Prog1", "A1sg")).stream().map(r -> r.surface).toList());
+    Assert.assertEquals(
+        List.of("okuyorum"),
+        gen.generate("okumak", List.of("Prog1", "A1sg")).stream().map(r -> r.surface).toList());
+    Assert.assertEquals(
+        List.of("gidiyor"),
+        gen.generate("git", List.of("Prog1", "A3sg")).stream().map(r -> r.surface).toList());
+    Assert.assertEquals(
+        List.of("kitaba"),
+        gen.generate("kitab", List.of("Dat")).stream().map(r -> r.surface).toList());
+  }
 }
