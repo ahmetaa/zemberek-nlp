@@ -326,7 +326,7 @@ final class PronounMorphotactics {
   private static void connectVerbAfterPronoun(MorphotacticStates s) {
     s.pvVerbRoot_S.addEmpty(s.pvPresent_S);
     s.pvVerbRoot_S.add(s.vWhile_S, "+yken");
-    s.pvVerbRoot_S.add(s.pvPast_S, "+ydI");
+    s.pvVerbRoot_S.add(s.pvPast_S, "+y>dI");
     s.pvVerbRoot_S.add(s.pvNarr_S, "+ymIş");
     s.pvVerbRoot_S.add(s.pvCond_S, "+ysA");
 
