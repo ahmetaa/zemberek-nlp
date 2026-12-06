@@ -143,6 +143,16 @@ public class SingleAnalysisTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void getLemmasPreservesIntrinsicSoftGTest() {
+    RuleBasedAnalyzer analyzer = getAnalyzer("dağ", "sağ [P:Adj]", "yağ");
+
+    Assert.assertEquals(toList("dağ"), analyzer.analyze("dağdı").get(0).getLemmas());
+    Assert.assertEquals(toList("sağ"), analyzer.analyze("sağdı").get(0).getLemmas());
+    Assert.assertEquals(toList("yağ"), analyzer.analyze("yağmış").get(0).getLemmas());
+    Assert.assertEquals(toList("dağ", "dağcık"), analyzer.analyze("dağcığa").get(0).getLemmas());
+  }
+
+  @Test
   public void regularWordAndEndingPredicatesTest() {
     RuleBasedAnalyzer analyzer = getAnalyzer(
         "kitap",
