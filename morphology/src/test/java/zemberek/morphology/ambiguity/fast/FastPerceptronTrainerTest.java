@@ -5,9 +5,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.Assert;
 import org.junit.Test;
 import zemberek.core.data.Weights;
+import zemberek.core.turkish.SecondaryPos;
 import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.ambiguity.fast.FastPerceptronAmbiguityResolverTrainer.DataSet;
 import zemberek.morphology.analysis.SentenceAnalysis;
@@ -100,5 +102,52 @@ public class FastPerceptronTrainerTest {
       Files.deleteIfExists(tempDir.resolve("test-model.txt"));
       Files.deleteIfExists(tempDir);
     }
+  }
+
+  @Test
+  public void testTrainerLearnsProperNounCasingWeights() {
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .setLexicon("deniz", "Deniz [P:Noun,Prop]", "bugün", "gelmek")
+        .disableCache()
+        .build();
+
+    List<SentenceAnalysis> sentences = new ArrayList<>();
+    for (var entry : List.of(
+        Map.entry("Bugün Deniz geldi", true),
+        Map.entry("Bugün deniz geldi", false))) {
+      List<WordAnalysis> waList = morphology.analyzeSentence(entry.getKey());
+      List<SentenceWordAnalysis> swaList = new ArrayList<>();
+      for (int i = 0; i < waList.size(); i++) {
+        WordAnalysis wa = waList.get(i);
+        SingleAnalysis chosen = wa.getAnalysisResults().get(0);
+        if (i == 1) {
+          boolean wantProp = entry.getValue();
+          chosen = wa.getAnalysisResults().stream()
+              .filter(a -> (a.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun) == wantProp)
+              .findFirst()
+              .orElseThrow();
+        }
+        swaList.add(new SentenceWordAnalysis(chosen, wa));
+      }
+      sentences.add(new SentenceAnalysis(entry.getKey(), swaList));
+    }
+
+    FastPerceptronAmbiguityResolverTrainer trainer = new FastPerceptronAmbiguityResolverTrainer();
+    FastPerceptronAmbiguityResolver resolver = trainer.train(new DataSet(sentences), 40);
+    Weights averaged = trainer.getAveragedWeights();
+
+    Assert.assertTrue("Expected positive P:PROPER weight", averaged.get("P:PROPER") > 0f);
+    Assert.assertTrue("Expected positive P:PROPER:Deniz weight", averaged.get("P:PROPER:Deniz") > 0f);
+    Assert.assertTrue("Expected negative P:LOWER_PROPER weight", averaged.get("P:LOWER_PROPER") < 0f);
+    Assert.assertEquals(
+        1.0,
+        FastPerceptronAmbiguityResolverTrainer.evaluateAccuracy(new DataSet(sentences), resolver),
+        1e-6);
+    Assert.assertEquals(
+        1.0,
+        FastPerceptronAmbiguityResolverTrainer.evaluateAccuracy(
+            new DataSet(sentences),
+            new FastPerceptronAmbiguityResolver(averaged.compress())),
+        1e-6);
   }
 }

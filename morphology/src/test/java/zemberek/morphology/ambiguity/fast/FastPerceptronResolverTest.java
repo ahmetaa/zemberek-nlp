@@ -1,9 +1,13 @@
 package zemberek.morphology.ambiguity.fast;
 
+import java.util.List;
+import java.util.Map;
 import org.junit.Assert;
 import org.junit.Test;
 import zemberek.core.collections.IntValueMap;
+import zemberek.core.data.WeightLookup;
 import zemberek.core.data.Weights;
+import zemberek.core.turkish.SecondaryPos;
 import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.analysis.SentenceAnalysis;
 import zemberek.morphology.analysis.SingleAnalysis;
@@ -367,7 +371,7 @@ public class FastPerceptronResolverTest {
           pass1.score, pass2.score, 1e-5f);
 
       // Verify exact parity with unfactored feature dot product
-      IntValueMap<String> counts = extractor.extractFeatureCounts(pass1.bestParse);
+      IntValueMap<String> counts = extractor.extractFeatureCounts(pass1.bestParse, analyses);
       float expectedDot = 0f;
       for (IntValueMap.Entry<String> entry : counts.iterableEntries()) {
         expectedDot += decoder.model.get(entry.key) * entry.count;
@@ -507,5 +511,100 @@ public class FastPerceptronResolverTest {
     Assert.assertEquals(-4.0f, decoder.getCachedF2(cache, ctxEv, ctxGit), 1e-6f);
     Assert.assertEquals(2.0f, decoder.getCachedF15(cache, ctxKitap, ctxGit, ctxGit), 1e-6f);
     Assert.assertEquals(-3.0f, decoder.getCachedF15(cache, ctxEv, ctxGit, ctxGit), 1e-6f);
+  }
+
+  @Test
+  public void testProperNounInputCasingFeaturesAndDecoding() {
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .setLexicon("deniz", "Deniz [P:Noun,Prop]", "İstanbul [P:Noun,Prop]", "bugün", "gelmek")
+        .disableCache()
+        .build();
+
+    FastPerceptronAmbiguityResolver.FastFeatureExtractor cachedExtractor =
+        new FastPerceptronAmbiguityResolver.FastFeatureExtractor(true);
+
+    SingleAnalysis bugun = morphology.analyze("bugün").getAnalysisResults().get(0);
+    SingleAnalysis denizProp = morphology.analyze("Deniz").getAnalysisResults().stream()
+        .filter(a -> a.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun)
+        .findFirst()
+        .orElseThrow();
+    SingleAnalysis istanbulProp = morphology.analyze("İstanbul").getAnalysisResults().get(0);
+
+    // Same SingleAnalysis object must emit distinct features per surface casing (even with cache on)
+    SingleAnalysis[] midTrigram = {
+        FastPerceptronAmbiguityResolver.sentenceBegin, bugun, denizProp
+    };
+    IntValueMap<String> upperMid = cachedExtractor.extractFromTrigram(midTrigram, "Deniz");
+    Assert.assertTrue(upperMid.contains("P:PROPER"));
+    Assert.assertTrue(upperMid.contains("P:PROPER:Deniz"));
+    Assert.assertFalse(upperMid.contains("P:LOWER_PROPER"));
+    Assert.assertFalse(upperMid.contains("P:INIT_PROPER:Deniz"));
+
+    IntValueMap<String> lowerMid = cachedExtractor.extractFromTrigram(midTrigram, "deniz");
+    Assert.assertTrue(lowerMid.contains("P:LOWER_PROPER"));
+    Assert.assertFalse(lowerMid.contains("P:PROPER"));
+
+    SingleAnalysis[] initTrigram = {
+        FastPerceptronAmbiguityResolver.sentenceBegin,
+        FastPerceptronAmbiguityResolver.sentenceBegin,
+        istanbulProp
+    };
+    IntValueMap<String> initTurkishUpper = cachedExtractor.extractFromTrigram(initTrigram, "İstanbul");
+    Assert.assertTrue(initTurkishUpper.contains("P:INIT_PROPER:İstanbul"));
+    Assert.assertFalse(initTurkishUpper.contains("P:PROPER"));
+    Assert.assertFalse(initTurkishUpper.contains("P:LOWER_PROPER"));
+
+    // Mutable Weights & newly trained CompressedWeights (P:PROPER != 0) use true input casing
+    Weights weights = new Weights();
+    weights.put("P:PROPER", 4.0f);
+    weights.put("P:PROPER:Deniz", 1.5f);
+    weights.put("P:INIT_PROPER:Deniz", 2.5f);
+    weights.put("P:LOWER_PROPER", -5.0f);
+
+    for (WeightLookup model : new WeightLookup[]{weights, weights.compress()}) {
+      var decoder = new FastPerceptronAmbiguityResolver.FastDecoder(model, cachedExtractor);
+
+      var midUpperWa = morphology.analyzeSentence("Bugün Deniz geldi");
+      var midLowerWa = morphology.analyzeSentence("Bugün deniz geldi");
+      var initUpperWa = morphology.analyzeSentence("Deniz bugün geldi");
+
+      var midUpperRes = decoder.bestPath(midUpperWa);
+      var midLowerRes = decoder.bestPath(midLowerWa);
+      var initUpperRes = decoder.bestPath(initUpperWa);
+
+      Assert.assertEquals(
+          SecondaryPos.ProperNoun, midUpperRes.bestParse.get(1).getDictionaryItem().secondaryPos);
+      Assert.assertEquals(
+          SecondaryPos.None, midLowerRes.bestParse.get(1).getDictionaryItem().secondaryPos);
+      Assert.assertEquals(
+          SecondaryPos.ProperNoun, initUpperRes.bestParse.get(0).getDictionaryItem().secondaryPos);
+
+      // Score parity with greedy & unfactored feature extractor
+      Assert.assertEquals(midUpperRes.score, decoder.bestPathGreedy(midUpperWa).score, 1e-4f);
+      Assert.assertEquals(midLowerRes.score, decoder.bestPathGreedy(midLowerWa).score, 1e-4f);
+      Assert.assertEquals(initUpperRes.score, decoder.bestPathGreedy(initUpperWa).score, 1e-4f);
+
+      for (var pair : List.of(
+          Map.entry(midUpperWa, midUpperRes),
+          Map.entry(midLowerWa, midLowerRes),
+          Map.entry(initUpperWa, initUpperRes))) {
+        IntValueMap<String> counts =
+            cachedExtractor.extractFeatureCounts(pair.getValue().bestParse, pair.getKey());
+        float dot = 0f;
+        for (IntValueMap.Entry<String> e : counts.iterableEntries()) {
+          dot += model.get(e.key) * e.count;
+        }
+        Assert.assertEquals(dot, pair.getValue().score, 1e-4f);
+      }
+    }
+
+    // Legacy CompressedWeights (P:PROPER == 0, P:LOWER_PROPER != 0) keeps surfaceForm() fallback
+    Weights legacy = new Weights();
+    legacy.put("P:LOWER_PROPER", -8.0f);
+    var legacyDecoder = new FastPerceptronAmbiguityResolver.FastDecoder(legacy.compress());
+    var midUpperWa = morphology.analyzeSentence("Bugün Deniz geldi");
+    Assert.assertEquals(
+        SecondaryPos.None,
+        legacyDecoder.bestPath(midUpperWa).bestParse.get(1).getDictionaryItem().secondaryPos);
   }
 }
