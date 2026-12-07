@@ -52,16 +52,18 @@ public class NonTdkNounAttributesTest extends AnalyzerTestBase {
   }
 
   @Test
-  public void camiiSanayiiBayiiHaveTheLemmaTheyReferTo() {
+  public void olderP3sgOfArabicWords() {
     String[][] cases = {
-        {"camii", "cami"}, {"sanayiine", "sanayi"}, {"bayii", "bayi"},
-        {"Camii'ne", "cami"}, {"Sanayii'nde", "sanayi"}};
+        {"camii", "[cami:Noun] cami:Noun+A3sg+i:P3sg"},
+        {"bayii", "[bayi:Noun] bayi:Noun+A3sg+i:P3sg"},
+        {"sanayiine", "[sanayi:Noun] sanayi:Noun+A3sg+i:P3sg+ne:Dat"},
+        {"mevkiine", "[mevki:Noun] mevki:Noun+A3sg+i:P3sg+ne:Dat"},
+        {"Camii'ne", "[cami:Noun] cami:Noun+A3sg+i:P3sg+ne:Dat"}};
     for (String[] c : cases) {
-      List<SingleAnalysis> analyses = defaultMorphology.analyze(c[0]).getAnalysisResults();
-      Assert.assertFalse(c[0], analyses.isEmpty());
-      for (SingleAnalysis a : analyses) {
-        Assert.assertEquals(c[0], c[1], a.getDictionaryItem().lemma);
-      }
+      List<String> analyses = defaultMorphology.analyze(c[0]).getAnalysisResults().stream()
+          .map(SingleAnalysis::formatLong)
+          .collect(Collectors.toList());
+      Assert.assertEquals(c[0], List.of(c[1]), analyses);
     }
   }
 

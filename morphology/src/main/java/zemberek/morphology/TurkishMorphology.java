@@ -23,7 +23,6 @@ import zemberek.morphology.analysis.SingleAnalysis;
 import zemberek.morphology.analysis.UnidentifiedTokenAnalyzer;
 import zemberek.morphology.analysis.WordAnalysis;
 import zemberek.morphology.generator.WordGenerator;
-import zemberek.morphology.lexicon.DictionaryItem;
 import zemberek.morphology.lexicon.RootLexicon;
 import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
 import zemberek.morphology.morphotactics.TurkishMorphotactics;
@@ -379,13 +378,6 @@ public class TurkishMorphology {
     }
     String stem =
         TurkishAlphabet.INSTANCE.normalize(normalized.substring(0, index).replace("'", ""));
-    // A Dummy item, such as "camii", the possessive of "cami", isn't a common noun,
-    // although its analyses have the item it refers to.
-    for (DictionaryItem item : lexicon.getMatchingItems(stem)) {
-      if (item.hasAttribute(RootAttribute.Dummy)) {
-        return false;
-      }
-    }
     boolean hasDirectCommonNounStem = false;
     for (SingleAnalysis a : result) {
       SecondaryPos sPos = a.getDictionaryItem().secondaryPos;
