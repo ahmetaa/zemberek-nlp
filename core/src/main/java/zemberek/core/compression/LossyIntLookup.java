@@ -3,24 +3,26 @@ package zemberek.core.compression;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.PushbackInputStream;
 import java.nio.file.Path;
 import java.util.List;
 import zemberek.core.collections.FloatValueMap;
-import zemberek.core.hash.Mphf;
-import zemberek.core.hash.MultiLevelMphf;
-import zemberek.core.hash.StringHashKeyProvider;
+import zemberek.core.hash.CompactMphf;
 import zemberek.core.io.Bytes;
 import zemberek.core.io.IOUtil;
 
 /**
- * This is a compact integer value lookup. Keys are considered as Strings. There may be false
- * positives (that it can return values of other keys for an input). But the probability of occurring
- * this is very low.
+ * Compact String-to-int/float lookup backed by {@link CompactMphf}, a full 32-bit
+ * {@link String#hashCode()} fingerprint per slot, and an L2-cache-resident negative-filter bitmap
+ * (capped at 256 KiB). False positives on absent keys require both an MPHF slot match and an exact
+ * 32-bit hash collision.
  */
 public class LossyIntLookup {
 
-  private static final int BITMAP_MASK = 0xffffff;
+  public static final int MAGIC = 0xcafebef0;
+
+  // Cap bitmap at 256 KiB (2^21 bits = 32,768 longs) so it stays hot in L2 cache;
+  // scale down to smaller powers of two (~8-16 bits/key, min 1 long) for small lookups.
+  private static final int MAX_BITMAP_LONGS = 1 << (21 - 6);
   private static final int[] POW31 = new int[256];
 
   static {
@@ -30,39 +32,62 @@ public class LossyIntLookup {
     }
   }
 
-  private Mphf mphf; // Minimal perfect hash function that provides string to integer index lookup.
-  private int[] data; // contains fingerprints and actual data.
+  private final CompactMphf mphf;
+  private final int[] data; // interleaved [fingerprint, rawValue] pairs
   private final long[] fingerprintBitmap;
 
-  private static final int MAGIC = 0xcafebeef;
-
-  private LossyIntLookup(Mphf mphf, int[] data) {
+  private LossyIntLookup(CompactMphf mphf, int[] data) {
     this.mphf = mphf;
     this.data = data;
-    long[] bitmap = new long[1 << (24 - 6)];
+    long[] bitmap = new long[bitmapLongCount(data.length >>> 1)];
+    int mask = bitmap.length - 1;
     for (int i = 0; i < data.length; i += 2) {
-      int fp = data[i] & BITMAP_MASK;
-      bitmap[fp >>> 6] |= (1L << fp);
+      int fp = data[i];
+      bitmap[(fp >>> 6) & mask] |= (1L << fp);
     }
     this.fingerprintBitmap = bitmap;
   }
 
+  static int bitmapLongCount(int keyCount) {
+    if (keyCount <= 8) {
+      return 1;
+    }
+    return Math.min(MAX_BITMAP_LONGS, Math.max(1, Integer.highestOneBit(keyCount - 1) >>> 2));
+  }
+
+  private static int pow31(int exp) {
+    if (exp < POW31.length) {
+      return POW31[exp];
+    }
+    int base = 31;
+    int result = 1;
+    int e = exp;
+    while (e > 0) {
+      if ((e & 1) != 0) {
+        result *= base;
+      }
+      base *= base;
+      e >>>= 1;
+    }
+    return result;
+  }
+
+  private boolean mayContain(int fingerprint) {
+    long[] bitmap = this.fingerprintBitmap;
+    return (bitmap[(fingerprint >>> 6) & (bitmap.length - 1)] & (1L << fingerprint)) != 0L;
+  }
+
   public int get(String s) {
-    int fingerprint = getFingerprint(s);
-    int b = fingerprint & BITMAP_MASK;
-    if ((fingerprintBitmap[b >>> 6] & (1L << b)) == 0L) {
+    int fingerprint = s.hashCode();
+    if (!mayContain(fingerprint)) {
       return 0;
     }
-    int index = mphf.get(s) * 2;
-    if (fingerprint == data[index]) {
-      return data[index + 1];
-    } else {
-      return 0;
-    }
+    int index = mphf.get(s) << 1;
+    return fingerprint == data[index] ? data[index + 1] : 0;
   }
 
   public int size() {
-    return data.length / 2;
+    return data.length >>> 1;
   }
 
   public float getAsFloat(String s) {
@@ -73,82 +98,58 @@ public class LossyIntLookup {
    * Evaluates {@code getAsFloat(prefix + suffix)} without allocating the concatenated string.
    */
   public float getAsFloat(String prefix, String suffix) {
-    int sLen = suffix.length();
-    if (sLen < POW31.length) {
-      int fingerprint = (prefix.hashCode() * POW31[sLen] + suffix.hashCode()) & 0x7ffffff;
-      int b = fingerprint & BITMAP_MASK;
-      if ((fingerprintBitmap[b >>> 6] & (1L << b)) == 0L) {
-        return 0f;
-      }
-      int index = mphf.get(prefix, suffix) * 2;
-      return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
+    int fingerprint = prefix.hashCode() * pow31(suffix.length()) + suffix.hashCode();
+    if (!mayContain(fingerprint)) {
+      return 0f;
     }
-    return Float.intBitsToFloat(get(prefix + suffix));
+    int index = mphf.get(prefix, suffix) << 1;
+    return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
   }
 
   /**
    * Evaluates {@code getAsFloat(p1 + p2 + p3)} without allocating the concatenated string.
    */
   public float getAsFloat(String p1, String p2, String p3) {
-    int len2 = p2.length();
-    int len3 = p3.length();
-    if (len2 < POW31.length && len3 < POW31.length) {
-      int h = (p1.hashCode() * POW31[len2] + p2.hashCode()) * POW31[len3] + p3.hashCode();
-      int fingerprint = h & 0x7ffffff;
-      int b = fingerprint & BITMAP_MASK;
-      if ((fingerprintBitmap[b >>> 6] & (1L << b)) == 0L) {
-        return 0f;
-      }
-      int index = mphf.get(p1, p2, p3) * 2;
-      return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
+    int fingerprint =
+        (p1.hashCode() * pow31(p2.length()) + p2.hashCode()) * pow31(p3.length()) + p3.hashCode();
+    if (!mayContain(fingerprint)) {
+      return 0f;
     }
-    return Float.intBitsToFloat(get(p1 + p2 + p3));
+    int index = mphf.get(p1, p2, p3) << 1;
+    return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
   }
 
   /**
    * Evaluates {@code getAsFloat(p1 + p2 + p3 + p4)} without allocating the concatenated string.
    */
   public float getAsFloat(String p1, String p2, String p3, String p4) {
-    int len2 = p2.length();
-    int len3 = p3.length();
-    int len4 = p4.length();
-    if (len2 < POW31.length && len3 < POW31.length && len4 < POW31.length) {
-      int h = p1.hashCode() * POW31[len2] + p2.hashCode();
-      h = h * POW31[len3] + p3.hashCode();
-      h = h * POW31[len4] + p4.hashCode();
-      int fingerprint = h & 0x7ffffff;
-      int b = fingerprint & BITMAP_MASK;
-      if ((fingerprintBitmap[b >>> 6] & (1L << b)) == 0L) {
-        return 0f;
-      }
-      int index = mphf.get(p1, p2, p3, p4) * 2;
-      return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
+    int h = p1.hashCode() * pow31(p2.length()) + p2.hashCode();
+    h = h * pow31(p3.length()) + p3.hashCode();
+    int fingerprint = h * pow31(p4.length()) + p4.hashCode();
+    if (!mayContain(fingerprint)) {
+      return 0f;
     }
-    return Float.intBitsToFloat(get(p1 + p2 + p3 + p4));
-  }
-
-  private static int getFingerprint(String s) {
-    return s.hashCode() & 0x7ffffff;
+    int index = mphf.get(p1, p2, p3, p4) << 1;
+    return fingerprint == data[index] ? Float.intBitsToFloat(data[index + 1]) : 0f;
   }
 
   /**
-   * Generates a LossyIntLookup from a String->Float lookup
+   * Generates a LossyIntLookup from a String->Float lookup.
    */
   public static LossyIntLookup generate(FloatValueMap<String> lookup) {
     List<String> keyList = lookup.getKeyList();
-    StringHashKeyProvider provider = new StringHashKeyProvider(keyList);
-    MultiLevelMphf mphf = MultiLevelMphf.generate(provider);
+    CompactMphf mphf = CompactMphf.generateStrings(keyList);
     int[] data = new int[keyList.size() * 2];
     for (String s : keyList) {
-      int index = mphf.get(s);
-      data[index * 2] = getFingerprint(s); // fingerprint
-      data[index * 2 + 1] = Float.floatToIntBits(lookup.get(s)); // data in int form
+      int index = mphf.get(s) << 1;
+      data[index] = s.hashCode();
+      data[index + 1] = Float.floatToIntBits(lookup.get(s));
     }
     return new LossyIntLookup(mphf, data);
   }
 
   /**
-   * Serialized this data structure to a binary file.
+   * Serializes this data structure to a binary file.
    */
   public void serialize(Path path) throws IOException {
     try (DataOutputStream dos = IOUtil.getDataOutputStream(path)) {
@@ -162,35 +163,46 @@ public class LossyIntLookup {
   }
 
   /**
-   * Checks if input {@link DataInputStream} [dis] contains a serialized LossyIntLookup.
+   * Checks if input {@link DataInputStream} contains a serialized LossyIntLookup.
    */
   public static boolean checkStream(DataInputStream dis) throws IOException {
-    PushbackInputStream pis = new PushbackInputStream(dis, 4);
-    byte[] fourBytes = new byte[4];
-    int c = dis.read(fourBytes);
-    if (c < 4) {
-      return false;
+    boolean markable = dis.markSupported();
+    if (markable) {
+      dis.mark(4);
     }
-    int magic = Bytes.toInt(fourBytes, true);
-    pis.unread(fourBytes);
-    return magic == MAGIC;
+    byte[] fourBytes = new byte[4];
+    int read = 0;
+    while (read < 4) {
+      int c = dis.read(fourBytes, read, 4 - read);
+      if (c < 0) {
+        break;
+      }
+      read += c;
+    }
+    if (markable) {
+      dis.reset();
+    }
+    return read == 4 && Bytes.toInt(fourBytes, true) == MAGIC;
   }
 
   /**
-   * Deseializes a LossyIntLookup structure from a {@link DataInputStream} [dis]
+   * Deserializes a LossyIntLookup structure from a {@link DataInputStream}.
    */
   public static LossyIntLookup deserialize(DataInputStream dis) throws IOException {
-    long magic = dis.readInt();
+    int magic = dis.readInt();
     if (magic != MAGIC) {
-      throw new IllegalStateException("File does not carry expected value in the beginning.");
+      throw new IllegalStateException(
+          String.format("Invalid LossyIntLookup magic: 0x%08x (expected 0x%08x)", magic, MAGIC));
     }
     int length = dis.readInt();
+    if (length < 0 || (length & 1) != 0) {
+      throw new IOException("Invalid LossyIntLookup data length: " + length);
+    }
     int[] data = new int[length];
     for (int i = 0; i < data.length; i++) {
       data[i] = dis.readInt();
     }
-    Mphf mphf = MultiLevelMphf.deserialize(dis);
+    CompactMphf mphf = CompactMphf.deserialize(dis);
     return new LossyIntLookup(mphf, data);
   }
-
 }
