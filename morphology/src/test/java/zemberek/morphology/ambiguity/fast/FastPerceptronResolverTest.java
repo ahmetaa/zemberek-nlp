@@ -372,12 +372,12 @@ public class FastPerceptronResolverTest {
 
       // Verify exact parity with unfactored feature dot product
       IntValueMap<String> counts = extractor.extractFeatureCounts(pass1.bestParse, analyses);
-      float expectedDot = 0f;
+      double expectedDot = 0.0;
       for (IntValueMap.Entry<String> entry : counts.iterableEntries()) {
-        expectedDot += decoder.model.get(entry.key) * entry.count;
+        expectedDot += (double) decoder.model.get(entry.key) * entry.count;
       }
       Assert.assertEquals("CompressedWeights decoder score must match unfactored dot product",
-          expectedDot, pass1.score, 1e-4f);
+          (float) expectedDot, pass1.score, 1e-4f);
 
       // Verify multi-threaded fallback cache parity
       final FastPerceptronAmbiguityResolver.FastDecodeResult[] workerResult =
