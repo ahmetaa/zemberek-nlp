@@ -15,7 +15,9 @@ public class AnalysisCache {
   private static final int DEFAULT_MAX_CACHE_CAPACITY = 32_768;
   private static final int CACHE_CAPACITY_LIMIT = 1_000_000;
 
-  private final Cache<String, WordAnalysis> cache;
+  private record TokenKey(Token.Type type, String text) {}
+
+  private final Cache<Object, WordAnalysis> cache;
   private final boolean cacheDisabled;
 
   AnalysisCache(Builder builder) {
@@ -95,14 +97,16 @@ public class AnalysisCache {
     if (cacheDisabled) {
       return analysisProvider.apply(input);
     }
-    return cache.get(input, analysisProvider);
+    return cache.get(input, k -> analysisProvider.apply(input));
   }
 
   public WordAnalysis getAnalysis(Token input, Function<Token, WordAnalysis> analysisProvider) {
     if (cacheDisabled) {
       return analysisProvider.apply(input);
     }
-    return cache.get(input.getText(), k -> analysisProvider.apply(input));
+    return cache.get(
+        new TokenKey(input.getType(), input.getText()),
+        k -> analysisProvider.apply(input));
   }
 
   @Override

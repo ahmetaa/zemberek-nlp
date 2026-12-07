@@ -388,6 +388,35 @@ public class TurkishMorphologyFunctionalTests {
     });
     Assert.assertEquals(2, stringCalls.get());
 
+    Token sameTextWord = new Token("I", Token.Type.Word, 0, 0);
+    Token sameTextRoman = new Token("I", Token.Type.RomanNumeral, 0, 0);
+    WordAnalysis wordResult = new WordAnalysis("I", "i", java.util.List.of());
+    WordAnalysis romanResult = new WordAnalysis("I", "I", java.util.List.of());
+    WordAnalysis stringResult = new WordAnalysis("I", "str", java.util.List.of());
+    AtomicInteger distinctTypeCalls = new AtomicInteger();
+
+    Assert.assertSame(stringResult, cache.getAnalysis("I", k -> {
+      distinctTypeCalls.incrementAndGet();
+      return stringResult;
+    }));
+    Assert.assertSame(wordResult, cache.getAnalysis(sameTextWord, t -> {
+      distinctTypeCalls.incrementAndGet();
+      return wordResult;
+    }));
+    Assert.assertSame(romanResult, cache.getAnalysis(sameTextRoman, t -> {
+      distinctTypeCalls.incrementAndGet();
+      return romanResult;
+    }));
+    Assert.assertSame(wordResult, cache.getAnalysis(sameTextWord, t -> {
+      distinctTypeCalls.incrementAndGet();
+      return romanResult;
+    }));
+    Assert.assertSame(romanResult, cache.getAnalysis(sameTextRoman, t -> {
+      distinctTypeCalls.incrementAndGet();
+      return wordResult;
+    }));
+    Assert.assertEquals(3, distinctTypeCalls.get());
+
     AnalysisCache disabled = AnalysisCache.builder().disableDynamicCache().build();
     Assert.assertEquals("Cache is disabled.", disabled.toString());
   }
