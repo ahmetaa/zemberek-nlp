@@ -52,6 +52,20 @@ public class NonTdkNounAttributesTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void camiiSanayiiBayiiHaveTheLemmaTheyReferTo() {
+    String[][] cases = {
+        {"camii", "cami"}, {"sanayiine", "sanayi"}, {"bayii", "bayi"},
+        {"Camii'ne", "cami"}, {"Sanayii'nde", "sanayi"}};
+    for (String[] c : cases) {
+      List<SingleAnalysis> analyses = defaultMorphology.analyze(c[0]).getAnalysisResults();
+      Assert.assertFalse(c[0], analyses.isEmpty());
+      for (SingleAnalysis a : analyses) {
+        Assert.assertEquals(c[0], c[1], a.getDictionaryItem().lemma);
+      }
+    }
+  }
+
+  @Test
   public void familyMemberImplicitPluralsInDefaultLexicon() {
     List<SingleAnalysis> annemler =
         defaultMorphology.analyze("annemler").getAnalysisResults().stream()

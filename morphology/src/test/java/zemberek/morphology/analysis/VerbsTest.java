@@ -813,4 +813,22 @@ public class VerbsTest extends AnalyzerTestBase {
     Assert.assertFalse(analyses.stream().anyMatch(
         a -> a.formatLong().contains("Recip")));
   }
+
+  @Test
+  public void opmekShouldNotHaveReciprocal() {
+    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+    WordAnalysis analyses = morphology.analyze("öptü");
+    Assert.assertTrue(analyses.stream().anyMatch(
+        a -> "[öpmek:Verb] öp:Verb+tü:Past+A3sg".equals(a.formatLong())));
+    Assert.assertFalse(analyses.stream().anyMatch(
+        a -> a.formatLong().contains("Recip")));
+  }
+
+  @Test
+  public void deyinceYiyince() {
+    AnalysisTester tester = getTester("demek", "yemek");
+    tester.expectAny("deyince", matchesTailLex("Verb + When + Adv"));
+    tester.expectAny("yiyince", matchesTailLex("Verb + When + Adv"));
+    tester.expectFail("diyince", "yeyince");
+  }
 }

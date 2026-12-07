@@ -353,6 +353,8 @@ public class NounDerivationTest extends AnalyzerTestBase {
     AnalysisTester tester = getTester("değil [P:Verb]");
     tester.expectSingle("değil", matchesTailLex("Neg + Pres + A3sg"));
     tester.expectSingle("değildi", matchesTailLex("Neg + Past + A3sg"));
+    tester.expectAny("değillerdi", matchesTailLex("Neg + Pres + A3pl + Past"));
+    tester.expectAny("değildiler", matchesTailLex("Neg + Past + A3pl"));
     tester.expectSingle("değilim", matchesTailLex("Neg + Pres + A1sg"));
     tester.expectSingle("değildir", matchesTailLex("Neg + Pres + A3sg + Cop"));
     tester.expectSingle("değilimdir", matchesTailLex("Neg + Pres + A1sg + Cop"));

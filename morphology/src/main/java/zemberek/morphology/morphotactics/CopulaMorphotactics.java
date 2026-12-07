@@ -136,8 +136,10 @@ final class CopulaMorphotactics {
     s.nA3pl_ST.add(s.vAsIf_S, ">cAsInA", asIfCond);
 
     // Allow A3pl before Past/Narr/Cond/While on oblique nominal predicates: "evdelerdi", "evdelermiş".
+    // "değil" takes it too: "değillerdi".
     Condition nA3plAfterCase = Conditions.previousStateIs(s.nPresent_S)
-        .and(new Conditions.PreviousGroupContains(s.loc_ST, s.abl_ST, s.dat_ST, s.ins_ST));
+        .and(new Conditions.PreviousGroupContains(s.loc_ST, s.abl_ST, s.dat_ST, s.ins_ST)
+            .or(rootIs(degilRoot)));
     s.nA3pl_ST.add(s.vPastAfterTense_ST, "dI", nA3plAfterCase);
     s.nA3pl_ST.add(s.vNarrAfterTense_ST, "mIş", nA3plAfterCase);
     s.nA3pl_ST.add(s.vCond_ST, "sA", nA3plAfterCase);
