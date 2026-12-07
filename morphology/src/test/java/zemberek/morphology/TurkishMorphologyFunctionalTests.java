@@ -589,4 +589,17 @@ public class TurkishMorphologyFunctionalTests {
         java.util.List.of("beteke"),
         morph.getLexicon().getItemById("Btk_Noun_Abbrv").alternativePronunciations);
   }
+
+  @Test
+  public void useDefaultLexiconTest() {
+    TurkishMorphology morph = TurkishMorphology.builder()
+        .useDefaultLexicon()
+        .useInformalAnalysis()
+        .disableCache()
+        .build();
+
+    Assert.assertSame(RootLexicon.getDefault(), morph.getLexicon());
+    Assert.assertTrue(morph.analyze("kitaplar").isCorrect());
+    Assert.assertTrue(morph.analyze("gidiyo").isCorrect());
+  }
 }
