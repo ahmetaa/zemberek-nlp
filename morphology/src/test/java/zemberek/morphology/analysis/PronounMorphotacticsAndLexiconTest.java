@@ -144,6 +144,60 @@ public class PronounMorphotacticsAndLexiconTest extends AnalyzerTestBase {
     tester.expectSingle("onlardı", matchesTailLex("Pron + A3pl + Zero + Verb + Past + A3sg"));
   }
 
+  @Test
+  public void pronounCopulaNumberAgreement() {
+    AnalysisTester tester = getTester(
+        "ben [P:Pron,Pers]",
+        "sen [P:Pron,Pers]",
+        "biz [P:Pron,Pers]",
+        "siz [P:Pron,Pers]",
+        "kendi [P:Pron,Reflex]");
+
+    // Same-person nominative number mismatches are rejected
+    tester.expectFail(
+        "sensiniz", "sendiniz", "senmişsiniz", "senseniz",
+        "sizsin", "sizdin", "sizmişsin", "sizsen",
+        "beniz", "bendik", "benmişiz", "bensek",
+        "bizdim", "bizmişim", "bizsem");
+    // "bizim" is only genitive, not A1sg copula
+    tester.expectSingle("bizim", matchesTailLex("Pron + A1pl + Gen"));
+
+    // Cross-person predicative nominative pronouns stay valid
+    tester.expectSingle("senim", matchesTailLex("Pron + A2sg + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("sendim", matchesTailLex("Pron + A2sg + Zero + Verb + Past + A1sg"));
+    tester.expectSingle("bensin", matchesTailLex("Pron + A1sg + Zero + Verb + Pres + A2sg"));
+    tester.expectSingle("bendin", matchesTailLex("Pron + A1sg + Zero + Verb + Past + A2sg"));
+    tester.expectSingle("bizsiniz", matchesTailLex("Pron + A1pl + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("bizdiniz", matchesTailLex("Pron + A1pl + Zero + Verb + Past + A2pl"));
+    tester.expectSingle("siziz", matchesTailLex("Pron + A2pl + Zero + Verb + Pres + A1pl"));
+    tester.expectSingle("sizdik", matchesTailLex("Pron + A2pl + Zero + Verb + Past + A1pl"));
+
+    // Same-person matching-number nominative and reflexive forms stay valid
+    tester.expectAny("benim", matchesTailLex("Pron + A1sg + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("sensin", matchesTailLex("Pron + A2sg + Zero + Verb + Pres + A2sg"));
+    tester.expectSingle("biziz", matchesTailLex("Pron + A1pl + Zero + Verb + Pres + A1pl"));
+    tester.expectSingle("sizsiniz", matchesTailLex("Pron + A2pl + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("kendinizsiniz", matchesTailLex("Pron + A2pl + P2pl + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("kendinizseniz", matchesTailLex("Pron + A2pl + P2pl + Zero + Verb + Cond + A2pl"));
+
+    // Oblique copulas (including sendeyiz, bendeyiz, sendesiniz, bizdeyim) are valid
+    tester.expectSingle("sendeyim", matchesTailLex("Pron + A2sg + Loc + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("sendeyiz", matchesTailLex("Pron + A2sg + Loc + Zero + Verb + Pres + A1pl"));
+    tester.expectSingle("sendesiniz", matchesTailLex("Pron + A2sg + Loc + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("bendeyiz", matchesTailLex("Pron + A1sg + Loc + Zero + Verb + Pres + A1pl"));
+    tester.expectSingle("bendesin", matchesTailLex("Pron + A1sg + Loc + Zero + Verb + Pres + A2sg"));
+    tester.expectSingle("bizdeyim", matchesTailLex("Pron + A1pl + Loc + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("sizdesin", matchesTailLex("Pron + A2pl + Loc + Zero + Verb + Pres + A2sg"));
+    tester.expectSingle("seninim", matchesTailLex("Pron + A2sg + Gen + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("benimsin", matchesTailLex("Pron + A1sg + Gen + Zero + Verb + Pres + A2sg"));
+    tester.expectSingle("benimsiniz", matchesTailLex("Pron + A1sg + Gen + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("bizdensiniz", matchesTailLex("Pron + A1pl + Abl + Zero + Verb + Pres + A2pl"));
+    tester.expectSingle("sizdeniz", matchesTailLex("Pron + A2pl + Abl + Zero + Verb + Pres + A1pl"));
+    tester.expectSingle("sizinim", matchesTailLex("Pron + A2pl + Gen + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("seninleyim", matchesTailLex("Pron + A2sg + Ins + Zero + Verb + Pres + A1sg"));
+    tester.expectSingle("benimlesin", matchesTailLex("Pron + A1sg + Ins + Zero + Verb + Pres + A2sg"));
+  }
+
   private boolean hasMatch(WordAnalysis analysis, String lemma, String lexicalTail) {
     return analysis.getAnalysisResults().stream()
         .anyMatch(

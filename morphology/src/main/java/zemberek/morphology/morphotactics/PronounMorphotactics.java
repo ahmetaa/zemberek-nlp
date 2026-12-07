@@ -336,32 +336,38 @@ final class PronounMorphotactics {
     s.pvVerbRoot_S.add(s.pvNarr_S, "+ymIş");
     s.pvVerbRoot_S.add(s.pvCond_S, "+ysA");
 
-    // disallow `benin, bizim with A1sg analysis etc.`
-    Condition allowA1sgTrans = new Conditions.PreviousGroupContains(s.pA1pl_S, s.pP1sg_S).not();
-    Condition allowA1plTrans =
-        new Conditions.PreviousGroupContains(s.pA1sg_S, s.pA2sg_S, s.pP1sg_S, s.pP2sg_S).not();
-    Condition allowA2sgTrans = new Conditions.PreviousGroupContains(s.pA2pl_S, s.pP2sg_S).not();
-    Condition allowA2plTrans = new Conditions.PreviousGroupContains(s.pA2sg_S, s.pP2pl_S).not();
+    // Disallow same-person nominative number mismatches (*bizim [A1sg], *beniz, *sizsin, *sensiniz)
+    // while keeping cross-person predicative forms (senim, sendim, bensin, bendin, bizsiniz, siziz)
+    // and oblique forms (sendeyiz, bendeyiz, sendesiniz, bizdeyim) valid.
+    Condition prevNom = new Conditions.PreviousGroupContains(s.pNom_ST);
+    Condition allowA1sgTrans = new Conditions.PreviousGroupContains(s.pP1sg_S).not()
+        .andNot(prevNom.and(new Conditions.PreviousGroupContains(s.pA1pl_S)));
+    Condition allowA1plTrans = new Conditions.PreviousGroupContains(s.pP1sg_S, s.pP2sg_S).not()
+        .andNot(prevNom.and(new Conditions.PreviousGroupContains(s.pA1sg_S, s.pA2sg_S)));
+    Condition allowA2sgTrans = new Conditions.PreviousGroupContains(s.pP2sg_S).not()
+        .andNot(prevNom.and(new Conditions.PreviousGroupContains(s.pA2pl_S)));
+    Condition allowA2plTrans =
+        prevNom.and(new Conditions.PreviousGroupContains(s.pA2sg_S)).not();
 
     s.pvPresent_S.add(s.pvA1sg_ST, "+yIm", allowA1sgTrans);
     s.pvPresent_S.add(s.pvA2sg_ST, "sIn", allowA2sgTrans);
     // We do not allow ending with A3sg from empty Present tense.
     s.pvPresent_S.addEmpty(s.pvA3sg_S);
     s.pvPresent_S.add(s.pvA1pl_ST, "+yIz", allowA1plTrans);
-    s.pvPresent_S.add(s.pvA2pl_ST, "sInIz");
+    s.pvPresent_S.add(s.pvA2pl_ST, "sInIz", allowA2plTrans);
     s.pvPresent_S.add(s.pvA3pl_ST, "lAr", new Conditions.PreviousGroupContains(s.pLoc_ST));
 
     s.pvPast_S.add(s.pvA1sg_ST, "m", allowA1sgTrans);
     s.pvPast_S.add(s.pvA2sg_ST, "n", allowA2sgTrans);
     s.pvPast_S.add(s.pvA1pl_ST, "k", allowA1plTrans);
-    s.pvPast_S.add(s.pvA2pl_ST, "InIz");
+    s.pvPast_S.add(s.pvA2pl_ST, "InIz", allowA2plTrans);
     s.pvPast_S.add(s.pvA3pl_ST, "lAr");
     s.pvPast_S.addEmpty(s.pvA3sg_ST);
 
     s.pvNarr_S.add(s.pvA1sg_ST, "Im", allowA1sgTrans);
     s.pvNarr_S.add(s.pvA2sg_ST, "sIn", allowA2sgTrans);
     s.pvNarr_S.add(s.pvA1pl_ST, "Iz", allowA1plTrans);
-    s.pvNarr_S.add(s.pvA2pl_ST, "sInIz");
+    s.pvNarr_S.add(s.pvA2pl_ST, "sInIz", allowA2plTrans);
     s.pvNarr_S.add(s.pvA3pl_ST, "lAr");
     s.pvNarr_S.addEmpty(s.pvA3sg_ST);
     // narr+cond is allowed but not past+cond
