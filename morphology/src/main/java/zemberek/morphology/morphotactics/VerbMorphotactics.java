@@ -63,6 +63,7 @@ final class VerbMorphotactics {
 
     s.verbRoot_S.add(s.vCausTır_S, ">dIr",
         has(PhoneticAttribute.LastLetterConsonant)
+            .andNot(has(RootAttribute.Causative_t).and(Conditions.HAS_NO_DERIVATION))
             .andNot(new Conditions.LastDerivationIsAny(s.vCausTır_S, s.vPass_S, s.vAble_S)));
 
     s.vCausT_S.addEmpty(s.verbRoot_S);

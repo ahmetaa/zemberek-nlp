@@ -377,4 +377,29 @@ public class VerbDerivationTest extends AnalyzerTestBase {
         "okutabililmek");
   }
 
+  @Test
+  public void causativeDirBlockedOnCausativeTVerbs() {
+    AnalysisTester t = getTester(
+        "oturmak", "küçülmek", "getirmek", "okumak",
+        "öngörmek", "başvurmak", "elvermek", "devralmak", "varolmak");
+    t.expectSingle("oturtmak", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("oturtturmak",
+        matchesTailLex("Verb + Caus + Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("küçültmek", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("küçülttürmek",
+        matchesTailLex("Verb + Caus + Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("getirtmek", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("okuyuculaştırmak",
+        matchesTailLex("Verb + Agt + Noun + A3sg + Become + Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectFail("oturdurmak", "küçüldürmek", "getirdirmek");
+
+    // Compound verbs formed from monosyllabic l/r roots keep -dIr and reject bare -t
+    t.expectSingle("öngördürmek", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("başvurdurmak", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("elverdirmek", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("devraldırmak", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectSingle("varoldurmak", matchesTailLex("Verb + Caus + Verb + Inf1 + Noun + A3sg"));
+    t.expectFail("öngörtmek", "başvurtmak", "elvertmek", "varoltmak");
+  }
+
 }

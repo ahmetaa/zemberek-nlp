@@ -514,6 +514,20 @@ public class TurkishDictionaryLoader {
       return EnumSet.copyOf(attributesList);
     }
 
+    private static final Set<String> COMPOUND_MONOSYLLABIC_VERBS = Set.of(
+        "başvur", "dışavur", "usavur",
+        "elver", "sözver", "yerver", "boşver", "koyver", "koyuver", "salıver", "deyiver",
+        "devral", "feyzal", "satınal", "yeral");
+
+    private static boolean isCompoundMonosyllabicVerbStem(String stem) {
+      return stem.endsWith("ol")
+          || stem.endsWith("gel")
+          || stem.endsWith("kal")
+          || stem.endsWith("gör")
+          || stem.endsWith("bul")
+          || COMPOUND_MONOSYLLABIC_VERBS.contains(stem);
+    }
+
     private void inferMorphemicAttributes(
         String word,
         PosInfo posData,
@@ -541,7 +555,9 @@ public class TurkishDictionaryLoader {
           if (last == 'l') {
             attributes.add(RootAttribute.Passive_In);
           }
-          if (lastCharIsVowel || (last == 'l' || last == 'r') && vowelCount > 1) {
+          if (lastCharIsVowel
+              || ((last == 'l' || last == 'r') && vowelCount > 1
+                  && !isCompoundMonosyllabicVerbStem(word))) {
             attributes.add(RootAttribute.Causative_t);
           }
           break;
