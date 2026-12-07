@@ -349,6 +349,14 @@ public class NounDerivationTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void yoklardiVarlardi() {
+    AnalysisTester tester = getTester("yok [P:Adj]", "var [P:Adj]");
+    tester.expectAny("yoklardı", matchesTailLex("Pres + A3pl + Past"));
+    tester.expectAny("varlardı", matchesTailLex("Pres + A3pl + Past"));
+    tester.expectAny("yoklarmış", matchesTailLex("Pres + A3pl + Narr"));
+  }
+
+  @Test
   public void degilTest() {
     AnalysisTester tester = getTester("değil [P:Verb]");
     tester.expectSingle("değil", matchesTailLex("Neg + Pres + A3sg"));
