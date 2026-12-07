@@ -4,8 +4,9 @@ import java.util.Locale;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.RootAttribute;
 import zemberek.core.turkish.SecondaryPos;
-import zemberek.morphology.lexicon.DictionaryItem;
 import zemberek.core.turkish.Turkish;
+import zemberek.core.turkish.TurkishAlphabet;
+import zemberek.morphology.lexicon.DictionaryItem;
 
 public class WordAnalysisSurfaceFormatter {
 
@@ -17,37 +18,41 @@ public class WordAnalysisSurfaceFormatter {
    * @return formatted word analysis.
    */
   public String format(SingleAnalysis analysis, String apostrophe) {
-    DictionaryItem item = analysis.getDictionaryItem();
-    String ending = analysis.getEnding();
-    if (apostrophe != null || apostropheRequired(analysis)) {
-      if (apostrophe == null) {
-        apostrophe = "'";
-      }
-      return ending.length() > 0 ?
-          item.normalizedLemma() + apostrophe + ending : item.normalizedLemma();
-    } else {
-      // because NoQuote is only used in Proper nouns, we can use the lemma. Otherwise root form is used
-      // because it may be different than DictionaryItem. For example lemma is `kitap` but stem in analysis is
-      // `kitab`
-      if (item.attributes.contains(RootAttribute.NoQuote)) {
-        return item.normalizedLemma() + ending;
-      } else {
-        return analysis.getStem() + ending;
-      }
-    }
+    boolean quote = apostropheRequired(analysis);
+    return join(baseForm(analysis, quote), analysis.getEnding(), quote, apostrophe);
   }
 
   public String format(SingleAnalysis analysis) {
     return format(analysis, null);
   }
 
+  private String baseForm(SingleAnalysis analysis, boolean quote) {
+    DictionaryItem item = analysis.getDictionaryItem();
+    // because NoQuote is only used in Proper nouns, we can use the lemma. Otherwise root form is used
+    // because it may be different than DictionaryItem. For example lemma is `kitap` but stem in analysis is
+    // `kitab`
+    return (quote || item.hasAttribute(RootAttribute.NoQuote))
+        ? item.normalizedLemma()
+        : analysis.getStem();
+  }
+
+  private String join(String base, String ending, boolean quote, String apostrophe) {
+    if (ending.isEmpty()) {
+      return base;
+    }
+    return quote ? base + (apostrophe != null ? apostrophe : "'") + ending : base + ending;
+  }
 
   private boolean apostropheRequired(SingleAnalysis analysis) {
     DictionaryItem item = analysis.getDictionaryItem();
-    return (item.secondaryPos == SecondaryPos.ProperNoun && !item.attributes
-        .contains(RootAttribute.NoQuote))
-        || (item.primaryPos == PrimaryPos.Numeral && item.hasAttribute(RootAttribute.Runtime))
-        || item.secondaryPos == SecondaryPos.Date;
+    if (item.hasAttribute(RootAttribute.NoQuote)) {
+      return false;
+    }
+    return item.secondaryPos == SecondaryPos.ProperNoun
+        || item.secondaryPos == SecondaryPos.Abbreviation
+        || item.secondaryPos == SecondaryPos.Date
+        || item.secondaryPos == SecondaryPos.Clock
+        || (item.primaryPos == PrimaryPos.Numeral && item.hasAttribute(RootAttribute.Runtime));
   }
 
   /**
@@ -61,34 +66,23 @@ public class WordAnalysisSurfaceFormatter {
    * @return formatted result or empty string.
    */
   public String formatToCase(SingleAnalysis analysis, CaseType type, String apostrophe) {
-    Locale locale = analysis.getDictionaryItem().hasAttribute(RootAttribute.LocaleEn) ?
-        Locale.ENGLISH : Turkish.LOCALE;
-    switch (type) {
-      case DEFAULT_CASE:
-        return format(analysis, apostrophe);
-      case LOWER_CASE:
-        return format(analysis, apostrophe).toLowerCase(locale);
-      case UPPER_CASE:
-        return format(analysis, apostrophe).toUpperCase(locale);
-      case TITLE_CASE:
-        return Turkish.capitalize(format(analysis, apostrophe));
-      case UPPER_CASE_ROOT_LOWER_CASE_ENDING:
-        String ending = analysis.getEnding();
-        String lemmaUpper = analysis.getDictionaryItem().normalizedLemma().toUpperCase(locale);
-        if (ending.isEmpty()) {
-          return lemmaUpper;
-        }
-        if (apostrophe != null || apostropheRequired(analysis)) {
-          if (apostrophe == null) {
-            apostrophe = "'";
-          }
-          return lemmaUpper + apostrophe + ending;
-        } else {
-          return lemmaUpper + ending;
-        }
-      default:
-        return "";
-    }
+    Locale stemLocale = analysis.getDictionaryItem().hasAttribute(RootAttribute.LocaleEn)
+        ? Locale.ENGLISH : Turkish.LOCALE;
+    boolean quote = apostropheRequired(analysis);
+    String base = baseForm(analysis, quote);
+    String ending = analysis.getEnding();
+    return switch (type) {
+      case DEFAULT_CASE -> join(base, ending, quote, apostrophe);
+      case LOWER_CASE -> join(
+          base.toLowerCase(stemLocale), ending.toLowerCase(Turkish.LOCALE), quote, apostrophe);
+      case UPPER_CASE -> join(
+          base.toUpperCase(stemLocale), ending.toUpperCase(Turkish.LOCALE), quote, apostrophe);
+      case TITLE_CASE -> Turkish.capitalize(join(base, ending, quote, apostrophe));
+      case UPPER_CASE_ROOT_LOWER_CASE_ENDING -> join(
+          analysis.getDictionaryItem().normalizedLemma().toUpperCase(stemLocale),
+          ending, quote, apostrophe);
+      default -> "";
+    };
   }
 
   public String formatToCase(SingleAnalysis analysis, CaseType type) {
@@ -171,10 +165,11 @@ public class WordAnalysisSurfaceFormatter {
     if (firstLetterUpperCase && letterCount == lowerCaseCount + 1) {
       return CaseType.TITLE_CASE;
     }
-    int apostropheIndex = input.indexOf('\'');
-    if (apostropheIndex > 0 && apostropheIndex < input.length() - 1) {
-      if (guessCase(input.substring(0, apostropheIndex)) == CaseType.UPPER_CASE &&
-          guessCase(input.substring(apostropheIndex + 1)) == CaseType.LOWER_CASE) {
+    String normalized = TurkishAlphabet.INSTANCE.normalizeApostrophe(input);
+    int apostropheIndex = normalized.lastIndexOf('\'');
+    if (apostropheIndex > 0 && apostropheIndex < normalized.length() - 1) {
+      if (guessCase(normalized.substring(0, apostropheIndex)) == CaseType.UPPER_CASE &&
+          guessCase(normalized.substring(apostropheIndex + 1)) == CaseType.LOWER_CASE) {
         return CaseType.UPPER_CASE_ROOT_LOWER_CASE_ENDING;
       }
     }

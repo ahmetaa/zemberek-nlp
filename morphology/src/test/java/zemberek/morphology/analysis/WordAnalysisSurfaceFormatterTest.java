@@ -17,15 +17,17 @@ public class WordAnalysisSurfaceFormatterTest {
         .setLexicon("elma", "kitap", "demek", "evet")
         .build();
 
-    String[] inputs = {"elmamadaki", "elma", "kitalarımdan", "kitabımızsa", "diyebileceğimiz",
+    String[] inputs = {"elmadaki", "elma", "kitaplarımdan", "kitabımızsa", "diyebileceğimiz",
         "dedi", "evet"};
 
     WordAnalysisSurfaceFormatter formatter = new WordAnalysisSurfaceFormatter();
 
     for (String input : inputs) {
       WordAnalysis results = morphology.analyze(input);
+      Assert.assertTrue("Expected analysis for " + input, results.analysisCount() > 0);
       for (SingleAnalysis result : results) {
         Assert.assertEquals(input, formatter.format(result, null));
+        Assert.assertEquals(input, formatter.format(result, "'"));
       }
     }
   }
@@ -34,28 +36,29 @@ public class WordAnalysisSurfaceFormatterTest {
   public void formatKnownProperNouns() {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .disableCache()
-        .setLexicon("Ankara", "Iphone [Pr:ayfon, A:LocaleEn]", "Google [Pr:gugıl]")
+        .setLexicon("Ankara", "Iphone [Pr:ayfon; A:LocaleEn]", "Google [Pr:gugıl]")
         .build();
 
-    String[] inputs = {"ankarada", "ıphonumun", "googledan", "Iphone", "Google", "Googlesa"};
+    String[] inputs = {"ankarada", "iphoneumun", "googledan", "Iphone", "Google", "Googlesa"};
     String[] expected = {"Ankara'da", "Iphone'umun", "Google'dan", "Iphone", "Google", "Google'sa"};
 
-    check(morphology, inputs, expected,"'");
+    checkProper(morphology, inputs, expected, "'");
   }
 
-  private void check(TurkishMorphology morphology, String[] inputs, String[] expected, String apostrophe) {
+  private void checkProper(
+      TurkishMorphology morphology, String[] inputs, String[] expected, String apostrophe) {
     WordAnalysisSurfaceFormatter formatter = new WordAnalysisSurfaceFormatter();
 
-    int i = 0;
-    for (String input : inputs) {
-      WordAnalysis results = morphology.analyze(input);
+    for (int i = 0; i < inputs.length; i++) {
+      WordAnalysis results = morphology.analyze(inputs[i]);
+      int matched = 0;
       for (SingleAnalysis result : results) {
         if (result.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun) {
-          String format = formatter.format(result, apostrophe);
-          Assert.assertEquals(expected[i], format);
+          Assert.assertEquals(expected[i], formatter.format(result, apostrophe));
+          matched++;
         }
       }
-      i++;
+      Assert.assertTrue("Expected ProperNoun analysis for " + inputs[i], matched > 0);
     }
   }
 
@@ -68,7 +71,8 @@ public class WordAnalysisSurfaceFormatterTest {
     String[] inputs = {"blaha", "Blahta"};
     String[] expected = {"Blaha", "Blahta"};
 
-    check(morphology, inputs, expected,null);
+    checkProper(morphology, inputs, expected, null);
+    checkProper(morphology, inputs, expected, "'");
   }
 
   @Test
@@ -77,32 +81,62 @@ public class WordAnalysisSurfaceFormatterTest {
         .disableCache()
         .setLexicon("olmak").build();
 
-    String[] inputs = {"olarak", "Olarak"};
-    String[] expected = {"olarak", "Olarak"};
-
-    check(morphology, inputs, expected,null);
-    // giving apostrophe should not effect the output.
-    check(morphology, inputs, expected,"'");
+    WordAnalysisSurfaceFormatter formatter = new WordAnalysisSurfaceFormatter();
+    WordAnalysis results = morphology.analyze("olarak");
+    Assert.assertTrue(results.analysisCount() > 0);
+    for (SingleAnalysis result : results) {
+      Assert.assertEquals("olarak", formatter.format(result, null));
+      Assert.assertEquals("olarak", formatter.format(result, "'"));
+      Assert.assertEquals("Olarak", formatter.formatToCase(result, TITLE_CASE, "'"));
+      Assert.assertEquals("OLARAK", formatter.formatToCase(result, UPPER_CASE, "'"));
+    }
   }
 
   @Test
   public void formatNumerals() {
-    TurkishMorphology morphology = TurkishMorphology.builder().disableCache().build();
-    String[] inputs = {"1e", "4ten", "123ü", "12,5ten"};
-    String[] expected = {"1'e", "4'ten", "123'ü", "12,5ten"};
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .disableCache()
+        .setLexicon(
+            "bir [P:Num,Card]",
+            "üç [P:Num,Card]",
+            "dört [P:Num,Card; A:Voicing]",
+            "beş [P:Num,Card]")
+        .build();
+    String[] inputs = {"1'e", "4'ten", "123'ü", "12,5'ten"};
+    String[] expected = {"1'e", "4'ten", "123'ü", "12,5'ten"};
 
     WordAnalysisSurfaceFormatter formatter = new WordAnalysisSurfaceFormatter();
 
-    int i = 0;
-    for (String input : inputs) {
-      WordAnalysis results = morphology.analyze(input);
+    for (int i = 0; i < inputs.length; i++) {
+      WordAnalysis results = morphology.analyze(inputs[i]);
+      int matched = 0;
       for (SingleAnalysis result : results) {
         if (result.getDictionaryItem().primaryPos == PrimaryPos.Numeral) {
-          Assert.assertEquals(expected[i], formatter.format(result, "'"));
+          Assert.assertEquals(expected[i], formatter.format(result));
+          Assert.assertEquals(expected[i].replace('\'', '’'), formatter.format(result, "’"));
+          matched++;
         }
       }
-      i++;
+      Assert.assertTrue("Expected Numeral analysis for " + inputs[i], matched > 0);
     }
+  }
+
+  @Test
+  public void formatAbbreviationAndLocaleEnEnding() {
+    TurkishMorphology morphology = TurkishMorphology.builder()
+        .disableCache()
+        .setLexicon("TBMM [P:Abbrv]", "API [Pr:api; P:Abbrv; A:LocaleEn]")
+        .build();
+    WordAnalysisSurfaceFormatter formatter = new WordAnalysisSurfaceFormatter();
+
+    SingleAnalysis tbmm = morphology.analyze("TBMM'de").getAnalysisResults().get(0);
+    Assert.assertEquals("TBMM'de", formatter.format(tbmm));
+    Assert.assertEquals("TBMM’de", formatter.format(tbmm, "’"));
+
+    SingleAnalysis api = morphology.analyze("API'nin").getAnalysisResults().get(0);
+    Assert.assertEquals("API'nin", formatter.format(api));
+    Assert.assertEquals("API'NİN", formatter.formatToCase(api, UPPER_CASE));
+    Assert.assertEquals("api'nin", formatter.formatToCase(api, LOWER_CASE));
   }
 
 
@@ -161,8 +195,8 @@ public class WordAnalysisSurfaceFormatterTest {
   @Test
   public void guessCaseTest() {
 
-    String[] inputs = {"abc", "Abc", "ABC", "Abc'de", "ABC'DE", "ABC.", "ABC'de", "a", "12", "A",
-        "A1"};
+    String[] inputs = {"abc", "Abc", "ABC", "Abc'de", "ABC'DE", "ABC.", "ABC'de", "ANKARA’ya",
+        "a", "12", "A", "A1"};
     WordAnalysisSurfaceFormatter.CaseType[] expected = {
         LOWER_CASE,
         TITLE_CASE,
@@ -170,6 +204,7 @@ public class WordAnalysisSurfaceFormatterTest {
         TITLE_CASE,
         UPPER_CASE,
         UPPER_CASE,
+        UPPER_CASE_ROOT_LOWER_CASE_ENDING,
         UPPER_CASE_ROOT_LOWER_CASE_ENDING,
         LOWER_CASE,
         DEFAULT_CASE,
