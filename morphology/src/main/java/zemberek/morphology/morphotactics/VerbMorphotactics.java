@@ -391,8 +391,6 @@ final class VerbMorphotactics {
         .add(s.vFeelLike_S, "yesi", diYiCondition)
         .add(s.vAgt_S, "yici", new RootSurfaceIsAny("de", "yi"))
         .add(s.vAfterDoing_S, "yip", new RootSurfaceIsAny("de"))
-        // "deyince", "yiyince".
-        .add(s.vWhen_S, "yince", new RootSurfaceIsAny("de", "yi"))
         .add(s.vWithoutBeingAbleToHaveDoneSo_S, "yemeden", diYiCondition)
         .add(s.vOpt_S, "ye", diYiCondition);
 

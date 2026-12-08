@@ -68,6 +68,13 @@ public class NonTdkNounAttributesTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void olderP3sgOfArabicWordsNotAfterDerivation() {
+    for (String word : new String[]{"sanayicii", "sanayilii", "camicii", "bayicilii"}) {
+      Assert.assertTrue(word, defaultMorphology.analyze(word).getAnalysisResults().isEmpty());
+    }
+  }
+
+  @Test
   public void familyMemberImplicitPluralsInDefaultLexicon() {
     List<SingleAnalysis> annemler =
         defaultMorphology.analyze("annemler").getAnalysisResults().stream()

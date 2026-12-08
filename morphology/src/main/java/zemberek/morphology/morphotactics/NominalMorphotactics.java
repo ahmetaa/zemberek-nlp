@@ -110,7 +110,8 @@ final class NominalMorphotactics {
         .add(s.p2sg_S, "In", possessionCond
             .andNot(new Conditions.PreviousGroupContainsMorpheme(justLike)))
         .add(s.p3sg_S, "+sI", p3PossessionCond)
-        .add(s.p3sg_S, "i", has(RootAttribute.P3sgWithoutS)) // "camii", "sanayii"
+        // "camii", "sanayii". Not after a derivation: "sanayicii" is not a word.
+        .add(s.p3sg_S, "i", has(RootAttribute.P3sgWithoutS).and(Conditions.HAS_NO_DERIVATION))
         .addEmpty(s.p3sg_S,
             has(RootAttribute.CompoundP3sg)) // "zeytinyağı" has two analyses: Pnon and P3sg
         .add(s.p1pl_S, "ImIz", possessionCond)
