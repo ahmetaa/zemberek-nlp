@@ -2596,7 +2596,7 @@ bayılmak
 bayındır [P:Adj]
 bayır
 bayırlaş
-bayi
+bayi [A:P3sgWithoutS]
 baykuş
 baylan [P:Adj]
 baylanmak
@@ -3834,7 +3834,7 @@ camgöbeği [P:Adj; A:CompoundP3sg; Roots:cam-göbek]
 camgöz
 camgüzeli
 camız
-cami
+cami [A:P3sgWithoutS]
 cami [P:Adj]
 camia
 camit [P:Adj]
@@ -16140,7 +16140,7 @@ mevhibe
 mevhibeiilâhiye
 mevhum [P:Adj]
 mevize
-mevki
+mevki [A:P3sgWithoutS]
 mevkidaş
 mevkuf [P:Adj]
 mevkufen [P:Adv]
@@ -18621,7 +18621,7 @@ ozuga
 önoloji
 önsezi
 önünden [P:Adv]
-öpmek [A:Reciprocal]
+öpmek
 öpücük
 örcin
 ördek
@@ -20724,7 +20724,7 @@ sanatkâr [P:Adj]
 sanatkârane [P:Adv]
 sanatoryum
 sanatsever [P:Adj]
-sanayi
+sanayi [A:P3sgWithoutS]
 sanayiinefise
 sancak
 sancaktar

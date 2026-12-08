@@ -172,6 +172,10 @@ public enum RootAttribute implements StringEnum {
   // exclude them from correction suggestions.
   Vulgar,
 
+  // A word from Arabic that ended in ʿayn, whose P3sg can also be "i", the older spelling:
+  // cami → camii, sanayi → sanayii. TDK now writes camisi, sanayisi.
+  P3sgWithoutS,
+
   // This is used for temporary DictionaryItems created for words that cannot be analyzed.
   Unknown;
 

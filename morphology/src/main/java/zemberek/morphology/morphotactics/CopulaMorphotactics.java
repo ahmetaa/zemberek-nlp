@@ -2,6 +2,7 @@ package zemberek.morphology.morphotactics;
 
 import static zemberek.morphology.morphotactics.Conditions.notHave;
 import static zemberek.morphology.morphotactics.Conditions.rootIs;
+import static zemberek.morphology.morphotactics.Conditions.rootIsAny;
 import static zemberek.morphology.morphotactics.TurkishMorphotactics.*;
 
 import zemberek.core.turkish.RootAttribute;
@@ -136,8 +137,13 @@ final class CopulaMorphotactics {
     s.nA3pl_ST.add(s.vAsIf_S, ">cAsInA", asIfCond);
 
     // Allow A3pl before Past/Narr/Cond/While on oblique nominal predicates: "evdelerdi", "evdelermiş".
+    // "değil", "yok" and "var" take it too: "değillerdi", "yoklardı", "varlardı".
     Condition nA3plAfterCase = Conditions.previousStateIs(s.nPresent_S)
-        .and(new Conditions.PreviousGroupContains(s.loc_ST, s.abl_ST, s.dat_ST, s.ins_ST));
+        .and(new Conditions.PreviousGroupContains(s.loc_ST, s.abl_ST, s.dat_ST, s.ins_ST)
+            .or(rootIsAny(degilRoot,
+                lexicon.getItemById("yok_Adj"),
+                lexicon.getItemById("yok_Adj_1"),
+                lexicon.getItemById("var_Adj"))));
     s.nA3pl_ST.add(s.vPastAfterTense_ST, "dI", nA3plAfterCase);
     s.nA3pl_ST.add(s.vNarrAfterTense_ST, "mIş", nA3plAfterCase);
     s.nA3pl_ST.add(s.vCond_ST, "sA", nA3plAfterCase);

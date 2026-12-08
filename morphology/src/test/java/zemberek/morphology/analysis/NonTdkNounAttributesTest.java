@@ -52,6 +52,29 @@ public class NonTdkNounAttributesTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void olderP3sgOfArabicWords() {
+    String[][] cases = {
+        {"camii", "[cami:Noun] cami:Noun+A3sg+i:P3sg"},
+        {"bayii", "[bayi:Noun] bayi:Noun+A3sg+i:P3sg"},
+        {"sanayiine", "[sanayi:Noun] sanayi:Noun+A3sg+i:P3sg+ne:Dat"},
+        {"mevkiine", "[mevki:Noun] mevki:Noun+A3sg+i:P3sg+ne:Dat"},
+        {"Camii'ne", "[cami:Noun] cami:Noun+A3sg+i:P3sg+ne:Dat"}};
+    for (String[] c : cases) {
+      List<String> analyses = defaultMorphology.analyze(c[0]).getAnalysisResults().stream()
+          .map(SingleAnalysis::formatLong)
+          .collect(Collectors.toList());
+      Assert.assertEquals(c[0], List.of(c[1]), analyses);
+    }
+  }
+
+  @Test
+  public void olderP3sgOfArabicWordsNotAfterDerivation() {
+    for (String word : new String[]{"sanayicii", "sanayilii", "camicii", "bayicilii"}) {
+      Assert.assertTrue(word, defaultMorphology.analyze(word).getAnalysisResults().isEmpty());
+    }
+  }
+
+  @Test
   public void familyMemberImplicitPluralsInDefaultLexicon() {
     List<SingleAnalysis> annemler =
         defaultMorphology.analyze("annemler").getAnalysisResults().stream()
