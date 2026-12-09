@@ -16,7 +16,9 @@ from __future__ import annotations
 import argparse
 import math
 import random
+import re
 import time
+import unicodedata
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
@@ -28,6 +30,7 @@ from transformers import AutoModel, AutoTokenizer
 
 from model_zdep import (
     ConlluSentenceRec,
+    ConlluTokenRec,
     decode_single_root_mst,
     read_conllu,
     write_conllu,
@@ -40,6 +43,64 @@ def set_seed(seed: int) -> None:
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+
+
+# Split bound copula patterns (e.g. İstanbul'daydı -> İstanbul'da + ydı) -> free `imek` forms
+# that appear natively in Turkish Transformer pretraining corpora (idi, imiş, ise, iken).
+_ENCLITIC_PAST_RE = re.compile(r"^y?[dt][ıiuü](m|n|k|n[ıiuü]z|l[ae]r)?$")
+_ENCLITIC_NARR_RE = re.compile(r"^y?m[ıiuü]ş([ıiuü]m|s[ıiuü]n|[ıiuü]z|s[ıiuü]n[ıiuü]z|l[ae]r)?$")
+_ENCLITIC_COND_RE = re.compile(r"^y?s[ae](m|n|k|n[ıi]z|l[ae]r)?$")
+_ENCLITIC_CONV_RE = re.compile(r"^y?ken$")
+
+_PAST_SUFFIX_MAP = {
+    None: "", "m": "m", "n": "n", "k": "k",
+    "nız": "niz", "niz": "niz", "nuz": "niz", "nüz": "niz",
+    "lar": "ler", "ler": "ler",
+}
+_NARR_SUFFIX_MAP = {
+    None: "",
+    "ım": "im", "im": "im", "um": "im", "üm": "im",
+    "sın": "sin", "sin": "sin", "sun": "sin", "sün": "sin",
+    "ız": "iz", "iz": "iz", "uz": "iz", "üz": "iz",
+    "sınız": "siniz", "siniz": "siniz", "sunuz": "siniz", "sünüz": "siniz",
+    "lar": "ler", "ler": "ler",
+}
+_COND_SUFFIX_MAP = {
+    None: "", "m": "m", "n": "n", "k": "k",
+    "nız": "niz", "niz": "niz",
+    "lar": "ler", "ler": "ler",
+}
+
+
+def _tr_lower_nfc(s: str) -> str:
+    nfc = unicodedata.normalize("NFC", s)
+    return nfc.replace("İ", "i").replace("I", "ı").lower().replace("i\u0307", "i")
+
+
+def normalize_enclitic_surface(tok: ConlluTokenRec) -> str:
+    """Normalizes split bound copula enclitics (`AUX` with lemma `i`/`y`) to free `imek` forms.
+
+    Only affects teacher Transformer tokenization; the original CoNLL-U `tok.form` is never mutated.
+    """
+    if tok.upos != "AUX" or _tr_lower_nfc(tok.lemma) not in ("i", "y"):
+        return tok.form
+    stripped = tok.form.lstrip("'’")
+    low = _tr_lower_nfc(stripped)
+    if not low or low.startswith("i"):
+        return stripped or tok.form
+
+    m = _ENCLITIC_PAST_RE.match(low)
+    if m:
+        return "idi" + _PAST_SUFFIX_MAP[m.group(1)]
+    m = _ENCLITIC_NARR_RE.match(low)
+    if m:
+        return "imiş" + _NARR_SUFFIX_MAP[m.group(1)]
+    m = _ENCLITIC_COND_RE.match(low)
+    if m:
+        return "ise" + _COND_SUFFIX_MAP[m.group(1)]
+    if _ENCLITIC_CONV_RE.match(low):
+        return "iken"
+    return stripped or tok.form
 
 
 class TransformerBiaffineTeacher(nn.Module):
@@ -114,6 +175,7 @@ def tokenize_batch(
     tokenizer,
     label2id: Dict[str, int],
     max_subwords: int = 384,
+    normalize_enclitics: bool = True,
 ) -> Tuple[Dict[str, torch.Tensor], List[int]]:
     """Tokenizes a batch of CoNLL-U sentences, returning valid sentence indices (skipping > max_subwords)."""
     kept_indices: List[int] = []
@@ -133,7 +195,8 @@ def tokenize_batch(
         rels = [-1]
         overflow = False
         for tok in sent.tokens:
-            pieces = tokenizer.encode(tok.form, add_special_tokens=False)
+            surface = normalize_enclitic_surface(tok) if normalize_enclitics else tok.form
+            pieces = tokenizer.encode(surface, add_special_tokens=False)
             if not pieces:
                 pieces = [unk_id]
             if len(sub_ids) + len(pieces) + 1 > max_subwords:
@@ -261,12 +324,15 @@ def evaluate_teacher(
     label2id: Dict[str, int],
     device: torch.device,
     batch_size: int = 32,
+    normalize_enclitics: bool = True,
 ) -> Tuple[float, float]:
     root_id = label2id.get("root", -1)
     toks = uas = las = 0
     for start in range(0, len(sentences), batch_size):
         chunk = sentences[start : start + batch_size]
-        batch, kept = tokenize_batch(chunk, tokenizer, label2id)
+        batch, kept = tokenize_batch(
+            chunk, tokenizer, label2id, normalize_enclitics=normalize_enclitics
+        )
         if not kept:
             continue
         p_heads, p_rels, _ = predict_batch(model, batch, labels, root_id, device)
@@ -284,6 +350,7 @@ def evaluate_teacher(
 def cmd_train(args: argparse.Namespace) -> None:
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    normalize_enclitics = not args.no_normalize_enclitics
     train_sents = read_conllu(args.train)
     dev_sents = read_conllu(args.dev)
     test_sents = read_conllu(args.test) if args.test else []
@@ -299,6 +366,7 @@ def cmd_train(args: argparse.Namespace) -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(args.backbone)
     model = TransformerBiaffineTeacher(args.backbone, len(labels)).to(device)
+    print(f"[teacher] backbone={args.backbone} | normalize_enclitics={normalize_enclitics}")
 
     enc_params = list(model.encoder.parameters())
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
@@ -335,7 +403,9 @@ def cmd_train(args: argparse.Namespace) -> None:
 
         for start in range(0, len(order), args.batch_size):
             chunk = order[start : start + args.batch_size]
-            batch, kept = tokenize_batch(chunk, tokenizer, label2id)
+            batch, kept = tokenize_batch(
+                chunk, tokenizer, label2id, normalize_enclitics=normalize_enclitics
+            )
             if not kept:
                 continue
             b_dev = {k: v.to(device) for k, v in batch.items()}
@@ -371,13 +441,21 @@ def cmd_train(args: argparse.Namespace) -> None:
             total_loss += float(loss.item())
             n_steps += 1
 
-        dev_uas, dev_las = evaluate_teacher(model, dev_sents, tokenizer, labels, label2id, device)
+        dev_uas, dev_las = evaluate_teacher(
+            model, dev_sents, tokenizer, labels, label2id, device,
+            normalize_enclitics=normalize_enclitics,
+        )
         dt = time.time() - t0
         tag = ""
         if dev_las > best_las:
             best_las = dev_las
             torch.save(
-                {"state_dict": model.state_dict(), "backbone": args.backbone, "labels": labels},
+                {
+                    "state_dict": model.state_dict(),
+                    "backbone": args.backbone,
+                    "labels": labels,
+                    "normalize_enclitics": normalize_enclitics,
+                },
                 out_path,
             )
             tag = "  <-- BEST"
@@ -389,7 +467,10 @@ def cmd_train(args: argparse.Namespace) -> None:
     if test_sents:
         ckpt = torch.load(out_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["state_dict"])
-        t_uas, t_las = evaluate_teacher(model, test_sents, tokenizer, labels, label2id, device)
+        t_uas, t_las = evaluate_teacher(
+            model, test_sents, tokenizer, labels, label2id, device,
+            normalize_enclitics=normalize_enclitics,
+        )
         print(f"[teacher best test] UAS={t_uas:.2f}% | LAS={t_las:.2f}%")
 
 
@@ -398,6 +479,7 @@ def cmd_label(args: argparse.Namespace) -> None:
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     backbone = ckpt["backbone"]
     labels: List[str] = ckpt["labels"]
+    normalize_enclitics = bool(ckpt.get("normalize_enclitics", False))
     label2id = {l: i for i, l in enumerate(labels)}
     root_id = label2id.get("root", -1)
 
@@ -405,6 +487,7 @@ def cmd_label(args: argparse.Namespace) -> None:
     model = TransformerBiaffineTeacher(backbone, len(labels)).to(device)
     model.load_state_dict(ckpt["state_dict"])
     model.eval()
+    print(f"[label] backbone={backbone} | normalize_enclitics={normalize_enclitics}")
 
     unlabeled = read_conllu(args.input)
     kept_sents: List[ConlluSentenceRec] = []
@@ -414,7 +497,9 @@ def cmd_label(args: argparse.Namespace) -> None:
     t0 = time.time()
     for start in range(0, len(unlabeled), args.batch_size):
         chunk = unlabeled[start : start + args.batch_size]
-        batch, kept = tokenize_batch(chunk, tokenizer, label2id)
+        batch, kept = tokenize_batch(
+            chunk, tokenizer, label2id, normalize_enclitics=normalize_enclitics
+        )
         if not kept:
             continue
         p_heads, p_rels, confs = predict_batch(model, batch, labels, root_id, device)
@@ -453,6 +538,11 @@ def main() -> None:
     p_tr.add_argument("--encoder-lr", type=float, default=4e-5)
     p_tr.add_argument("--head-lr", type=float, default=1e-3)
     p_tr.add_argument("--seed", type=int, default=42)
+    p_tr.add_argument(
+        "--no-normalize-enclitics",
+        action="store_true",
+        help="Disable normalizing split bound copulas (ydı/ymış/ysa/yken) to free imek forms",
+    )
     p_tr.add_argument("--out", required=True)
 
     p_lb = sub.add_parser("label", help="Label Zemberek-projected unlabeled CoNLL-U with trained teacher")
