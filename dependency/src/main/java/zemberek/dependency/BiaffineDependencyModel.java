@@ -373,10 +373,8 @@ public final class BiaffineDependencyModel {
     int topK = Math.min(JOINT_DECODE_TOP_K, n);
     double[][] jointArcScores = new double[seqLen][seqLen];
     float[] depRelW = sc.depRelW;
-    int[] candHeads = sc.candHeads;
     double[] candArcScores = sc.candArcScores;
     int[] topHeadIds = sc.topHeadIds;
-    int[] topBestLabels = sc.topBestLabels;
     float[] topRelLogits = sc.topRelLogits;
 
     for (int dep = 1; dep <= n; dep++) {
@@ -384,42 +382,28 @@ public final class BiaffineDependencyModel {
       double[] jointRow = jointArcScores[dep];
       System.arraycopy(rawRow, 0, jointRow, 0, seqLen);
 
-      int found = selectTopKHeads(rawRow, seqLen, dep, topK, candHeads, candArcScores);
+      int depSlotBase = dep * JOINT_DECODE_TOP_K;
+      int found = selectTopKHeads(rawRow, seqLen, dep, topK, topHeadIds, depSlotBase, candArcScores);
       int depOff = dep * relDim1;
       for (int c = 0; c < numLabels; c++) {
         relBiaffine[c].vecMat(relDep, depOff, depRelW, c * relDim1);
       }
 
-      int depSlotBase = dep * JOINT_DECODE_TOP_K;
       for (int ci = 0; ci < found; ci++) {
-        int head = candHeads[ci];
         int slot = depSlotBase + ci;
-        topHeadIds[slot] = head;
+        int head = topHeadIds[slot];
         int logitBase = slot * numLabels;
         int hOff = head * relDim1;
-
-        int bestLabel = 0;
-        float bestScore = Float.NEGATIVE_INFINITY;
         for (int c = 0; c < numLabels; c++) {
-          float logit = dot4(depRelW, c * relDim1, relHead, hOff, relDim1);
-          topRelLogits[logitBase + c] = logit;
-          if (head == 0 && rootLabelIndex >= 0) {
-            if (c == rootLabelIndex) {
-              bestLabel = c;
-              bestScore = logit;
-            }
-          } else if (c != rootLabelIndex && logit > bestScore) {
-            bestScore = logit;
-            bestLabel = c;
+          topRelLogits[logitBase + c] = dot4(depRelW, c * relDim1, relHead, hOff, relDim1);
+        }
+        int bestLabel = selectBestLabel(topRelLogits, logitBase, numLabels, head, rootLabelIndex);
+        if (head == 0 || bestLabel != rootLabelIndex) {
+          float bestScore = topRelLogits[logitBase + bestLabel];
+          if (Float.isFinite(bestScore)) {
+            jointRow[head] += JOINT_REL_SCORE_WEIGHT * bestScore;
           }
         }
-        topBestLabels[slot] = bestLabel;
-        if (Float.isFinite(bestScore)) {
-          jointRow[head] += JOINT_REL_SCORE_WEIGHT * bestScore;
-        }
-      }
-      for (int ci = found; ci < JOINT_DECODE_TOP_K; ci++) {
-        topHeadIds[depSlotBase + ci] = -1;
       }
     }
 
@@ -447,19 +431,16 @@ public final class BiaffineDependencyModel {
         }
       }
 
-      int bestLabel;
       if (cachedSlot >= 0) {
         System.arraycopy(topRelLogits, cachedSlot * numLabels, logits, 0, numLabels);
-        bestLabel = topBestLabels[cachedSlot];
       } else {
         System.arraycopy(relDep, dep * relDim1, uRel, 0, relDim1);
         System.arraycopy(relHead, head * relDim1, vRel, 0, relDim1);
         for (int c = 0; c < numLabels; c++) {
           logits[c] = relBiaffine[c].bilinear(uRel, vRel);
         }
-        bestLabel = selectBestLabel(logits, head, rootLabelIndex);
       }
-      deprelsOut[dep - 1] = labelVocab[bestLabel];
+      deprelsOut[dep - 1] = labelVocab[selectBestLabel(logits, 0, numLabels, head, rootLabelIndex)];
     }
 
     return new RawPredictions(arcScores, headsOut, deprelsOut, relLogitsOut);
@@ -470,7 +451,13 @@ public final class BiaffineDependencyModel {
    * highest arc scores in descending order (ties broken by smaller head index).
    */
   static int selectTopKHeads(
-      double[] scores, int seqLen, int dep, int k, int[] outHeads, double[] outScores) {
+      double[] scores,
+      int seqLen,
+      int dep,
+      int k,
+      int[] outHeads,
+      int outHeadOff,
+      double[] outScores) {
     if (k <= 0) {
       return 0;
     }
@@ -480,41 +467,39 @@ public final class BiaffineDependencyModel {
         continue;
       }
       double s = scores[h];
+      int pos;
       if (count < k) {
-        int pos = count++;
-        while (pos > 0 && s > outScores[pos - 1]) {
-          outScores[pos] = outScores[pos - 1];
-          outHeads[pos] = outHeads[pos - 1];
-          pos--;
-        }
-        outScores[pos] = s;
-        outHeads[pos] = h;
+        pos = count++;
       } else if (s > outScores[k - 1]) {
-        int pos = k - 1;
-        while (pos > 0 && s > outScores[pos - 1]) {
-          outScores[pos] = outScores[pos - 1];
-          outHeads[pos] = outHeads[pos - 1];
-          pos--;
-        }
-        outScores[pos] = s;
-        outHeads[pos] = h;
+        pos = k - 1;
+      } else {
+        continue;
       }
+      while (pos > 0 && s > outScores[pos - 1]) {
+        outScores[pos] = outScores[pos - 1];
+        outHeads[outHeadOff + pos] = outHeads[outHeadOff + pos - 1];
+        pos--;
+      }
+      outScores[pos] = s;
+      outHeads[outHeadOff + pos] = h;
     }
     return count;
   }
 
-  private static int selectBestLabel(float[] logits, int head, int rootLabelIndex) {
+  private static int selectBestLabel(
+      float[] logits, int off, int numLabels, int head, int rootLabelIndex) {
     if (head == 0 && rootLabelIndex >= 0) {
       return rootLabelIndex;
     }
     int bestLabel = 0;
     float bestScore = Float.NEGATIVE_INFINITY;
-    for (int c = 0; c < logits.length; c++) {
+    for (int c = 0; c < numLabels; c++) {
       if (c == rootLabelIndex && head != 0) {
         continue;
       }
-      if (logits[c] > bestScore) {
-        bestScore = logits[c];
+      float v = logits[off + c];
+      if (v > bestScore) {
+        bestScore = v;
         bestLabel = c;
       }
     }
@@ -1046,7 +1031,6 @@ public final class BiaffineDependencyModel {
     final float[] uRel;
     final float[] vRel;
     final float[] depRelW;
-    final int[] candHeads;
     final double[] candArcScores;
 
     int seqCap;
@@ -1057,7 +1041,6 @@ public final class BiaffineDependencyModel {
     float[] relDep;
     float[] relHead;
     int[] topHeadIds;
-    int[] topBestLabels;
     float[] topRelLogits;
 
     Scratch(BiaffineDependencyModel m) {
@@ -1086,7 +1069,6 @@ public final class BiaffineDependencyModel {
       this.uRel = new float[relDim1];
       this.vRel = new float[relDim1];
       this.depRelW = new float[numLabels * relDim1];
-      this.candHeads = new int[JOINT_DECODE_TOP_K];
       this.candArcScores = new double[JOINT_DECODE_TOP_K];
       ensureSeqLen(64);
     }
@@ -1104,7 +1086,6 @@ public final class BiaffineDependencyModel {
       this.relDep = new float[cap * relDim1];
       this.relHead = new float[cap * relDim1];
       this.topHeadIds = new int[cap * JOINT_DECODE_TOP_K];
-      this.topBestLabels = new int[cap * JOINT_DECODE_TOP_K];
       this.topRelLogits = new float[cap * JOINT_DECODE_TOP_K * numLabels];
     }
   }

@@ -275,25 +275,30 @@ public class BiaffineDependencyModelTest {
     // dep = 2 has artificially huge self-loop score that must be ignored;
     // heads 1 and 4 tie at 5.0 so smaller index 1 must precede 4.
     double[] scores = {1.5, 5.0, 999.0, 7.2, 5.0, -2.0, 3.1};
-    int[] outHeads = new int[4];
+    int[] outHeads = new int[8];
     double[] outScores = new double[4];
 
-    int found = BiaffineDependencyModel.selectTopKHeads(scores, scores.length, 2, 4, outHeads, outScores);
+    int found = BiaffineDependencyModel.selectTopKHeads(
+        scores, scores.length, 2, 4, outHeads, 4, outScores);
     Assert.assertEquals(4, found);
-    Assert.assertArrayEquals(new int[] {3, 1, 4, 6}, outHeads);
+    Assert.assertArrayEquals(new int[] {0, 0, 0, 0, 3, 1, 4, 6}, outHeads);
     Assert.assertArrayEquals(new double[] {7.2, 5.0, 5.0, 3.1}, outScores, 1e-12);
 
     // Short sentence: seqLen = 2 (single token, only head = 0 available)
     int[] singleHeads = new int[4];
     double[] singleScores = new double[4];
     Assert.assertEquals(
-        1, BiaffineDependencyModel.selectTopKHeads(new double[] {-3.5, -1e9}, 2, 1, 1, singleHeads, singleScores));
+        1,
+        BiaffineDependencyModel.selectTopKHeads(
+            new double[] {-3.5, -1e9}, 2, 1, 1, singleHeads, 0, singleScores));
     Assert.assertEquals(0, singleHeads[0]);
     Assert.assertEquals(-3.5, singleScores[0], 1e-12);
 
     // k = 0 returns 0
     Assert.assertEquals(
-        0, BiaffineDependencyModel.selectTopKHeads(scores, scores.length, 2, 0, outHeads, outScores));
+        0,
+        BiaffineDependencyModel.selectTopKHeads(
+            scores, scores.length, 2, 0, outHeads, 0, outScores));
   }
 
   @Test
