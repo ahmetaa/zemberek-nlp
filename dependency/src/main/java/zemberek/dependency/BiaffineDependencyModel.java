@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
@@ -425,8 +426,8 @@ public final class BiaffineDependencyModel {
       ConlluToken tok = tokens.get(i);
       Arrays.fill(raw, 0f);
 
-      // Lemma embedding (Turkish lowercase)
-      String normLemma = tok.lemma().toLowerCase(Turkish.LOCALE);
+      // Lemma embedding (Unicode NFC + Turkish lowercase)
+      String normLemma = normalizeLemma(tok.lemma());
       int lemmaId = lookupId(lemmaToId, normLemma);
       lemmaEmb.rowToFloat(lemmaId, raw, 0);
 
@@ -464,12 +465,13 @@ public final class BiaffineDependencyModel {
     if (charOutDim == 0 || form == null || form.isEmpty()) {
       return;
     }
+    String normForm = normalizeNfc(form);
     int[] charIds = sc.charIds;
     int len = 0;
     charIds[len++] = CHAR_BOS_ID;
     int cpCount = 0;
-    for (int idx = 0; idx < form.length() && cpCount < MAX_WORD_CHARS; ) {
-      int cp = form.codePointAt(idx);
+    for (int idx = 0; idx < normForm.length() && cpCount < MAX_WORD_CHARS; ) {
+      int cp = normForm.codePointAt(idx);
       int cid = charToId.get(cp);
       charIds[len++] = cid != IntIntMap.NO_RESULT ? cid : CHAR_UNK_ID;
       idx += Character.charCount(cp);
@@ -580,6 +582,29 @@ public final class BiaffineDependencyModel {
         arr[off + i] = v * LEAKY_RELU_SLOPE;
       }
     }
+  }
+
+  /**
+   * Normalizes Unicode text to NFC and strips spurious combining dots after lowercase {@code 'i'}
+   * (matching Python's {@code model_zdep.normalize_nfc}).
+   */
+  static String normalizeNfc(String s) {
+    if (s == null || s.isEmpty()) {
+      return "";
+    }
+    String nfc = Normalizer.isNormalized(s, Normalizer.Form.NFC)
+        ? s
+        : Normalizer.normalize(s, Normalizer.Form.NFC);
+    return nfc.indexOf('\u0307') >= 0 ? nfc.replace("i\u0307", "i") : nfc;
+  }
+
+  /** Unicode NFC + Turkish-aware lowercasing matching Python's {@code model_zdep.tr_lower}. */
+  static String normalizeLemma(String lemma) {
+    if (lemma == null || lemma.isEmpty()) {
+      return "";
+    }
+    String lower = normalizeNfc(lemma).toLowerCase(Turkish.LOCALE);
+    return lower.indexOf('\u0307') >= 0 ? lower.replace("i\u0307", "i") : lower;
   }
 
   private static int lookupId(UIntValueMap<String> map, String key) {
