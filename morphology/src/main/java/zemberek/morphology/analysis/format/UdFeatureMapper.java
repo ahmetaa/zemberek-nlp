@@ -71,15 +71,30 @@ final class UdFeatureMapper {
 
   private UdFeatureMapper() {}
 
-  static ProjectedToken projectUnknown(String surface) {
+  static ProjectedToken projectUnknown(String surface, ConlluFormatter.Dialect dialect) {
     if (surface != null && !surface.isEmpty() && surface.chars().noneMatch(Character::isLetterOrDigit)) {
-      return new ProjectedToken(surface, "PUNCT", "Punc", "_", null);
+      return new ProjectedToken(surface, "PUNCT", punctXpos(surface, dialect), "_", null);
     }
     if (surface != null && !surface.isEmpty() && Character.isUpperCase(surface.charAt(0))) {
-      return new ProjectedToken(surface, "PROPN", "Prop", "Case=Nom|Number=Sing|Person=3", null);
+      String xpos = dialect == ConlluFormatter.Dialect.UD_IMST ? "Prop" : "_";
+      return new ProjectedToken(surface, "PROPN", xpos, "Case=Nom|Number=Sing|Person=3", null);
     }
     String low = surface == null ? "_" : surface.toLowerCase(Turkish.LOCALE);
     return new ProjectedToken(low, "X", "_", "_", null);
+  }
+
+  private static String punctXpos(String surface, ConlluFormatter.Dialect dialect) {
+    if (dialect != ConlluFormatter.Dialect.UD_TURKIC_BOUN || surface == null) {
+      return "Punc";
+    }
+    return switch (surface) {
+      case "." -> "Stop";
+      case "," -> "Comma";
+      case "..." -> "TDots";
+      case "?" -> "Ques";
+      case "!" -> "Excl";
+      default -> "Punc";
+    };
   }
 
   static ProjectedToken projectFull(
@@ -121,7 +136,9 @@ final class UdFeatureMapper {
     if (!feats.containsKey("VerbForm")) {
       feats.putIfAbsent("Number", "Sing");
       feats.putIfAbsent("Person", "3");
-      feats.putIfAbsent("Polarity", "Pos");
+      if (dialect == ConlluFormatter.Dialect.UD_IMST) {
+        feats.putIfAbsent("Polarity", "Pos");
+      }
       feats.putIfAbsent("Tense", "Pres");
     } else if (dialect == ConlluFormatter.Dialect.UD_IMST) {
       feats.putIfAbsent("Aspect", "Perf");
@@ -156,13 +173,14 @@ final class UdFeatureMapper {
       String surface,
       ConlluFormatter.Dialect dialect) {
     if (analysis.isUnknown()) {
-      return projectUnknown(surface);
+      return projectUnknown(surface, dialect);
     }
 
     DictionaryItem item = analysis.getDictionaryItem();
 
     if (item.primaryPos == PrimaryPos.Punctuation) {
-      return new ProjectedToken(analysis.surfaceForm(), "PUNCT", "Punc", "_", null);
+      String form = analysis.surfaceForm();
+      return new ProjectedToken(form, "PUNCT", punctXpos(form, dialect), "_", null);
     }
 
     if (item.primaryPos == PrimaryPos.Question) {
@@ -187,6 +205,7 @@ final class UdFeatureMapper {
     String builtSurface = analysis.getGroup(0).surfaceForm();
 
     boolean hasParticiple = false;
+    boolean hasNominalParticiple = false;
     boolean hasVnoun = false;
     boolean hasInf1 = false;
     boolean hasConverb = false;
@@ -209,6 +228,7 @@ final class UdFeatureMapper {
             effectivePos = gPos;
           }
           hasParticiple = false;
+          hasNominalParticiple = false;
           hasVnoun = false;
           hasInf1 = false;
           hasConverb = false;
@@ -216,6 +236,7 @@ final class UdFeatureMapper {
           zeroNominalizedNum = false;
         } else if (PARTICIPLE_IDS.contains(deriv.id)) {
           hasParticiple = true;
+          hasNominalParticiple = (gPos == PrimaryPos.Noun);
         } else if (VNOUN_IDS.contains(deriv.id)) {
           hasVnoun = true;
           if ("Inf1".equals(deriv.id)) {
@@ -225,18 +246,20 @@ final class UdFeatureMapper {
           hasConverb = true;
         } else if (gPos != PrimaryPos.Unknown && deriv != TurkishMorphotactics.zero) {
           effectivePos = gPos;
-        } else if (deriv == TurkishMorphotactics.zero
-            && gPos == PrimaryPos.Noun
-            && !hasParticiple && !hasVnoun) {
-          if (effectivePos == PrimaryPos.Numeral) {
-            // Substantivized/inflected numerals (1990'da, ikisi) remain UPOS=NUM (XPOS=NNum)
-            zeroNominalizedNum = true;
-          } else if (effectivePos == PrimaryPos.Adjective
-              && dialect == ConlluFormatter.Dialect.UD_IMST) {
-            // UD_Turkish-IMST preserves UPOS=ADJ with XPOS=NAdj on zero-derived nominalized adjectives
-            zeroNominalizedAdj = true;
-          } else {
-            effectivePos = PrimaryPos.Noun;
+        } else if (deriv == TurkishMorphotactics.zero && gPos == PrimaryPos.Noun) {
+          if (hasParticiple) {
+            hasNominalParticiple = true;
+          } else if (!hasVnoun) {
+            if (effectivePos == PrimaryPos.Numeral) {
+              // Substantivized/inflected numerals (1990'da, ikisi) remain UPOS=NUM (XPOS=NNum)
+              zeroNominalizedNum = true;
+            } else if (effectivePos == PrimaryPos.Adjective
+                && dialect == ConlluFormatter.Dialect.UD_IMST) {
+              // UD_Turkish-IMST preserves UPOS=ADJ with XPOS=NAdj on zero-derived nominalized adjectives
+              zeroNominalizedAdj = true;
+            } else {
+              effectivePos = PrimaryPos.Noun;
+            }
           }
         }
         builtSurface += grp.surfaceForm();
@@ -276,7 +299,7 @@ final class UdFeatureMapper {
     }
 
     applyDefaultCategoryFeats(
-        upos, hasParticiple, hasVnoun, hasInf1, hasConverb,
+        upos, hasParticiple, hasNominalParticiple, hasVnoun, hasInf1, hasConverb,
         zeroNominalizedAdj, zeroNominalizedNum, dialect, feats);
     return new ProjectedToken(currentLemma, upos, xpos, formatFeats(feats), derivedFrom);
   }
@@ -461,7 +484,12 @@ final class UdFeatureMapper {
         default -> "_";
       };
     }
-    return "ADJ".equals(upos) ? "Adj" : "_";
+    return switch (upos) {
+      case "ADJ" -> "Adj";
+      case "DET" -> "bir".equals(item.root) ? "Indef" : "Det";
+      case "CCONJ" -> "Conj";
+      default -> "_";
+    };
   }
 
   private static void applyRootLexicalFeats(
@@ -710,6 +738,7 @@ final class UdFeatureMapper {
   private static void applyDefaultCategoryFeats(
       String upos,
       boolean hasParticiple,
+      boolean hasNominalParticiple,
       boolean hasVnoun,
       boolean hasInf1,
       boolean hasConverb,
@@ -740,7 +769,9 @@ final class UdFeatureMapper {
         }
       } else if (hasParticiple) {
         boolean hasNominalCaseOrPlural =
-            feats.containsKey("Case") || "Plur".equals(feats.get("Number"));
+            feats.containsKey("Case")
+                || "Plur".equals(feats.get("Number"))
+                || (hasNominalParticiple && dialect == ConlluFormatter.Dialect.UD_TURKIC_BOUN);
         if (hasNominalCaseOrPlural) {
           feats.putIfAbsent("Case", "Nom");
           if (dialect == ConlluFormatter.Dialect.UD_TURKIC_BOUN
