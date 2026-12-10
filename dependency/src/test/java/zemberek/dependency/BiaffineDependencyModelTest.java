@@ -269,4 +269,136 @@ public class BiaffineDependencyModelTest {
       // expected
     }
   }
+
+  @Test
+  public void selectTopKHeadsExcludesSelfLoopAndBreaksTiesDeterministically() {
+    // dep = 2 has artificially huge self-loop score that must be ignored;
+    // heads 1 and 4 tie at 5.0 so smaller index 1 must precede 4.
+    double[] scores = {1.5, 5.0, 999.0, 7.2, 5.0, -2.0, 3.1};
+    int[] outHeads = new int[8];
+
+    int found = BiaffineDependencyModel.selectTopKHeads(
+        scores, scores.length, 2, 4, outHeads, 4);
+    Assert.assertEquals(4, found);
+    Assert.assertArrayEquals(new int[] {0, 0, 0, 0, 3, 1, 4, 6}, outHeads);
+
+    // Short sentence: seqLen = 2 (single token, only head = 0 available)
+    int[] singleHeads = new int[4];
+    Assert.assertEquals(
+        1,
+        BiaffineDependencyModel.selectTopKHeads(
+            new double[] {-3.5, -1e9}, 2, 1, 1, singleHeads, 0));
+    Assert.assertEquals(0, singleHeads[0]);
+
+    // k = 0 returns 0
+    Assert.assertEquals(
+        0,
+        BiaffineDependencyModel.selectTopKHeads(
+            scores, scores.length, 2, 0, outHeads, 0));
+  }
+
+  @Test
+  public void jointTopKLabelCompatibilityReranksCloseArcsWithoutMutatingRawArcScores() {
+    // Build two identical models except one has zero relBiaffine (pure-arc MST baseline)
+    // and the other has strong non-root relBiaffine weights so label compatibility flips close ties.
+    BiaffineDependencyModel base = buildTinyModel(2026L, false);
+
+    QuantizedMatrix[] zeroRel = new QuantizedMatrix[base.labelVocab.length];
+    QuantizedMatrix[] strongRel = new QuantizedMatrix[base.labelVocab.length];
+    int relDim1 = base.relMlpDim + 1;
+    Random rnd = new Random(888L);
+    for (int c = 0; c < base.labelVocab.length; c++) {
+      zeroRel[c] = QuantizedMatrix.ofFloat(relDim1, relDim1, new float[relDim1 * relDim1]);
+      float[] data = randomFloats(rnd, relDim1 * relDim1, 2.5f);
+      // Give the "root" label (index 0) an extreme constant bias to verify root logits are never
+      // leaked into non-root candidate heads (h != 0) during joint scoring.
+      if (c == 0) {
+        data[relDim1 * relDim1 - 1] = 200.0f;
+      }
+      strongRel[c] = QuantizedMatrix.ofFloat(relDim1, relDim1, data);
+    }
+
+    BiaffineDependencyModel pureArcModel = cloneWithRelBiaffine(base, zeroRel);
+    BiaffineDependencyModel jointModel = cloneWithRelBiaffine(base, strongRel);
+
+    ConlluSentence projected = ConlluFormatter.bounDefault().projectSentence(
+        morphology.analyzeAndDisambiguate("Fakülteyi bitirenler en uçtan göreve başlıyorlarmış."));
+    Assert.assertTrue("Sentence should have > 4 tokens to exercise top-4 pruning", projected.size() > 4);
+
+    RawPredictions purePred = pureArcModel.predictRaw(projected);
+    RawPredictions jointPred = jointModel.predictRaw(projected);
+
+    int n = projected.size();
+    // 1. Returned raw arcScores must be completely untouched by joint relLogit reranking.
+    for (int d = 1; d <= n; d++) {
+      Assert.assertArrayEquals(purePred.arcScores[d], jointPred.arcScores[d], 0.0);
+    }
+
+    // 2. Joint label compatibility must actually change at least one head relative to pure-arc MST.
+    int changedHeads = 0;
+    int rootCount = 0;
+    for (int i = 0; i < n; i++) {
+      if (purePred.heads[i] != jointPred.heads[i]) {
+        changedHeads++;
+      }
+      if (jointPred.heads[i] == 0) {
+        rootCount++;
+        Assert.assertEquals("root", jointPred.deprels[i]);
+      } else {
+        Assert.assertNotEquals("root", jointPred.deprels[i]);
+      }
+    }
+    Assert.assertEquals(1, rootCount);
+    Assert.assertTrue("Expected joint relLogit compatibility to rerank at least one arc", changedHeads > 0);
+
+    // 3. Cached winning relLogits must match the chosen label argmax for every non-root token.
+    for (int i = 0; i < n; i++) {
+      if (jointPred.heads[i] == 0) {
+        continue;
+      }
+      float[] logits = jointPred.relLogits[i];
+      int bestNonRoot = -1;
+      float bestVal = Float.NEGATIVE_INFINITY;
+      for (int c = 1; c < logits.length; c++) {
+        if (logits[c] > bestVal) {
+          bestVal = logits[c];
+          bestNonRoot = c;
+        }
+      }
+      Assert.assertEquals(jointModel.labelVocab[bestNonRoot], jointPred.deprels[i]);
+    }
+
+    // 4. On an n <= 4 sentence (where head=0 is in top-4 for every token), adding a constant bias
+    // solely to the "root" label matrix adds the same constant to every single-root tree iff
+    // root logits are excluded from all non-root heads (h != 0).
+    QuantizedMatrix[] rootShiftedRel = strongRel.clone();
+    float[] shiftedRootData = new float[relDim1 * relDim1];
+    for (int r = 0; r < relDim1; r++) {
+      strongRel[0].rowToFloat(r, shiftedRootData, r * relDim1);
+    }
+    shiftedRootData[relDim1 * relDim1 - 1] += 500.0f;
+    rootShiftedRel[0] = QuantizedMatrix.ofFloat(relDim1, relDim1, shiftedRootData);
+    BiaffineDependencyModel shiftedRootModel = cloneWithRelBiaffine(base, rootShiftedRel);
+
+    ConlluSentence shortSent = ConlluFormatter.bounDefault().projectSentence(
+        morphology.analyzeAndDisambiguate("Yarın kar yağacak."));
+    Assert.assertTrue(shortSent.size() <= BiaffineDependencyModel.JOINT_DECODE_TOP_K);
+    RawPredictions pA = jointModel.predictRaw(shortSent);
+    RawPredictions pB = shiftedRootModel.predictRaw(shortSent);
+    Assert.assertArrayEquals(pA.heads, pB.heads);
+    Assert.assertArrayEquals(pA.deprels, pB.deprels);
+  }
+
+  private static BiaffineDependencyModel cloneWithRelBiaffine(
+      BiaffineDependencyModel m, QuantizedMatrix[] relBiaffine) {
+    return new BiaffineDependencyModel(
+        m.lemmaDim, m.charEmbDim, m.charKernelSizes, m.charNumFilters,
+        m.uposDim, m.xposDim, m.featDim, m.inputProjDim, m.gruLayers, m.gruHidden, m.arcMlpDim, m.relMlpDim,
+        m.lemmaVocab, m.charVocab, m.uposVocab, m.xposVocab, m.featVocab, m.labelVocab,
+        m.lemmaEmb, m.charEmb, m.charConvW, m.charConvB, m.uposEmb, m.xposEmb, m.featEmb,
+        m.inputProjW, m.inputProjB, m.inputLnGamma, m.inputLnBeta,
+        m.gruFwd, m.gruBwd,
+        m.arcDepW, m.arcDepB, m.arcHeadW, m.arcHeadB, m.arcBiaffine,
+        m.relDepW, m.relDepB, m.relHeadW, m.relHeadB, relBiaffine);
+  }
 }

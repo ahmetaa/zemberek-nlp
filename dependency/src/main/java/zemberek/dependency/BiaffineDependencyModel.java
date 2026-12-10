@@ -25,8 +25,9 @@ import zemberek.morphology.analysis.format.ConlluToken;
  *   [LemmaEmb ; CharCNN ; UposEmb ; XposEmb ; MeanFeatEmb]
  *     -> Linear + LayerNorm + ReLU
  *     -> L-layer Bidirectional GRU (PyTorch gate order: r, z, n)
- *     -> Arc MLP (LeakyReLU 0.1) + Deep Biaffine -> Chu-Liu/Edmonds Single-Root MST
- *     -> Rel MLP (LeakyReLU 0.1) + Deep Biaffine -> Winning Arc Labels
+ *     -> Arc MLP (LeakyReLU 0.1) + Deep Biaffine
+ *     -> Rel MLP (LeakyReLU 0.1) + Top-4 Joint Arc+Label Scoring -> Chu-Liu/Edmonds Single-Root MST
+ *     -> Winning Arc Labels (reusing cached top-4 relation logits)
  * </pre>
  *
  * <p>Thread-safe: all model weights are immutable and per-sentence scratch buffers are pooled via
@@ -49,6 +50,12 @@ public final class BiaffineDependencyModel {
   static final int MAX_WORD_CHARS = 32;
   static final float LEAKY_RELU_SLOPE = 0.1f;
   static final float LAYER_NORM_EPS = 1e-5f;
+
+  /** Number of top arc-scoring candidate heads per dependent reranked with label compatibility. */
+  static final int JOINT_DECODE_TOP_K = 4;
+
+  /** Weight applied to best valid relation logit added to candidate arc scores before MST. */
+  static final float JOINT_REL_SCORE_WEIGHT = 0.5f;
 
   static final class GruDirectionWeights {
     final QuantizedMatrix weightIh; // [3 * hidden, inDim]
@@ -341,26 +348,68 @@ public final class BiaffineDependencyModel {
       }
     }
 
-    // 4. Exact Single-Root MST Decoding
-    int[] mstHeads = ChuLiuEdmonds.decodeSingleRoot(arcScores);
-
-    // 5. Rel MLP (LeakyReLU 0.1) + Label Biaffine only on winning (dep, head) edges
+    // 4. Rel MLP (LeakyReLU 0.1)
     int relDim1 = relMlpDim + 1;
     float[] relDep = sc.relDep;
     float[] relHead = sc.relHead;
     for (int t = 0; t < seqLen; t++) {
       int encOff = t * encoderOutDim;
       int relOff = t * relDim1;
-      relDepW.matVecAddBias(enc, encOff, relDepB, relDep, relOff);
-      applyLeakyRelu(relDep, relOff, relMlpDim);
-      relDep[relOff + relMlpDim] = 1.0f;
+      if (t > 0) {
+        relDepW.matVecAddBias(enc, encOff, relDepB, relDep, relOff);
+        applyLeakyRelu(relDep, relOff, relMlpDim);
+        relDep[relOff + relMlpDim] = 1.0f;
+      }
 
       relHeadW.matVecAddBias(enc, encOff, relHeadB, relHead, relOff);
       applyLeakyRelu(relHead, relOff, relMlpDim);
       relHead[relOff + relMlpDim] = 1.0f;
     }
 
+    // 5. Top-K joint arc + label compatibility before MST decoding.
+    // Factor u_dep^T * W_c once per dependent so scoring all K candidate heads costs only K dot
+    // products per label, and cache the logits so winning MST edges reuse them with no recompute.
     int numLabels = labelVocab.length;
+    int topK = Math.min(JOINT_DECODE_TOP_K, n);
+    double[][] jointArcScores = new double[seqLen][seqLen];
+    float[] depRelW = sc.depRelW;
+    int[] topHeadIds = sc.topHeadIds;
+    float[] topRelLogits = sc.topRelLogits;
+
+    for (int dep = 1; dep <= n; dep++) {
+      double[] rawRow = arcScores[dep];
+      double[] jointRow = jointArcScores[dep];
+      System.arraycopy(rawRow, 0, jointRow, 0, seqLen);
+
+      int depSlotBase = dep * JOINT_DECODE_TOP_K;
+      int found = selectTopKHeads(rawRow, seqLen, dep, topK, topHeadIds, depSlotBase);
+      int depOff = dep * relDim1;
+      for (int c = 0; c < numLabels; c++) {
+        relBiaffine[c].vecMat(relDep, depOff, depRelW, c * relDim1);
+      }
+
+      for (int ci = 0; ci < found; ci++) {
+        int slot = depSlotBase + ci;
+        int head = topHeadIds[slot];
+        int logitBase = slot * numLabels;
+        int hOff = head * relDim1;
+        for (int c = 0; c < numLabels; c++) {
+          topRelLogits[logitBase + c] = dot4(depRelW, c * relDim1, relHead, hOff, relDim1);
+        }
+        int bestLabel = selectBestLabel(topRelLogits, logitBase, numLabels, head, rootLabelIndex);
+        if (head == 0 || bestLabel != rootLabelIndex) {
+          float bestScore = topRelLogits[logitBase + bestLabel];
+          if (Float.isFinite(bestScore)) {
+            jointRow[head] += JOINT_REL_SCORE_WEIGHT * bestScore;
+          }
+        }
+      }
+    }
+
+    // 6. Exact Single-Root MST Decoding on joint arc + label scores
+    int[] mstHeads = ChuLiuEdmonds.decodeSingleRoot(jointArcScores);
+
+    // 7. Extract winning labels and logits (reusing top-K cache on hit, fallback on rare miss)
     int[] headsOut = new int[n];
     String[] deprelsOut = new String[n];
     float[][] relLogitsOut = new float[n][numLabels];
@@ -370,34 +419,107 @@ public final class BiaffineDependencyModel {
     for (int dep = 1; dep <= n; dep++) {
       int head = mstHeads[dep];
       headsOut[dep - 1] = head;
-
-      System.arraycopy(relDep, dep * relDim1, uRel, 0, relDim1);
-      System.arraycopy(relHead, head * relDim1, vRel, 0, relDim1);
-
       float[] logits = relLogitsOut[dep - 1];
-      for (int c = 0; c < numLabels; c++) {
-        logits[c] = relBiaffine[c].bilinear(uRel, vRel);
-      }
-      int bestLabel;
-      if (head == 0 && rootLabelIndex >= 0) {
-        bestLabel = rootLabelIndex;
-      } else {
-        bestLabel = 0;
-        float bestScore = Float.NEGATIVE_INFINITY;
-        for (int c = 0; c < numLabels; c++) {
-          if (c == rootLabelIndex && head != 0) {
-            continue;
-          }
-          if (logits[c] > bestScore) {
-            bestScore = logits[c];
-            bestLabel = c;
-          }
+
+      int depSlotBase = dep * JOINT_DECODE_TOP_K;
+      int cachedSlot = -1;
+      for (int ci = 0; ci < topK; ci++) {
+        if (topHeadIds[depSlotBase + ci] == head) {
+          cachedSlot = depSlotBase + ci;
+          break;
         }
       }
-      deprelsOut[dep - 1] = labelVocab[bestLabel];
+
+      if (cachedSlot >= 0) {
+        System.arraycopy(topRelLogits, cachedSlot * numLabels, logits, 0, numLabels);
+      } else {
+        System.arraycopy(relDep, dep * relDim1, uRel, 0, relDim1);
+        System.arraycopy(relHead, head * relDim1, vRel, 0, relDim1);
+        for (int c = 0; c < numLabels; c++) {
+          logits[c] = relBiaffine[c].bilinear(uRel, vRel);
+        }
+      }
+      deprelsOut[dep - 1] = labelVocab[selectBestLabel(logits, 0, numLabels, head, rootLabelIndex)];
     }
 
     return new RawPredictions(arcScores, headsOut, deprelsOut, relLogitsOut);
+  }
+
+  /**
+   * Selects up to {@code k} distinct candidate heads in {@code [0..seqLen) \ {dep}} with the
+   * highest arc scores in descending order (ties broken by smaller head index).
+   */
+  static int selectTopKHeads(
+      double[] scores,
+      int seqLen,
+      int dep,
+      int k,
+      int[] outHeads,
+      int outHeadOff) {
+    if (k <= 0) {
+      return 0;
+    }
+    int count = 0;
+    for (int h = 0; h < seqLen; h++) {
+      if (h == dep) {
+        continue;
+      }
+      double s = scores[h];
+      int pos;
+      if (count < k) {
+        pos = count++;
+      } else if (s > scores[outHeads[outHeadOff + k - 1]]) {
+        pos = k - 1;
+      } else {
+        continue;
+      }
+      while (pos > 0 && s > scores[outHeads[outHeadOff + pos - 1]]) {
+        outHeads[outHeadOff + pos] = outHeads[outHeadOff + pos - 1];
+        pos--;
+      }
+      outHeads[outHeadOff + pos] = h;
+    }
+    return count;
+  }
+
+  private static int selectBestLabel(
+      float[] logits, int off, int numLabels, int head, int rootLabelIndex) {
+    if (head == 0 && rootLabelIndex >= 0) {
+      return rootLabelIndex;
+    }
+    int bestLabel = 0;
+    float bestScore = Float.NEGATIVE_INFINITY;
+    for (int c = 0; c < numLabels; c++) {
+      if (c == rootLabelIndex && head != 0) {
+        continue;
+      }
+      float v = logits[off + c];
+      if (v > bestScore) {
+        bestScore = v;
+        bestLabel = c;
+      }
+    }
+    return bestLabel;
+  }
+
+  private static float dot4(float[] a, int aOff, float[] b, int bOff, int len) {
+    float s0 = 0f;
+    float s1 = 0f;
+    float s2 = 0f;
+    float s3 = 0f;
+    int limit = len - 3;
+    int i = 0;
+    for (; i < limit; i += 4) {
+      s0 = Math.fma(a[aOff + i], b[bOff + i], s0);
+      s1 = Math.fma(a[aOff + i + 1], b[bOff + i + 1], s1);
+      s2 = Math.fma(a[aOff + i + 2], b[bOff + i + 2], s2);
+      s3 = Math.fma(a[aOff + i + 3], b[bOff + i + 3], s3);
+    }
+    float sum = (s0 + s1) + (s2 + s3);
+    for (; i < len; i++) {
+      sum = Math.fma(a[aOff + i], b[bOff + i], sum);
+    }
+    return sum;
   }
 
   private void encodeTokenInputs(ConlluSentence sentence, Scratch sc) {
@@ -890,6 +1012,7 @@ public final class BiaffineDependencyModel {
     final int maxLayerDim;
     final int arcDim1;
     final int relDim1;
+    final int numLabels;
     final int maxKernelSize;
 
     final float[] rawToken;
@@ -903,6 +1026,7 @@ public final class BiaffineDependencyModel {
     final float[] tmpArc;
     final float[] uRel;
     final float[] vRel;
+    final float[] depRelW;
 
     int seqCap;
     float[] layerIn;
@@ -911,11 +1035,14 @@ public final class BiaffineDependencyModel {
     float[] arcHead;
     float[] relDep;
     float[] relHead;
+    int[] topHeadIds;
+    float[] topRelLogits;
 
     Scratch(BiaffineDependencyModel m) {
       this.maxLayerDim = Math.max(m.inputProjDim, m.encoderOutDim);
       this.arcDim1 = m.arcMlpDim + 1;
       this.relDim1 = m.relMlpDim + 1;
+      this.numLabels = m.labelVocab.length;
       int mk = 1;
       for (int k : m.charKernelSizes) {
         if (k > mk) {
@@ -936,6 +1063,7 @@ public final class BiaffineDependencyModel {
       this.tmpArc = new float[arcDim1];
       this.uRel = new float[relDim1];
       this.vRel = new float[relDim1];
+      this.depRelW = new float[numLabels * relDim1];
       ensureSeqLen(64);
     }
 
@@ -951,6 +1079,8 @@ public final class BiaffineDependencyModel {
       this.arcHead = new float[cap * arcDim1];
       this.relDep = new float[cap * relDim1];
       this.relHead = new float[cap * relDim1];
+      this.topHeadIds = new int[cap * JOINT_DECODE_TOP_K];
+      this.topRelLogits = new float[cap * JOINT_DECODE_TOP_K * numLabels];
     }
   }
 }
