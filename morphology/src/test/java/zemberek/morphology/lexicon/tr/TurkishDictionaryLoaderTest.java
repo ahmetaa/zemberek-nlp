@@ -250,6 +250,91 @@ public class TurkishDictionaryLoaderTest {
   }
 
   @Test
+  public void compoundMonosyllabicVerbYapadurDoesNotGetCausativeT() {
+    DictionaryItem yapadur = TurkishDictionaryLoader.loadFromString("yapadurmak");
+    Assert.assertFalse(yapadur.hasAttribute(RootAttribute.Causative_t));
+
+    // Non-compound -durmak verbs must keep Causative_t (doldurt, durdurt, uydurt)
+    for (String v : new String[] {"doldurmak", "durdurmak", "uydurmak", "kondurmak"}) {
+      DictionaryItem item = TurkishDictionaryLoader.loadFromString(v);
+      Assert.assertTrue("Expected Causative_t on: " + v, item.hasAttribute(RootAttribute.Causative_t));
+    }
+  }
+
+  @Test
+  public void compoundRootsPreferNounOverVerbAndLoopFakeRootIndex() {
+    RootLexicon lexicon = TurkishDictionaryLoader.load(
+        "ekmek", // Verb with Aorist_A
+        "ekmek [P:Noun]",
+        "kuş",
+        "kuşekmeği [A:CompoundP3sg; Roots:kuş-ekmek]",
+        "göl",
+        "baş",
+        "gölbaş",
+        "gölbaş [A:InverseHarmony]",
+        "gölbaşı [A:CompoundP3sg; Roots:göl-baş]");
+
+    DictionaryItem kusekmek = lexicon.getItemById("kuşekmek_Noun");
+    Assert.assertNotNull(kusekmek);
+    Assert.assertTrue(kusekmek.hasAttribute(RootAttribute.CompoundP3sgRoot));
+    Assert.assertFalse("Noun dummy root must not inherit Verb Aorist_A",
+        kusekmek.hasAttribute(RootAttribute.Aorist_A));
+
+    // When both index 0 and index 1 already exist, fakeRoot must get index 2 rather than colliding
+    DictionaryItem golbasDummy = lexicon.getItemById("gölbaş_Noun_2");
+    Assert.assertNotNull(golbasDummy);
+    Assert.assertTrue(golbasDummy.hasAttribute(RootAttribute.Dummy));
+    Assert.assertTrue(golbasDummy.hasAttribute(RootAttribute.CompoundP3sgRoot));
+  }
+
+  @Test
+  public void pronunciationGuessedDoesNotCreateDuplicateIndexOnCollision() {
+    RootLexicon lexicon = TurkishDictionaryLoader.load(
+        "Google [Pr:gugıl]",
+        "Google");
+    Assert.assertEquals(1, lexicon.getMatchingItems("Google").size());
+    Assert.assertEquals("gugıl", lexicon.getItemById("Google_Noun_Prop").pronunciation);
+  }
+
+  @Test
+  public void yOnlyProperNounsAreNotSpelledLetterByLetter() {
+    Assert.assertEquals("linn", TurkishDictionaryLoader.loadFromString("Lynn").pronunciation);
+    Assert.assertEquals("vinn", TurkishDictionaryLoader.loadFromString("Wynn").pronunciation);
+    Assert.assertEquals("bird", TurkishDictionaryLoader.loadFromString("Byrd").pronunciation);
+    Assert.assertEquals("links", TurkishDictionaryLoader.loadFromString("Lynx").pronunciation);
+    Assert.assertEquals("gipsi", TurkishDictionaryLoader.loadFromString("Gypsy").pronunciation);
+    Assert.assertEquals("rhithm", TurkishDictionaryLoader.loadFromString("Rhythm").pronunciation);
+  }
+
+  @Test
+  public void monosyllabicOgDoesNotVoiceAndMultisyllabicNumeralVoices() {
+    DictionaryItem drog = TurkishDictionaryLoader.loadFromString("drog");
+    Assert.assertFalse(drog.hasAttribute(RootAttribute.Voicing));
+    Assert.assertTrue(drog.hasAttribute(NoVoicing));
+
+    DictionaryItem pog = TurkishDictionaryLoader.loadFromString("pog [P:Adj]");
+    Assert.assertFalse(pog.hasAttribute(RootAttribute.Voicing));
+    Assert.assertTrue(pog.hasAttribute(NoVoicing));
+
+    DictionaryItem psikolog = TurkishDictionaryLoader.loadFromString("psikolog");
+    Assert.assertTrue(psikolog.hasAttribute(RootAttribute.Voicing));
+
+    DictionaryItem cenk = TurkishDictionaryLoader.loadFromString("cenk");
+    Assert.assertTrue(cenk.hasAttribute(RootAttribute.Voicing));
+
+    DictionaryItem bucuk = TurkishDictionaryLoader.loadFromString("buçuk [P:Num, Card]");
+    Assert.assertTrue(bucuk.hasAttribute(RootAttribute.Voicing));
+
+    DictionaryItem kirk = TurkishDictionaryLoader.loadFromString("kırk [P:Num, Card]");
+    Assert.assertFalse(kirk.hasAttribute(RootAttribute.Voicing));
+    Assert.assertTrue(kirk.hasAttribute(NoVoicing));
+
+    DictionaryItem dort = TurkishDictionaryLoader.loadFromString("dört [P:Num, Card; A:Voicing]");
+    Assert.assertTrue(dort.hasAttribute(RootAttribute.Voicing));
+    Assert.assertFalse(dort.hasAttribute(NoVoicing));
+  }
+
+  @Test
   @Ignore("Not a unit Test. Converts word histogram to word list")
   public void prepareWordListFromHistogram() throws IOException {
     List<String> hist = SimpleTextReader
