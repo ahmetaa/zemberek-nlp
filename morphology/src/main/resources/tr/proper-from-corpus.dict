@@ -34,7 +34,6 @@ Abbott
 Abbs
 Abby [Pr:ebi]
 Abc [Pr:abece]
-Abcde
 Abdel
 Abdelaziz
 Abdera
@@ -151,7 +150,6 @@ Abola
 Aborijin
 Aborjin
 Abou
-About
 Abraaj
 Abraham
 Abramovic
@@ -163,7 +161,6 @@ Abreu
 Abromoviç
 Abruzzi
 Absolut
-Absoluta
 Abubekir
 Abud
 Abuja
@@ -171,7 +168,6 @@ Abuşoğlu
 Abuzer
 Abyad
 Abyan
-Abye
 Abyei
 Academic
 Academy [Pr:akademi]
@@ -209,7 +205,6 @@ Acker
 Ackerman
 Ackermann
 Acosta
-Across
 Acteeum
 Action
 Active
@@ -237,7 +232,6 @@ Adamo
 Adams
 Adamson
 Adamu
-Adanademirspor
 Adanaspor
 Adanur
 Adapark
@@ -325,11 +319,8 @@ Afrin
 Afro
 Afrodisias
 Afrodit
-After
 Aftonbladet
 Afyonkarahisar
-Again
-Against
 Agamben
 Agamemnon
 Agamez
@@ -957,7 +948,6 @@ Alnıaçık
 Aloğlu
 Aloha
 Alois
-Alone
 Alonso
 Alonzo
 Alosbi
@@ -1047,7 +1037,6 @@ Altınyuva
 Altıok
 Altıparmak
 Altıyol
-Alti
 Altidore
 Altimo
 Altman
@@ -1089,7 +1078,6 @@ Alver
 Alves
 Alvimedica
 Alvin
-Always
 Alya
 Alyanak
 Alys
@@ -1129,7 +1117,6 @@ Amen
 Amenabar
 Amer
 America
-Americas
 Ames
 Amgen
 Amicis
@@ -1265,7 +1252,6 @@ Ange
 Angel [Pr:eyncıl]
 Angela
 Angeles [Pr:encılıs]
-Angelesı
 Angelica
 Angelika
 Angelina
@@ -1322,7 +1308,6 @@ Annie
 Annika
 Anonymous
 Anorthosis
-Another
 Ansaldo
 Ansan
 Ansari
@@ -1336,7 +1321,6 @@ Antalyaspor
 Antandros
 Antara
 Antares
-Antartika
 Antawn
 Antbirlik
 Antdob
@@ -1582,7 +1566,6 @@ Arog
 Arolat
 Aron
 Aronofsky
-Around
 Arow
 Arpacıoğlu
 Arpad
@@ -1624,10 +1607,8 @@ Artemis
 Artest
 Arteta
 Arthur
-Artınternational
 Article
 Artie
-Artik
 Artin
 Arto
 Artova
@@ -1717,7 +1698,6 @@ Aslanyürek
 Aslıhan
 Aslıtürk
 Aslıyüce
-Aslinda
 Asmalımescit
 Asmin
 Asna
@@ -1993,7 +1973,6 @@ Avsat
 Avşa
 Avtovaz
 Avupa
-Avusturalya
 Avva
 Avvio
 Awacs
@@ -2106,9 +2085,6 @@ Ayrault
 Ayrık
 Ayrıkvadi
 Ayrılıkçeşme
-Ayri
-Ayrica
-Ayriyeten
 Ayrton
 Ayse
 Aysel
@@ -2161,7 +2137,6 @@ Azbazdar
 Azcan
 Azem
 Azer
-Azerbeycan
 Azez
 Azime
 Azimi
@@ -2431,7 +2406,6 @@ Bangui
 Bangura
 Banik
 Banka
-Bankasya
 Bankia
 Banking
 Bankpozitif
@@ -2651,7 +2625,6 @@ Başsoy
 Başşar
 Baştak
 Baştakar
-Baştan
 Baştaş
 Baştepe
 Baştopçu
@@ -2767,7 +2740,6 @@ Baytur
 Bayülgen
 Bayülken
 Bazaar
-Bazan
 Bazar
 Bdortmund
 Beach [Pr:biç]
@@ -2851,7 +2823,6 @@ Beer
 Beers
 Beethoven [Pr:bethovın,bethoven]
 Beetle
-Before
 Begic
 Begiç
 Begin
@@ -2864,7 +2835,6 @@ Behçet
 Behice
 Behiç
 Behiçbey
-Behind
 Behiye
 Behlil
 Behlül
@@ -2879,7 +2849,6 @@ Behruz
 Behzat
 Beigbeder
 Beijing
-Being
 Beirut
 Beitar
 Bejan
@@ -2894,7 +2863,6 @@ Bekilli
 Bekir
 Bekiroğlu
 Bekirpaşa
-Beklerken
 Bekleviç
 Bekman
 Bekmez
@@ -2933,7 +2901,6 @@ Belka
 Belkahve
 Belkalem
 Belkıs
-Belki
 Belko
 Bell
 Bella
@@ -2993,7 +2960,6 @@ Bengier
 Bengisu
 Bengt
 Bengü
-Benım
 Benicio
 Benigni
 Benigno
@@ -3207,14 +3173,13 @@ Beykonak
 Beyköy
 Beylerbeyispor
 Beylerderesi
-Beylikdüzü
+Beylikdüzü [P:Noun, Prop; A:NounConsInsert_n]
 Beymelek
 Beymen
 Beynam
 Beyobası
 Beyonc
 Beyonce
-Beyond
 Beypınar
 Beypiliç
 Beyreli
@@ -3238,7 +3203,6 @@ Bhutan
 Bhuvan
 Bıçakcı
 Bıçakçıoğlu
-Bırak
 Bıyıklıoğlu
 Bıyıktay
 Bianca
@@ -3354,12 +3318,10 @@ Binyazar
 Binzet
 Bioder
 Biology
-Bios
 Bioshock
 Biota
 Bioxcin
 Bipper
-Birak
 Birand
 Biray
 Birben
@@ -3437,8 +3399,6 @@ Biyediç
 Bizans
 Bizati
 Bizbize
-Bizde
-Bize
 Bizet
 Bizkaia
 Bjelica
@@ -3749,7 +3709,6 @@ Boye
 Boyer
 Boyhood
 Boyko
-Boyle
 Boyner
 Boynukalın
 Boynukara
@@ -3852,7 +3811,6 @@ Brava
 Brave
 Braverman
 Bravia
-Bravo
 Brawn
 Braxton
 Bray
@@ -3897,7 +3855,6 @@ Brett
 Bretton
 Brewer
 Brewster
-Brıc
 Brian
 Briatore
 Brice
@@ -4005,7 +3962,7 @@ Brütüs
 Bryan
 Bryant
 Bryce
-Brych
+Brych [Pr:brih]
 Bryson
 Bryza
 Brzezinski
@@ -4269,7 +4226,7 @@ Büyükyılmaz
 Bvlgari
 Bynum
 Bypass
-Byrd
+Byrd [Pr:börd]
 Byrne
 Byrnes
 Byron
@@ -4300,10 +4257,8 @@ Cache
 Cactus
 Cadbury
 Caddebostan
-Caddesi
 Caddy
 Cadena
-Cadıarzu
 Cadillac
 Cadiz
 Cady
@@ -4466,7 +4421,6 @@ Cansev
 Cansever
 Cansu
 Cansun
-Cant
 Cantek
 Cantekin
 Canter
@@ -4690,7 +4644,6 @@ Cebelitarık
 Cebenoyan
 Ceber
 Cebesoy
-Cebıt
 Cebiroğlu
 Cebit
 Cebr
@@ -4908,7 +4861,6 @@ Chef
 Chefs
 Chekov
 Chelsea [Pr:çelsi]
-Chelseali
 Chemical
 Cheney
 Cheng
@@ -4959,7 +4911,6 @@ Chievo
 Chihuahua
 Child
 Children
-Childrens
 Childs
 Chile
 Chill
@@ -5032,7 +4983,6 @@ Cıciang
 Cıcom
 Cıngı
 Cıngıllıoğlu
-Cıtaro
 Cıvaoğlu
 Ciabao
 Ciampi
@@ -5170,7 +5120,6 @@ Clement
 Clementine
 Cleo
 Cleopatra
-Cler
 Clermont
 Cleveland
 Cleyton
@@ -5182,8 +5131,6 @@ Cliff
 Clifford
 Clifton
 Clijsters
-Cliler
-Clilerin
 Climate
 Cline
 Clinic
@@ -5221,7 +5168,6 @@ Cobar
 Cobb
 Cobra
 Cochrane
-Cock
 Cockburn
 Cocker
 Cockpit
@@ -5518,7 +5464,6 @@ Couchepin
 Cougar
 Coughlin
 Coughtry
-Could
 Coulibaly
 Coulson
 Coulthard
@@ -5661,7 +5606,6 @@ Cummins
 Cumur
 Cundullah
 Cunha
-Cunku
 Cunningham
 Cuntz
 Cuomo
@@ -5694,7 +5638,6 @@ Cücenoğlu
 Cündübeyoğlu
 Cüneyd
 Cüneyt
-Cünkü
 Cvetkov
 Cvetkoviç
 Cvrtak
@@ -5944,7 +5887,6 @@ Czanne
 Çobankaya
 Çobanoğlu
 Çocuk
-Çoçuk
 Çodur
 Çokay
 Çoker
@@ -5965,7 +5907,6 @@ Czanne
 Çorumaa
 Çorumspor
 Çorumticaret
-Çoşkun
 Çotuksöken
 Çölaşan
 Çölgeçen
@@ -5986,7 +5927,6 @@ Czanne
 Çurkin
 Çuvalcıoğlu
 Çünk
-Çünki
 Çürükkaya
 Çürüksu
 Dabak
@@ -6042,7 +5982,6 @@ Dağyolu
 Dahl
 Dahlan
 Dahmane
-Daıly
 Daianne
 Daiçi
 Daihatsu
@@ -6203,7 +6142,6 @@ Dave
 Davei
 Davenport
 Davey
-Davıd
 David
 Davids
 Davidson
@@ -6527,13 +6465,10 @@ Development
 Devil
 Devils
 Devletbakanı
-Devlethastanesi
 Devon
 Dewey
 Dexia
 Dexter [Pr:dekstır]
-Deyince
-Deyip
 Deyr
 Deyrulzafaran
 Deyruz
@@ -6544,7 +6479,6 @@ Digiturk [Pr:dicitürk]
 Dınkırcı
 Dıranas
 Dışbank
-Dışışleri
 Dışkapı
 Dışticaret
 Dıvrak
@@ -6608,7 +6542,6 @@ Dietmar
 Dietrich
 Diez
 Differdange
-Diger
 Digest
 Digg
 Digiad
@@ -6644,7 +6577,7 @@ Dillinger
 Dillon
 Dilma
 Dilmener
-Dilovası
+Dilovası [P:Noun, Prop; A:NounConsInsert_n]
 Dilruba
 Dilşad
 Dilşah
@@ -6708,7 +6641,6 @@ Disney
 Disneyland
 Display
 District
-Dişişleri
 Dita
 Ditib
 Divanü
@@ -6848,7 +6780,6 @@ Domodedovo
 Domus
 Donadoni
 Donald
-Donalds
 Donaldson
 Donatella
 Donatello
@@ -6866,7 +6797,6 @@ Donner
 Donnie
 Donny
 Donovan
-Dont
 Donut
 Doodle
 Dooku
@@ -6921,7 +6851,6 @@ Dover
 Dovizioso
 Dowd
 Dowler
-Down
 Downer
 Downey
 Downing
@@ -6945,7 +6874,7 @@ Dörtçelik
 Dörtkardeş
 Dörtkaşlı
 Dösim
-Döşemealtı
+Döşemealtı [P:Noun, Prop; A:NounConsInsert_n]
 Döşkaya
 Dracena
 Draco
@@ -7038,7 +6967,7 @@ Duke
 Dulcinea
 Duleymi
 Dulkadir
-Dulkadiroğlu
+Dulkadiroğlu [P:Noun, Prop; A:NounConsInsert_n]
 Dulkadiroğulları
 Dulles
 Dumankaya
@@ -7514,7 +7443,6 @@ Emerging
 Emerson
 Emery
 Emevi
-Emıtt
 Emie
 Emilia
 Emiliano
@@ -7613,7 +7541,6 @@ Ennio
 Ennis
 Enoch
 Enosis
-Enough
 Enöz
 Enquirer
 Enrica
@@ -7686,7 +7613,6 @@ Ercenk
 Erciyas
 Erciyespor
 Erciyesspor
-Erciyeş
 Ercoşkun
 Ercümen
 Ercüment
@@ -7701,7 +7627,6 @@ Erçelik
 Erçetin
 Erçetingöz
 Erçin
-Erçiş
 Erda
 Erdağ
 Erdağı
@@ -8048,7 +7973,6 @@ Etik
 Etisalat
 Etlik
 Etna
-Etnoğrafya
 Etnos
 Etohum
 Eton
@@ -8129,9 +8053,7 @@ Evergrande
 Evernote
 Evers
 Everton [Pr:evırtın]
-Every
 Everybody
-Everything
 Evgar
 Evgeny
 Evian
@@ -8353,14 +8275,12 @@ Farrell
 Farrow
 Farsakoğlu
 Faruk
-Farzedelim
 Fashion
 Fashionable
 Fashions
 Faso
 Fassbender
 Fassbinder
-Fast
 Fatf
 Father
 Fathi
@@ -8617,7 +8537,6 @@ Firdevs
 Fire
 Firefly
 Firefox
-Firefoxta
 Firewall
 Firm
 First
@@ -8646,7 +8565,6 @@ Fitzgerald
 Fitzpatrick
 Five
 Fiyapı
-Fiyatı
 Fizan
 Fizy
 Flack
@@ -8721,7 +8639,6 @@ Follow
 Folsom
 Fomara
 Fomc
-Fondip
 Fong
 Fonseca
 Fontaine
@@ -8773,7 +8690,6 @@ Foster [Pr:fostır]
 Fotis
 Fotofest
 Fotoğrafevi
-Fotoğrafhanesi
 Fotomaç
 Fototrek
 Fotsis
@@ -8899,7 +8815,6 @@ Frizbi
 Frobisher
 Frodo
 Frog
-From
 Froman
 Fromm
 Front
@@ -8911,12 +8826,10 @@ Froy
 Frozen
 Fruit
 Fryer
-Fsek
 Fuad
 Fuarcılık
 Fuat
 Fuchs
-Fuck
 Fuel
 Fuentes
 Fuji
@@ -9016,7 +8929,6 @@ Galatamoda
 Galataport
 Galatarasay
 Galataray
-Galatasary
 Galatasay
 Galati
 Galatsaray
@@ -9166,7 +9078,6 @@ Gavras
 Gavremoğlu
 Gay [Pr:gey]
 Gayle
-Gayler
 Gaymak
 Gaynor
 Gaynuddin
@@ -9212,7 +9123,6 @@ Gecmis
 Geçgel
 Geçiti
 Geçitköy
-Geçti
 Gedik
 Gedikoğlu
 Gedikpaşa
@@ -9643,7 +9553,6 @@ Gödekmerdan
 Gödel
 Göğebakan
 Göğen
-Göğüş
 Gök
 Göka
 Gökalp [A:InverseHarmony]
@@ -9730,7 +9639,6 @@ Gönülçelen
 Gönültaş
 Göral
 Göran
-Gördüm
 Göreç
 Göregen
 Göreme
@@ -9767,7 +9675,6 @@ Gözübüyük
 Gözütok
 Graafschap
 Grace [Pr:greys]
-Gracei
 Graceland
 Gracias
 Gracie
@@ -9910,7 +9817,6 @@ Grozni
 Grönland
 Grub
 Gruber
-Grubu
 Gruevski
 Grug
 Grumman
@@ -10300,7 +10206,7 @@ Gymnasium
 Gyoder
 Györ
 György
-Gypsy
+Gypsy [Pr:cipsi]
 Gyurcsany
 Haag
 Haaretz
@@ -10379,7 +10285,6 @@ Haeshin
 Hafızoğlu
 Hafize
 Hafs
-Haftanin
 Hagan
 Hagb
 Hagel
@@ -10415,7 +10320,6 @@ Hakkani
 Hakkasan
 Hakkaten
 Hakkinen
-Hakknda
 Hakko
 Hakman
 Hakpar
@@ -10458,10 +10362,8 @@ Halisdemir
 Halit
 Halitpaşa
 Halkbank
-Halkbankası
 Halkevi
 Halkevleri
-Halki
 Halkkart
 Hall [Pr:hol,höl]
 Hallelujah
@@ -10690,7 +10592,6 @@ Hasselbaink
 Hasselt
 Hassun
 Hast
-Hastenesi
 Hastings
 Hastürk
 Haswell
@@ -10741,7 +10642,6 @@ Havar
 Havaray
 Havaş
 Havataş
-Have
 Havel
 Havelsan
 Haven
@@ -10794,7 +10694,6 @@ Hayrunnisa
 Hayrünisa
 Hayrünnisa
 Haytap
-Hayvanseverler
 Hayward
 Hayworth
 Hayy
@@ -10813,7 +10712,6 @@ Hazinedaroğlu
 Hazinei
 Hazinses
 Hazir
-Haziresi
 Haznedar
 Haznedaroğlu
 Hbos
@@ -10970,7 +10868,6 @@ Herrmann
 Herry
 Herschel
 Hersek
-Hersey
 Hersh
 Hershel
 Hershey
@@ -11020,7 +10917,6 @@ Hınçak
 Hınere
 Hınıslıoğlu
 Hırant
-Hırıstiyan
 Hıristiyan
 Hıristofyas
 Hırkai
@@ -11299,7 +11195,6 @@ Hoyt
 Höwedes
 Hpaşa
 Hrant
-Hrıstiyan
 Hrisostomidis
 Hrisostomos
 Hristo
@@ -11433,269 +11328,245 @@ Hyperion
 Hypo
 Hyuk
 Hyun
-Hyundaı
 Hyundai
 Hyung
 Hyuy
-Iaaf
-Iaea
-Iago
-Iain
-Iaquinta
-Iarc
-Iata
-Ibaka
-Iban
-Ibanez
-Iberia
-Ibex
-Ibis
-Ibiza
-Ibrahim
-Ibrahimovic
-Ibrahimoviç
-Ibricic
-Icann
-Icarus
-Iccat
-Iceman
-Ichigo
-Icomos
-Icon
-Idaho
-Idare
-Idea
-Identity
-Idol
-Idris
-Iduna
-Iggy
-Iglesias
-Igmg
-Ignacio
-Ignatius
-Ignazio
-Ignerski
-Igor
-Iguodala
+Iaaf [A:LocaleEn]
+Iaea [A:LocaleEn]
+Iago [A:LocaleEn]
+Iain [A:LocaleEn]
+Iaquinta [A:LocaleEn]
+Iarc [A:LocaleEn]
+Iata [A:LocaleEn]
+Ibaka [A:LocaleEn]
+Ibanez [A:LocaleEn]
+Iberia [A:LocaleEn]
+Ibex [A:LocaleEn]
+Ibis [A:LocaleEn]
+Ibiza [A:LocaleEn]
+Ibrahimovic [A:LocaleEn]
+Ibricic [A:LocaleEn]
+Icann [A:LocaleEn]
+Icarus [A:LocaleEn]
+Iccat [A:LocaleEn]
+Iceman [A:LocaleEn]
+Ichigo [A:LocaleEn]
+Icomos [A:LocaleEn]
+Icon [A:LocaleEn]
+Idaho [A:LocaleEn]
+Idea [A:LocaleEn]
+Identity [A:LocaleEn]
+Idol [A:LocaleEn]
+Iduna [A:LocaleEn]
+Iggy [A:LocaleEn]
+Iglesias [A:LocaleEn]
+Igmg [A:LocaleEn]
+Ignacio [A:LocaleEn]
+Ignatius [A:LocaleEn]
+Ignazio [A:LocaleEn]
+Ignerski [A:LocaleEn]
+Igor [A:LocaleEn]
+Iguodala [A:LocaleEn]
 Iğsız
 Ihlamurkuyu
 Ihlara
-Iıhs
-Ikarus
-Ikco
-Ikea
-Iker
-Ikinci
-Ikisi
-Ilan
+Ikarus [A:LocaleEn]
+Ikco [A:LocaleEn]
+Ikea [A:LocaleEn]
+Iker [A:LocaleEn]
+Ilan [A:LocaleEn]
 Ildırı
 Ildız
-Ilgauskas
+Ilgauskas [A:LocaleEn]
 Ilıcak
 Ilıksoy
 Ilısal
 Ilısu
-Ilias
-Ilic
-Iliç
-Ilie
-Ilievski
-Ilithyia
+Ilias [A:LocaleEn]
+Ilic [A:LocaleEn]
+Ilie [A:LocaleEn]
+Ilievski [A:LocaleEn]
+Ilithyia [A:LocaleEn]
 Illinois [Pr:ilinoiz,ilinois; A:LocaleEn]
-Illuminati
-Illustrated
-Ilves
-Ilya
-Image
-Images
-Imagine
-Iman
-Imax
-Imelda
-Immanuel
-Immelt
-Imogen
-Imola
-Impact
-Impala
-Impel
-Imperial
-Impossible
-Impreza
-Impulse
-Imre
-Inacio
-Inamoto
-Inarritu
-Inbev
-Incal
-Inception
-Incheon
-Independence
+Illuminati [A:LocaleEn]
+Illustrated [A:LocaleEn]
+Ilves [A:LocaleEn]
+Ilya [A:LocaleEn]
+Image [A:LocaleEn]
+Images [A:LocaleEn]
+Imagine [A:LocaleEn]
+Iman [A:LocaleEn]
+Imax [A:LocaleEn]
+Imelda [A:LocaleEn]
+Immanuel [A:LocaleEn]
+Immelt [A:LocaleEn]
+Imogen [A:LocaleEn]
+Imola [A:LocaleEn]
+Impact [A:LocaleEn]
+Impala [A:LocaleEn]
+Impel [A:LocaleEn]
+Imperial [A:LocaleEn]
+Impossible [A:LocaleEn]
+Impreza [A:LocaleEn]
+Impulse [A:LocaleEn]
+Imre [A:LocaleEn]
+Inacio [A:LocaleEn]
+Inamoto [A:LocaleEn]
+Inarritu [A:LocaleEn]
+Inbev [A:LocaleEn]
+Incal [A:LocaleEn]
+Inception [A:LocaleEn]
+Incheon [A:LocaleEn]
+Independence [A:LocaleEn]
 Independent [Pr:indipendınt; A:LocaleEn]
-Independenta
-Independiente
-Indesit
-Index
-Indi
-India
-Indiana
-Indianapolis
-Indie
-Indigo
-Indra
-Industrial
-Industries
-Industry
-Indy
-Ines
-Inez
-Infantino
-Infiniti
-Infinity
-Influenza
-Info
-Information
-Infrastructure
-Inge
-Ingeborg
-Inglourious
-Ingmar
-Ingolstadt
-Ingram
-Ingrid
-Iniesta
-Iniguez
-Initiative
-Inni
-Innocence
-Innovation
-Innovia
-Innsbruck
-Inoue
-Insee
-Inside
+Independiente [A:LocaleEn]
+Indesit [A:LocaleEn]
+Index [A:LocaleEn]
+Indi [A:LocaleEn]
+India [A:LocaleEn]
+Indiana [A:LocaleEn]
+Indianapolis [A:LocaleEn]
+Indie [A:LocaleEn]
+Indigo [A:LocaleEn]
+Indra [A:LocaleEn]
+Industrial [A:LocaleEn]
+Industries [A:LocaleEn]
+Industry [A:LocaleEn]
+Indy [A:LocaleEn]
+Ines [A:LocaleEn]
+Inez [A:LocaleEn]
+Infantino [A:LocaleEn]
+Infiniti [A:LocaleEn]
+Infinity [A:LocaleEn]
+Influenza [A:LocaleEn]
+Info [A:LocaleEn]
+Information [A:LocaleEn]
+Infrastructure [A:LocaleEn]
+Inge [A:LocaleEn]
+Ingeborg [A:LocaleEn]
+Inglourious [A:LocaleEn]
+Ingmar [A:LocaleEn]
+Ingolstadt [A:LocaleEn]
+Ingram [A:LocaleEn]
+Ingrid [A:LocaleEn]
+Iniesta [A:LocaleEn]
+Iniguez [A:LocaleEn]
+Initiative [A:LocaleEn]
+Inni [A:LocaleEn]
+Innocence [A:LocaleEn]
+Innovation [A:LocaleEn]
+Innovia [A:LocaleEn]
+Innsbruck [A:LocaleEn]
+Inoue [A:LocaleEn]
+Insee [A:LocaleEn]
+Inside [A:LocaleEn]
 Insider [Pr:insaydır; A:LocaleEn]
-Insight
-Insignia
-Instagram
-Institut
-Institute
-Institution
-Instyle
-Insua
-Insurance
-Integral
-Integrated
-Intel
-Intelligence
-Intense
-Inter
-Interactive
-Interbank
-Interbrand
-Intercity
-Intercontinental
-Interfax
-Interferry
-Internacional
-Internal
-International
-Internationale
-Internazionale
-Internet
+Insight [A:LocaleEn]
+Insignia [A:LocaleEn]
+Instagram [A:LocaleEn]
+Institut [A:LocaleEn]
+Institute [A:LocaleEn]
+Institution [A:LocaleEn]
+Instyle [A:LocaleEn]
+Insua [A:LocaleEn]
+Insurance [A:LocaleEn]
+Integral [A:LocaleEn]
+Integrated [A:LocaleEn]
+Intel [A:LocaleEn]
+Intelligence [A:LocaleEn]
+Intense [A:LocaleEn]
+Inter [A:LocaleEn]
+Interactive [A:LocaleEn]
+Interbank [A:LocaleEn]
+Interbrand [A:LocaleEn]
+Intercity [A:LocaleEn]
+Intercontinental [A:LocaleEn]
+Interfax [A:LocaleEn]
+Interferry [A:LocaleEn]
+Internacional [A:LocaleEn]
+Internal [A:LocaleEn]
+International [A:LocaleEn]
+Internationale [A:LocaleEn]
+Internazionale [A:LocaleEn]
 Interpol [Pr:interpöl; A:LocaleEn]
-Interpolü
-Interpress
-Intersport
-Intertoto
-Interview
-Intesa
-Into
-Inuyasha
-Invest
-Investment
-Investments
-Investors
-Invisible
-Invitel
-Inzaghi
-Ioannis
-Iosco
-Iowa
-Ipad
-Ipard
-Iphone
-Ipod
-Ipra
-Ipsos
-Ipswich
+Interpress [A:LocaleEn]
+Intersport [A:LocaleEn]
+Intertoto [A:LocaleEn]
+Interview [A:LocaleEn]
+Intesa [A:LocaleEn]
+Inuyasha [A:LocaleEn]
+Invest [A:LocaleEn]
+Investment [A:LocaleEn]
+Investments [A:LocaleEn]
+Investors [A:LocaleEn]
+Invisible [A:LocaleEn]
+Invitel [A:LocaleEn]
+Inzaghi [A:LocaleEn]
+Ioannis [A:LocaleEn]
+Iosco [A:LocaleEn]
+Iowa [A:LocaleEn]
+Ipard [A:LocaleEn]
+Ipod [A:LocaleEn]
+Ipra [A:LocaleEn]
+Ipsos [A:LocaleEn]
+Ipswich [A:LocaleEn]
 Iraki
-Iraq
+Iraq [A:LocaleEn]
 Iravul
 Iraz
-Ireland
-Irena
-Irene
+Ireland [A:LocaleEn]
+Irena [A:LocaleEn]
+Irene [A:LocaleEn]
 Irgandı
-Irıs
-Irie
-Irina
-Iris
-Irish
-Irlanda
-Irma
+Irie [A:LocaleEn]
+Irina [A:LocaleEn]
+Iris [A:LocaleEn]
+Irish [A:LocaleEn]
+Irma [A:LocaleEn]
 Irmak
-Irna
-Iron
-Irons
-Irşi
-Irvin
-Irvine
-Irving
-Irwin
-Isaac
-Isaacson
-Isaak
-Isabel
-Isabella
-Isabelle
-Isaf
-Isaiah
-Isak
-Isaksson
-Isdell
-Isengard
-Ishida
-Ishiguro
-Isıs
-Isildur
-Isinbayeva
+Irna [A:LocaleEn]
+Iron [A:LocaleEn]
+Irons [A:LocaleEn]
+Irvin [A:LocaleEn]
+Irvine [A:LocaleEn]
+Irving [A:LocaleEn]
+Irwin [A:LocaleEn]
+Isaac [A:LocaleEn]
+Isaacson [A:LocaleEn]
+Isaak [A:LocaleEn]
+Isabel [A:LocaleEn]
+Isabella [A:LocaleEn]
+Isabelle [A:LocaleEn]
+Isaf [A:LocaleEn]
+Isaiah [A:LocaleEn]
+Isak [A:LocaleEn]
+Isaksson [A:LocaleEn]
+Isdell [A:LocaleEn]
+Isengard [A:LocaleEn]
+Ishida [A:LocaleEn]
+Ishiguro [A:LocaleEn]
+Isildur [A:LocaleEn]
+Isinbayeva [A:LocaleEn]
 Islahevi
-Islahiye
-Islam
-Islamic
-Island
-Islands
-Isle
-Isles
-Ismael
-Isna
-Isner
-Isobel
+Islamic [A:LocaleEn]
+Island [A:LocaleEn]
+Islands [A:LocaleEn]
+Isle [A:LocaleEn]
+Isles [A:LocaleEn]
+Ismael [A:LocaleEn]
+Isna [A:LocaleEn]
+Isner [A:LocaleEn]
+Isobel [A:LocaleEn]
 Isofix [Pr:izofiks; A:LocaleEn]
 Ispartakule
 Ispartaspor
-Israel
-Issiar
-Istanbul
+Israel [A:LocaleEn]
+Issiar [A:LocaleEn]
 Istıranca
 Istranca
 Istrancalar
-Istvan
-Isuzu
-Isviçre
+Istvan [A:LocaleEn]
+Isuzu [A:LocaleEn]
 Işık
 Işıkara
 Işıkay
@@ -11706,30 +11577,26 @@ Işılak
 Işılay
 Işınsu
 Işid
-Işte
-Italia
-Italo
-Italy
-Italya
-Itandje
-Itar
-Itgı
-Itochu
-Itzhak
-Ivan
-Ivanka
-Ivankov
-Ivanov
-Ivanovic
-Iveco
-Iverson
-Ivesa
-Ivica
-Ivkovic
-Ivory
-Izban
-Izet
-Izzy
+Italia [A:LocaleEn]
+Italo [A:LocaleEn]
+Italy [A:LocaleEn]
+Itandje [A:LocaleEn]
+Itar [A:LocaleEn]
+Itochu [A:LocaleEn]
+Itzhak [A:LocaleEn]
+Ivan [A:LocaleEn]
+Ivanka [A:LocaleEn]
+Ivankov [A:LocaleEn]
+Ivanov [A:LocaleEn]
+Ivanovic [A:LocaleEn]
+Iveco [A:LocaleEn]
+Iverson [A:LocaleEn]
+Ivesa [A:LocaleEn]
+Ivica [A:LocaleEn]
+Ivkovic [A:LocaleEn]
+Ivory [A:LocaleEn]
+Izet [A:LocaleEn]
+Izzy [A:LocaleEn]
 İaosb
 İbadi
 İber
@@ -11908,14 +11775,12 @@ Izzy
 İnfeksiyon
 İnfertilite
 İnfluenza
-İnfo
 İngsterlini
 İnguş
 İnguşetya
 İniesta
 İnka
 İnkılap
-İnkilap
 İnna
 İnnova
 İnnovia
@@ -11932,12 +11797,9 @@ Izzy
 İntepe
 İnter
 İnterbank
-İntercontinental
 İnterfaks
 İnterfax
-İnternational
 İnternethaber
-İnterpolü
 İntertoto
 İntes
 İntex
@@ -11948,7 +11810,7 @@ Izzy
 İpekoğlu
 İpeksaray
 İpekyol
-İpekyolu
+İpekyolu [P:Noun, Prop; A:NounConsInsert_n]
 İpragaz
 İpşiroğlu
 İradei
@@ -11967,7 +11829,6 @@ Izzy
 İrşi
 İrtegün
 İrtemçelik
-İsaac
 İsabella
 İsabey
 İsak
@@ -12011,7 +11872,6 @@ Izzy
 İspark
 İspiroğlu
 İsra
-İsrael
 İsrailoğulları
 İstanbulkart
 İstanbulluoğlu
@@ -12037,7 +11897,6 @@ Izzy
 İşbir
 İşcan
 İşcen
-İşci
 İşçan
 İşçen
 İşçievleri
@@ -12056,7 +11915,6 @@ Izzy
 İştar
 İştcell
 İşyurtları
-İtalia
 İtandje
 İtar
 İthaki
@@ -12356,7 +12214,6 @@ Jodi
 Jodie
 Jody
 Joel
-Joelar
 Joey
 Joffrey
 Johan
@@ -12443,7 +12300,6 @@ Jozy
 Jöntürk
 Jörg
 Jörgen
-Jpeg
 Jpmorgan
 Jrue
 Juan
@@ -12498,7 +12354,6 @@ Jurado
 Jurassic
 Jurgen
 Juri
-Just
 Justice
 Justin
 Justinianus
@@ -12541,7 +12396,6 @@ Kadah
 Kadak
 Kadakal
 Kadam
-Kadar
 Kadarki
 Kadastral
 Kaddafi
@@ -12979,7 +12833,6 @@ Karslıoğlu
 Karsspor
 Karsten
 Karsu
-Karşıoy
 Kartaca
 Kartalcell
 Kartalkaya
@@ -13591,7 +13444,6 @@ Kitchen
 Kitchenette
 Kiteboard
 Kitkat
-Kitt
 Kittel
 Kitts
 Kitty
@@ -13603,8 +13455,6 @@ Klaket
 Klasnic
 Klassis
 Klaus
-Klavuz
-Klavuzu
 Klay
 Kleberson
 Klee
@@ -13629,8 +13479,6 @@ Kluivert
 Klukowski
 Klum
 Klux
-Klübü
-Klüp
 Kmerler
 Knesset
 Knicks
@@ -13756,7 +13604,6 @@ Kommersant
 Komor
 Komorowski
 Kompany
-Komser
 Komsomolskaya
 Komsuoğlu
 Konacık
@@ -13791,7 +13638,7 @@ Konukoğlu
 Konuralp [A:InverseHarmony]
 Konutder
 Konutkent
-Konyaaltı
+Konyaaltı [P:Noun, Prop; A:NounConsInsert_n]
 Konyar
 Konyaspor
 Kool
@@ -14010,7 +13857,6 @@ Kucuroğlu
 Kucza
 Kuçik
 Kuçma
-Kuçu
 Kudaka
 Kudatgobilik
 Kuday
@@ -14080,7 +13926,6 @@ Kunter
 Kuntoğlu
 Kunz
 Kuopio
-Kupası
 Kuper
 Kupriyanov
 Kups
@@ -14142,7 +13987,6 @@ Kurugöl
 Kurukafa
 Kurukahveci
 Kuruköprü
-Kurulu
 Kurumahmutoğlu
 Kuruoğlu
 Kurupelit
@@ -14502,7 +14346,6 @@ Learning
 Leary
 Leasing
 Leave
-Lebbeyk
 Lebedev
 Leblanc
 Leblebicioğlu
@@ -14612,7 +14455,6 @@ Leticia
 Letizia
 Leto
 Letonya
-Lets
 Letta
 Letter
 Letterman
@@ -14661,7 +14503,6 @@ Leyland
 Lezgi
 Lezita
 Lhasa
-Lıbor
 Liam
 Liana
 Liang
@@ -14701,7 +14542,6 @@ Light
 Lightman
 Lightning
 Lights
-Ligi
 Ligtv
 Ligue
 Lihtenştayn
@@ -14738,7 +14578,6 @@ Limter
 Lina
 Linas
 Lincoln [Pr:linköln]
-Lincolne
 Lind
 Linda
 Lindberg
@@ -14776,7 +14615,6 @@ Lipton
 Liquid
 Lisa
 Lisandro
-Lisanslama
 Lisbeth
 Lisbon
 Lisicki
@@ -15063,13 +14901,12 @@ Lynch [Pr:linç]
 Lyndon
 Lyndsey
 Lynette
-Lynn
+Lynn [Pr:lin]
 Lynne
-Lynx
+Lynx [Pr:links]
 Lyon
 Lyons
 Lyra
-Lysler
 Lyttle
 Lyubertsy
 Lyudmila
@@ -15107,7 +14944,6 @@ Machiavelli
 Machine
 Macho
 Machu
-Maci
 Macias
 Macid
 Maciej
@@ -15122,7 +14958,6 @@ Maclaine
 Maclaren
 Maclean
 Macleod
-Macler
 Macmillan
 Macpherson
 Macquarie
@@ -15157,7 +14992,6 @@ Madonna
 Madra
 Madranspor
 Madre
-Madrıd
 Madrid
 Madrigal
 Madrit
@@ -15174,7 +15008,6 @@ Magdeburg
 Magellan
 Maggie
 Maggio
-Magırus
 Magic
 Magirus
 Maglev
@@ -15197,7 +15030,6 @@ Mahabad
 Mahabat
 Mahaçkale
 Mahallebaşı
-Mahallesi
 Mahan
 Mahathir
 Mahatma
@@ -15214,7 +15046,6 @@ Mahindra
 Mahinur
 Mahkamesi
 Mahke
-Mahkemesi
 Mahlangu
 Mahler
 Mahluf
@@ -15237,9 +15068,7 @@ Mahsum
 Mahsun
 Mahsuni
 Mahsusa
-Mahsülleri
 Mahzuni
-Maıl
 Maia
 Maicon
 Maidan
@@ -15284,7 +15113,6 @@ Maks
 Maksem
 Maksim
 Maktule
-Maktül
 Makukula
 Makü
 Makyol
@@ -15330,7 +15158,6 @@ Malone
 Malouda
 Malraux
 Maltepespor
-Malüliyet
 Malz
 Mamadou
 Mamas
@@ -15340,7 +15167,6 @@ Mami
 Mamma
 Mammadov
 Mamuşa
-Mamülleri
 Manaf
 Management
 Manager
@@ -15402,7 +15228,6 @@ Mansuriye
 Mansuroğlu
 Manş
 Mantega
-Mantolama
 Manu
 Manucho
 Manuçehr
@@ -15786,13 +15611,12 @@ Mccurdy
 Mccurry
 Mcdeere
 Mcdonald
-Mcdonalds
 Mcdonough
 Mcdowell
 Mcenroe
 Mcewan
 Mcfaul
-Mcfly
+Mcfly [Pr:mekflay]
 Mcgarrett
 Mcgee
 Mcgill
@@ -15844,7 +15668,6 @@ Mecid
 Mecit
 Mecklenburg
 Meclis
-Meclisini
 Mecnur
 Mecurun
 Mecüc
@@ -15899,7 +15722,6 @@ Megastar
 Megatron
 Megaupload
 Megrahi
-Meğer
 Mehir
 Mehldau
 Mehlika
@@ -16013,7 +15835,6 @@ Mengü
 Mengücek
 Mengüç
 Mennan
-Mens
 Mensa
 Mensah
 Mentalist
@@ -16025,7 +15846,6 @@ Menuhin
 Menzir
 Meola
 Mephisto
-Meraba
 Merah
 Merapi
 Meray
@@ -16100,14 +15920,12 @@ Merz
 Merzeci
 Merzuki
 Mesa
-Mesala
 Mesci
 Mescid
 Meseret
 Mesiad
 Meskeniyet
 Meski
-Meslegi
 Mesob
 Mesrob
 Mess
@@ -16168,7 +15986,6 @@ Mevlüt
 Mexes
 Mexico
 Meya
-Meydanı
 Meyed
 Meyer
 Meyers
@@ -16177,15 +15994,12 @@ Meysu
 Mezit
 Mezitler
 Mezitli
-Mezkür
 Mezoterapi
 Mezzaluna
 Mgane
 Mgladbach
 Mıgırdiç
 Mıhellemi
-Mılf
-Mını
 Mıpım
 Mısırlıoğlu
 Mısıroğlu
@@ -16322,7 +16136,6 @@ Millenicom
 Millenium
 Millennium
 Miller [Pr:milır]
-Milletmeclisi
 Millie
 Millieğitim
 Million
@@ -16631,8 +16444,6 @@ Moon
 Mooney
 Moonlight
 Moore [Pr:mur]
-Moorea
-Mooreu
 Moose
 Mora
 Moraes
@@ -16648,7 +16459,6 @@ Mordehay
 Mordoğan
 Mordor
 Mordred
-More
 Moreau
 Moreira
 Morel
@@ -16710,7 +16520,6 @@ Mosley
 Moss
 Mossad
 Mossoro
-Most
 Mostar
 Mosturoğlu
 Moşe
@@ -16767,7 +16576,6 @@ Muay
 Muaz
 Muazzama
 Mubarek
-Much
 Mudo
 Mueller
 Muff
@@ -16787,14 +16595,12 @@ Muhasebei
 Muhcu
 Muhçu
 Muhdesat
-Muhdesatın
 Muhiddin
 Muhittin
 Muhsin
 Muhtaroğlu
 Muhteber
 Muhtesat
-Muhtesatın
 Muhyettin
 Muhyiddin
 Muir
@@ -16895,7 +16701,6 @@ Muslim
 Muslu
 Musluoğlu
 Mussolini
-Must
 Mustafa
 Mustafakemalpaşa
 Mustafaoğlu
@@ -16903,7 +16708,6 @@ Mustafapaşa
 Mustang
 Mustapha
 Mustazaf
-Mustazaflar
 Mustela
 Musti
 Musul
@@ -16936,7 +16740,6 @@ Müdafa
 Müdafaai
 Müdafai
 Müdafii
-Müddeabihin
 Müderrisoğlu
 Müesser
 Müezzinoğlu
@@ -16974,7 +16777,6 @@ Mürvet
 Müslüm
 Müsned
 Müstecaplıoğlu
-Müşteşarı
 Müşteşarlığı
 Müteahhit
 Müterafik
@@ -17016,7 +16818,6 @@ Nachbar
 Nacho
 Naci
 Nacional
-Nacizane
 Nadal
 Nadarevic
 Nadareviç
@@ -17225,8 +17026,6 @@ Ndoye
 Nduka
 Neal
 Neandertal
-Neandertaller
-Near
 Nebahat
 Nebih
 Nebil
@@ -17298,7 +17097,6 @@ Neonazi
 Neoplan
 Nepal [A:InverseHarmony]
 Nepali
-Nepalli
 Neptunas
 Nerd
 Neretva
@@ -17342,7 +17140,6 @@ Netscape
 Netsitesini
 Network [Pr:netvörk]
 Networks
-Networkü
 Neuchatel
 Neue
 Neuer
@@ -17360,7 +17157,6 @@ Nevar
 Nevarki
 Nevbahar
 Neven
-Never
 Neverland
 Neves
 Nevfel
@@ -17392,7 +17188,6 @@ Newt
 Newton [Pr:nivtın,nivton]
 Newtown
 Newyork
-Next
 Nexus
 Neymar
 Neyran
@@ -17448,7 +17243,6 @@ Nigris
 Niğbolu
 Nihad
 Nihal [A:InverseHarmony]
-Nihali
 Nihan
 Nihat
 Nijer
@@ -17509,7 +17303,7 @@ Nissan
 Nissibi
 Nistelrooy
 Nişancıoğlu
-Nişantaşı
+Nişantaşı [P:Noun, Prop; A:NounConsInsert_n]
 Nişanyan
 Nitro
 Nivea
@@ -17534,7 +17328,6 @@ Noir
 Noise
 Noisy
 Nokes
-Nokıa
 Nokia
 Nolacak
 Nolte
@@ -17576,7 +17369,6 @@ Nostradamus
 Note
 Notebook
 Notes
-Nothing
 Notos
 Notre
 Notting
@@ -17687,7 +17479,6 @@ Nürburgring
 Nürnberg
 Nüvit
 Nüzhet
-Nvıdıa
 Nvidia
 Nyala
 Nyborg
@@ -17760,7 +17551,7 @@ Odintsovo
 Odman
 Odom
 Odonnell
-Odunpazarı
+Odunpazarı [P:Noun, Prop; A:NounConsInsert_n]
 Odyakmaz
 Odysseia
 Odysseus
@@ -17854,7 +17645,6 @@ Oleg
 Oleksandr
 Olembe
 Olena
-Oley
 Olga
 Olgaç
 Olgay
@@ -17929,7 +17719,6 @@ Onikişubat
 Onişenko
 Onizuka
 Online [Pr:onlayn]
-Only
 Onno
 Ontario
 Ontivero
@@ -17943,7 +17732,6 @@ Opap
 Opare
 Opcw
 Opdr
-Opec
 Opel
 Open [Pr:opın]
 Openoffice
@@ -18097,8 +17885,6 @@ Otay
 Otello
 Otelul
 Othello
-Other
-Others
 Otis
 Otman
 Otokent
@@ -18131,7 +17917,6 @@ Outlet
 Outlook
 Ovaakça
 Ovaköy
-Over
 Overclock
 Overseas
 Oviedo
@@ -18220,7 +18005,6 @@ Ozzy
 Örken
 Örki
 Örkmez
-Örnegin
 Örnek
 Örnekköy
 Örnektepe
@@ -18763,7 +18547,6 @@ Paşatarlası
 Paşayeva
 Paşhan
 Paştun
-Paştunlar
 Patagonya
 Patalya
 Patara
@@ -18922,7 +18705,6 @@ Penthouse
 Penti
 Pentium
 People
-Peoples
 Pepee
 Pepper
 Peppers
@@ -19000,7 +18782,6 @@ Pesen
 Peskov
 Pessoa
 Peşaver
-Peşinde
 Peta
 Petalotis
 Petar
@@ -19091,7 +18872,6 @@ Phuket
 Phyllis
 Pırgiç
 Pırvanov
-Pısa
 Pıtırcık
 Piacenza
 Piaf
@@ -19243,7 +19023,6 @@ Playstation
 Playstation3 [Pr:pleysteyşınüç]
 Playstore
 Plaza
-Please
 Pletikosa
 Plevne
 Plevneliev
@@ -19280,7 +19059,6 @@ Poirot
 Pokemon
 Polak
 Polanski
-Polanya
 Polaris
 Polaroid
 Polat
@@ -19397,7 +19175,6 @@ Powershot
 Poyd
 Poyrazköy
 Poyrazoğlu
-Pozlama
 Poznan
 Pöttering
 Pötürge
@@ -19498,8 +19275,6 @@ Professor
 Profilo
 Profumo
 Progress
-Proğram
-Proğramı
 Prohorov
 Project
 Projects
@@ -19583,7 +19358,6 @@ Purvis
 Push
 Puskas
 Puss
-Pussy
 Puşkaş
 Puşkin
 Puşkov
@@ -19663,7 +19437,6 @@ Rabiatül
 Rabin
 Rabita
 Rabiya
-Rableri
 Rabobank
 Rabotnicki
 Race
@@ -19772,7 +19545,6 @@ Ramires
 Ramirez
 Ramis
 Ramiz
-Ramler
 Rammstein
 Ramon
 Ramone
@@ -19845,7 +19617,6 @@ Rastan
 Rasul
 Rasulayn
 Rasulullah
-Rasulü
 Rasulüllah
 Raşid
 Raşit
@@ -19976,7 +19747,6 @@ Rehberg
 Rehhagel
 Rehman
 Rehn
-Reıdın
 Reich [Pr:rayh]
 Reichstag
 Reid
@@ -20072,7 +19842,6 @@ Resulayn
 Resuli
 Resulullah
 Resulüllah
-Resül
 Reşad
 Reşat
 Reşatbey
@@ -20128,8 +19897,7 @@ Rhodes
 Rhodiapolis
 Rhodolfo
 Rhonda
-Rhythm
-Rıco
+Rhythm [Pr:ritım]
 Rıdvan
 Rıfat
 Rıfkı
@@ -20469,7 +20237,6 @@ Römer
 Rösler
 Rövaşata
 Rtib
-Rtük
 Ruacan
 Ruan
 Ruanda
@@ -20648,7 +20415,6 @@ Safe
 Safet
 Safety
 Safevi
-Safeviler
 Safina
 Safinaz
 Safiye
@@ -20663,7 +20429,6 @@ Sagiad
 Sagir
 Sagna
 Sago
-Sagol
 Sagopa
 Sagra
 Sağdıç
@@ -20788,7 +20553,6 @@ Samast
 Samat
 Samatya
 Samcro
-Same
 Samed
 Sameder
 Sameer
@@ -20960,7 +20724,6 @@ Sarıibrahimoğlu
 Sarıkabadayı
 Sarıkahya
 Sarıkeçili
-Sarıkeçililer
 Sarıköy
 Sarımermer
 Sarıoğlu
@@ -21288,7 +21051,6 @@ Selahaddin
 Selahattin
 Selahi
 Selahiyet
-Selahiyetleri
 Selami
 Selamiçeşme
 Selamoğlu
@@ -21306,7 +21068,6 @@ Selçukspor
 Selda
 Select
 Selection
-Selefiler
 Selehattin
 Selek
 Seleka
@@ -21376,7 +21137,6 @@ Senoz
 Sensation
 Sensei
 Sensex
-Sensin
 Sentinel
 Sento
 Senussi
@@ -21496,7 +21256,6 @@ Seval
 Sevan
 Sevcan
 Sevde
-Sevdi
 Sevencan
 Severcan
 Severus
@@ -21522,7 +21281,6 @@ Seydaoğlu
 Seydikemer
 Seydiu
 Seydou
-Seyehat
 Seyf
 Seyfe
 Seyfeddin
@@ -21726,7 +21484,6 @@ Sıddık
 Sıddıki
 Sıdık
 Sıdıka
-Sıhhıye
 Sıhıkaan
 Sılay
 Sınıraşan
@@ -21739,7 +21496,6 @@ Sırdar
 Sıtkı
 Sıvacıoğlu
 Sıvalıoğlu
-Sıvas
 Sızır
 Siad
 Siba
@@ -21779,7 +21535,6 @@ Sikorski
 Sikorsky
 Silahçıoğlu
 Silahşör
-Silahşörler
 Silahtarağa
 Silahtaroğlu
 Silas
@@ -21829,7 +21584,6 @@ Sims
 Simulator
 Simurg
 Simülatör
-Simülatörü
 Sina
 Sinai
 Sinaloa
@@ -21914,8 +21668,6 @@ Siyamend
 Siyami
 Siyavuş
 Siyavuşpaşa
-Size
-Sizsiniz
 Skal
 Skarsgard
 Skeeter
@@ -22082,12 +21834,10 @@ Solution
 Solutions
 Somaliland
 Somay
-Some
 Somebody
 Somer
 Somers
 Somerset
-Something
 Somewhere
 Sommer
 Sommers
@@ -22128,7 +21878,6 @@ Sons
 Sonsırma
 Sonsöz
 Sontag
-Sonucta
 Sony [pr:soni]
 Sonya
 Sook
@@ -22181,7 +21930,6 @@ Southjet
 Southwest
 Souza
 Sovyet
-Sovyetler
 Soweto
 Soyak
 Soyalp
@@ -22307,7 +22055,6 @@ Srebrenica
 Srebreniça
 Srebrenitsa
 Srebrenitza
-Srilanka
 Ssangyong
 Ssuk
 Stabaek
@@ -22451,7 +22198,6 @@ Stiftung
 Stig
 Stiglitz
 Stiles
-Still
 Stillman
 Stimac
 Sting
@@ -22479,7 +22225,6 @@ Stonehenge
 Stoner
 Stones [Pr:stons]
 Store [Pr:stor]
-Storelar
 Stories
 Stork
 Storm
@@ -22538,7 +22283,6 @@ Stumpf
 Sturm
 Sturnaras
 Sturridge
-Stutgart
 Stuttgart
 Stuxnet
 Style
@@ -22803,7 +22547,6 @@ Symes
 Symphony
 Syracuse
 Syrah
-Syrıza
 Syria
 Syriana
 Syriza
@@ -22814,7 +22557,6 @@ Szczesny
 Sziget
 Szymkowiak
 Şaar
-Şaat
 Şabak
 Şabani
 Şabanoğlu
@@ -23039,7 +22781,6 @@ Szymkowiak
 Şinal
 Şinasi
 Şinavatra
-Şincan
 Şinhua
 Şinzo
 Şipal
@@ -23064,9 +22805,7 @@ Szymkowiak
 Şoray
 Şostakoviç
 Şota
-Şovalye
 Şoygu
-Şöför
 Şönim
 Şöyleki
 Şrek
@@ -23080,7 +22819,6 @@ Szymkowiak
 Şulul
 Şumnu
 Şungar
-Şunu
 Şurfa
 Şutso
 Şuvalov
@@ -23342,7 +23080,6 @@ Tartar
 Tartarus
 Tartus
 Tarzan
-Tarzi
 Tasaddi
 Tasha
 Tasiad
@@ -23532,7 +23269,6 @@ Tekno
 Teknogirişim
 Teknosa
 Tekol
-Tekraren
 Teks
 Teksas
 Teksoy
@@ -23557,7 +23293,6 @@ Telekominikasyon
 Telekomspor
 Telenor
 Teleservice
-Teleskopu
 Teletaş
 Television
 Telia
@@ -23638,7 +23373,6 @@ Terkoğlu
 Terkos
 Terlemezoğlu
 Term
-Termali
 Termessos
 Termikel
 Terminator
@@ -23682,8 +23416,6 @@ Tevetoğlu
 Tevez
 Tevfik
 Tevkifat
-Tevkifatı
-Tevkifevleri
 Tevsii
 Tevzii
 Texas
@@ -23732,7 +23464,6 @@ Theodosius
 Theofanis
 Theory
 Therapy
-There
 Theresa
 Therese
 Thermal
@@ -23740,7 +23471,6 @@ Thermo
 Theron
 Theroux
 Theseus
-They
 Thiago
 Thibaut
 Thief
@@ -23752,7 +23482,6 @@ Think
 Thinkpad
 Third
 Thirty
-This
 Thoden
 Thom
 Thomas
@@ -23770,21 +23499,17 @@ Thornton
 Thorpe
 Thorsten
 Thrace
-Three
 Thriller
 Thrones [Pr:trons]
-Through
 Thule
 Thun
 Thunder [Pr:tandır]
-Thundera
 Thunderbird
 Thunderbolt
 Thuram
 Thurman
 Thurston
 Thüringen
-Thyden
 Thyssenkrupp
 Tınastepe
 Tınaz
@@ -23893,7 +23618,6 @@ Tobacco
 Tobago
 Tobaş
 Tobav
-Tobb
 Tobey
 Tobi
 Tobias
@@ -23904,7 +23628,6 @@ Toçev
 Toçoğlu
 Todaie
 Today [Pr:tudey]
-Todays
 Todd
 Todizoo
 Todor
@@ -23915,7 +23638,6 @@ Tofed
 Togan
 Togay
 Togem
-Together
 Toğrul
 Toğuç
 Tohm
@@ -23976,7 +23698,6 @@ Tomlinson
 Tommaso
 Tommiks
 Tommy [Pr:tomi]
-Tomorrow
 Tomris
 Toms
 Tomsk
@@ -23991,10 +23712,8 @@ Tong
 Tonguç
 Tongüç
 Toni
-Tonight
 Tony [Pr:toni]
 Tonyukuk
-Took
 Tool
 Toole
 Tools
@@ -24109,7 +23828,6 @@ Törekent
 Törüner
 Töshid
 Tözge
-Tpao
 Tpıc
 Tpol
 Trabelsi
@@ -24160,7 +23878,6 @@ Traore
 Trapattoni
 Trapp
 Trask
-Traş
 Trav
 Travego
 Travel
@@ -24465,7 +24182,6 @@ Türkay
 Türkbank
 Türkbükü
 Türkcan
-Türkcell
 Türkçeder
 Türkdoğan
 Türkegül
@@ -24504,7 +24220,6 @@ Türktan
 Türktaş
 Türktelekom
 Türktraktör
-Türkye
 Türkyılmaz
 Türmen
 Türmob
@@ -24668,7 +24383,6 @@ Ulutürk
 Uluyol
 Ulyanovsk
 Ulysses
-Umarim
 Umarov
 Umay
 Umberto
@@ -24693,7 +24407,6 @@ Uncharted
 Uncle
 Unctad
 Uncuoğlu
-Under
 Underground
 Underwood
 Unger
@@ -24710,7 +24423,6 @@ United [Pr:yunaytıd]
 Unity
 Universal
 Universe
-Universiad
 Universiade [Pr:üniversiyad; A:LocaleEn]
 University
 Unix
@@ -24724,7 +24436,6 @@ Update
 Updike
 Uphill
 Upload
-Upon
 Upper
 Uppsala
 Upton
@@ -24866,7 +24577,6 @@ Uzunyol
 Üngör
 Üniversiad
 Üniversiade
-Üniversitesi
 Ünlüer
 Ünlüoğlu
 Ünlüsoy
@@ -24962,7 +24672,6 @@ Valium
 Valjean
 Valkyrie
 Valladolid
-Vallaha
 Valle
 Vallecano
 Vallejo
@@ -24989,7 +24698,6 @@ Vanessa
 Vang
 Vangelis
 Vanger
-Vangölü
 Vanguardia
 Vanhanen
 Vaniköy
@@ -25164,7 +24872,6 @@ Versus
 Vertigo
 Vertonghen
 Vertu
-Very
 Veryeri
 Veselinoviç
 Vesely
@@ -25188,8 +24895,6 @@ Vezirhan
 Veziristan
 Veziroğlu
 Vezüv
-Vınn
-Vırgınıa
 Viagra
 Vialand
 Vian
@@ -25209,7 +24914,6 @@ Vicky
 Vicodin
 Victor
 Victoria
-Victorias
 Victory
 Vidal
 Videla
@@ -25253,7 +24957,6 @@ Village
 Villakent
 Villanueva
 Villar
-Villareal
 Villarreal [A:InverseHarmony]
 Villas
 Ville
@@ -25348,7 +25051,6 @@ Vogel
 Vogt
 Vogts
 Vogue [Pr:vog]
-Voıp
 Voice
 Voight
 Voith
@@ -25497,7 +25199,6 @@ Wave
 Waverly
 Wawrinka
 Wayne [Pr:veyn]
-Wbush
 Wealth
 Wear
 Weasley
@@ -25582,15 +25283,11 @@ Weyland
 Whale
 Whalen
 Wharton
-What
-Whats
 Whatsapp
 Wheel
 Wheeler
 Wheels
 Whelan
-When
-Where
 Whip
 Whiplash
 Whipple
@@ -25611,7 +25308,6 @@ Whittaker
 Whoa
 Whoo
 Whoopi
-Whos
 Whyte
 Wichita
 Wick
@@ -25627,7 +25323,6 @@ Wiersma
 Wiesbaden
 Wiese
 Wife
-Wifi
 Wigan
 Wiggins
 Wijnaldum
@@ -25648,7 +25343,6 @@ Wilhelm
 Wilkes
 Wilkins
 Wilkinson
-Will
 Willa
 Willams
 Willard
@@ -25718,10 +25412,7 @@ Wisla
 Wisniewski
 Wistrom
 Witch
-With
 Witherspoon
-Within
-Without
 Witsel
 Witt
 Wittgenstein
@@ -25746,7 +25437,6 @@ Wolves
 Womack
 Woman
 Women
-Womens
 Wonder
 Wonderful
 Wonderland
@@ -25776,7 +25466,6 @@ Workshop
 World [Pr:vörld]
 Worldcard
 Worldpuan
-Worlds
 Worldwide
 Worm
 Worth
@@ -25800,7 +25489,7 @@ Wyatt
 Wyclef
 Wyler
 Wyndham
-Wynn
+Wynn [Pr:vin]
 Wyoming
 Xabi
 Xamax
@@ -25900,14 +25589,11 @@ Yang
 Yangon
 Yanık
 Yanıkoğlu
-Yani
-Yanina
 Yanis
 Yankaya
 Yankee
 Yankees
 Yanki
-Yanlız
 Yann
 Yannakis
 Yannick
@@ -25940,7 +25626,6 @@ Yaroslavl
 Yarsav
 Yarsuvat
 Yasak
-Yasakoyucu
 Yased
 Yasef
 Yasemen
@@ -26058,7 +25743,6 @@ Yeong
 Yeonpyeong
 Yeprem
 Yerasimos
-Yerbilimleri
 Yerdelen
 Yerebatan
 Yergök
@@ -26118,7 +25802,6 @@ Yıldırımhan
 Yıldırımkaya
 Yıldırımtürk
 Yıldızbakan
-Yıldızfilosu
 Yıldızhan
 Yıldızkent
 Yıldızoğlu
@@ -26212,7 +25895,6 @@ Yougov
 Youla
 Younes
 Young [Pr:yang]
-Yourself
 Youssef
 Youth
 YouTube [Pr:yutub]
@@ -26234,7 +25916,6 @@ Yuhanna
 Yuhwa
 Yuka
 Yukarıgöz
-Yukarıki
 Yuki
 Yukio
 Yukiya
@@ -26365,7 +26046,6 @@ Zakoğlu
 Zalayeta
 Zalgiris
 Zalmay
-Zamani
 Zamanpur
 Zamantı
 Zambia
@@ -26540,7 +26220,6 @@ Zinnur
 Zintan
 Zion
 Ziraat
-Ziraatçiler
 Zirek
 Zisis
 Zişan
@@ -26581,7 +26260,6 @@ Zonoozi
 Zooey
 Zoom
 Zora
-Zoralımına
 Zoran
 Zorgeçit
 Zoric
