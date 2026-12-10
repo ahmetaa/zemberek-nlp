@@ -419,4 +419,84 @@ public class ConlluFormatterTest {
     Assert.assertEquals("AUX", sent.tokenById(2).upos());
     Assert.assertEquals("Past", extractFeat(sent.tokenById(2).feats(), "Tense"));
   }
+
+  @Test
+  public void bounXposBoundCopulaPolarityAndNominalParticiplesMatchBounConventions() {
+    ConlluFormatter boun = ConlluFormatter.bounDefault();
+    ConlluFormatter imst = ConlluFormatter.imstDefault();
+
+    // 1. Bound AUX(Zero) copulas omit default Polarity=Pos in BOUN while preserving it in IMST.
+    SentenceAnalysis copSa = defaultMorphology.analyzeAndDisambiguate("İstanbul'daydı");
+    ConlluSentence bounCop = boun.projectSentence("cop-1", copSa);
+    ConlluToken bounAux = bounCop.tokenById(2);
+    Assert.assertEquals("AUX", bounAux.upos());
+    Assert.assertEquals("Zero", bounAux.xpos());
+    Assert.assertNull("BOUN bound AUX(Zero) must not emit Polarity=Pos",
+        extractFeat(bounAux.feats(), "Polarity"));
+    Assert.assertEquals("Past", extractFeat(bounAux.feats(), "Tense"));
+
+    ConlluFormatter imstCopFmt = ConlluFormatter.builder()
+        .dialect(ConlluFormatter.Dialect.UD_IMST)
+        .mwtMode(ConlluFormatter.MwtMode.COPULA_ONLY)
+        .build();
+    ConlluToken imstAux = imstCopFmt.projectSentence("cop-2", copSa).tokenById(2);
+    Assert.assertEquals("Pos", extractFeat(imstAux.feats(), "Polarity"));
+
+    // 2. Nominalized participles (Part->Noun) restore Case=Nom|Number=Sing|Person=3 in BOUN,
+    // while attributive participles (Part->Adj) omit them.
+    SingleAnalysis olduguNoun = findAnalysis("olduğu", "PastPart→Noun+A3sg+u:P3sg");
+    SingleAnalysis olduguAdj = findAnalysis("olduğu", "PastPart→Adj+u:P3sg");
+    Assert.assertEquals(
+        "ol\tVERB\tPtcp\tAspect=Perf|Case=Nom|Number=Sing|Number[psor]=Sing|Person=3|Person[psor]=3|Polarity=Pos|Tense=Past|VerbForm=Part",
+        boun.format(olduguNoun));
+    Assert.assertEquals(
+        "ol\tVERB\tPtcp\tAspect=Perf|Number[psor]=Sing|Person[psor]=3|Polarity=Pos|Tense=Past|VerbForm=Part",
+        boun.format(olduguAdj));
+    // IMST keeps nominalized singular participle agreement omitted
+    Assert.assertNull(extractFeat(imst.format(olduguNoun).split("\t")[3], "Case"));
+
+    SingleAnalysis gelecegiNoun = findAnalysis("geleceği", "FutPart→Noun+A3sg+i:P3sg");
+    SingleAnalysis gelecegiAdj = findAnalysis("geleceği", "FutPart→Adj+i:P3sg");
+    Assert.assertEquals(
+        "gel\tVERB\tPtcp\tAspect=Imp|Case=Nom|Number=Sing|Number[psor]=Sing|Person=3|Person[psor]=3|Polarity=Pos|Tense=Fut|VerbForm=Part",
+        boun.format(gelecegiNoun));
+    Assert.assertEquals(
+        "gel\tVERB\tPtcp\tAspect=Imp|Number[psor]=Sing|Person[psor]=3|Polarity=Pos|Tense=Fut|VerbForm=Part",
+        boun.format(gelecegiAdj));
+
+    SingleAnalysis oldukNoun = findAnalysis("olduk", "PastPart→Noun+A3sg");
+    SingleAnalysis oldukAdj = findAnalysis("olduk", "PastPart→Adj");
+    Assert.assertEquals(
+        "ol\tVERB\tPtcp\tAspect=Perf|Case=Nom|Number=Sing|Person=3|Polarity=Pos|Tense=Past|VerbForm=Part",
+        boun.format(oldukNoun));
+    Assert.assertEquals(
+        "ol\tVERB\tPtcp\tAspect=Perf|Polarity=Pos|Tense=Past|VerbForm=Part",
+        boun.format(oldukAdj));
+
+    // 3. BOUN XPOS tags for punctuation, determiners, coordinating conjunctions, and unknown PROPN
+    Assert.assertEquals(".\tPUNCT\tStop\t_", boun.format(findAnalysis(".", "[.:Punc]")));
+    Assert.assertEquals(",\tPUNCT\tComma\t_", boun.format(findAnalysis(",", "[,:Punc]")));
+    Assert.assertEquals("?\tPUNCT\tQues\t_", boun.format(findAnalysis("?", "[?:Punc]")));
+    Assert.assertEquals("!\tPUNCT\tExcl\t_", boun.format(findAnalysis("!", "[!:Punc]")));
+    Assert.assertEquals(":\tPUNCT\tPunc\t_", boun.format(findAnalysis(":", "[::Punc]")));
+    Assert.assertEquals("TDots",
+        UdFeatureMapper.projectUnknown("...", ConlluFormatter.Dialect.UD_TURKIC_BOUN).xpos());
+    Assert.assertEquals("Punc",
+        UdFeatureMapper.projectUnknown("...", ConlluFormatter.Dialect.UD_IMST).xpos());
+    Assert.assertEquals(".\tPUNCT\tPunc\t_", imst.format(findAnalysis(".", "[.:Punc]")));
+    Assert.assertEquals(",\tPUNCT\tPunc\t_", imst.format(findAnalysis(",", "[,:Punc]")));
+
+    Assert.assertEquals("bir\tDET\tIndef\tPronType=Ind", boun.format(findAnalysis("bir", "[bir:Det]")));
+    Assert.assertEquals("bu\tDET\tDet\tPronType=Dem", boun.format(findAnalysis("bu", "[bu:Det]")));
+    Assert.assertEquals("her\tDET\tDet\tPronType=Dem", boun.format(findAnalysis("her", "[her:Det]")));
+    Assert.assertEquals("ve\tCCONJ\tConj\t_", boun.format(findAnalysis("ve", "[ve:Conj]")));
+    Assert.assertEquals("ama\tCCONJ\tConj\t_", boun.format(findAnalysis("ama", "[ama:Conj]")));
+    Assert.assertEquals("ki\tSCONJ\t_\t_", boun.format(findAnalysis("ki", "[ki:Conj]")));
+    Assert.assertEquals("de\tPART\tEmph\t_", boun.format(findAnalysis("de", "[de:Conj]")));
+
+    Assert.assertEquals("_",
+        UdFeatureMapper.projectUnknown("QuasarXyz123", ConlluFormatter.Dialect.UD_TURKIC_BOUN).xpos());
+    Assert.assertEquals("Prop",
+        UdFeatureMapper.projectUnknown("QuasarXyz123", ConlluFormatter.Dialect.UD_IMST).xpos());
+  }
 }
