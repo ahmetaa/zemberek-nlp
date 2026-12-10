@@ -3,6 +3,7 @@ package zemberek.morphology.analysis;
 import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Collectors;
+import zemberek.morphology.analysis.mwe.MweSpan;
 
 /**
  * This class holds the result of a morphological analysis and disambiguation results of words in
@@ -12,12 +13,30 @@ public class SentenceAnalysis implements Iterable<SentenceWordAnalysis> {
 
   private final String sentence;
   private final List<SentenceWordAnalysis> wordAnalyses;
+  private final List<MweSpan> mweSpans;
 
   public SentenceAnalysis(
       String sentence,
       List<SentenceWordAnalysis> wordAnalyses) {
+    this(sentence, wordAnalyses, List.of());
+  }
+
+  public SentenceAnalysis(
+      String sentence,
+      List<SentenceWordAnalysis> wordAnalyses,
+      List<MweSpan> mweSpans) {
     this.sentence = sentence;
     this.wordAnalyses = wordAnalyses;
+    this.mweSpans = mweSpans == null ? List.of() : List.copyOf(mweSpans);
+  }
+
+  /**
+   * Returns stand-off Multi-Word Expression spans recognized in this sentence (including both
+   * Layer-1 contiguous MWEs and Layer-2 contiguous/discontinuous LVCs and verbal idioms), or an
+   * empty list when MWE recognition is disabled or no MWEs occur.
+   */
+  public List<MweSpan> getMweSpans() {
+    return mweSpans;
   }
 
   public int size() {

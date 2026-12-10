@@ -23,6 +23,10 @@ import zemberek.morphology.analysis.SentenceAnalysis;
 import zemberek.morphology.analysis.SingleAnalysis;
 import zemberek.morphology.analysis.UnidentifiedTokenAnalyzer;
 import zemberek.morphology.analysis.WordAnalysis;
+import zemberek.morphology.analysis.mwe.MultiWordExpressionAnalyzer;
+import zemberek.morphology.analysis.mwe.MultiWordExpressionLexicon;
+import zemberek.morphology.analysis.mwe.MweConfig;
+import zemberek.morphology.analysis.mwe.MweMode;
 import zemberek.morphology.generator.WordGenerator;
 import zemberek.morphology.lexicon.RootLexicon;
 import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
@@ -43,6 +47,8 @@ public class TurkishMorphology {
   private AnalysisCache cache;
   private TurkishMorphotactics morphotactics;
   private volatile AmbiguityResolver ambiguityResolver;
+  private MultiWordExpressionAnalyzer mweAnalyzer;
+  private MweMode mweMode = MweMode.SPAN;
 
   private boolean useUnidentifiedTokenAnalyzer;
   private boolean useCache;
@@ -93,6 +99,32 @@ public class TurkishMorphology {
     this.useUnidentifiedTokenAnalyzer = builder.useUnidentifiedTokenAnalyzer;
 
     this.ambiguityResolver = builder.ambiguityResolver;
+    initMultiWordExpressions(builder.mweConfig);
+  }
+
+  /** Initializes optional Multi-Word Expression (MWE) analyzers when {@code mweConfig} is enabled. */
+  private void initMultiWordExpressions(MweConfig mweConfig) {
+    if (mweConfig == null) {
+      return;
+    }
+    this.mweMode = mweConfig.mode();
+    MultiWordExpressionLexicon mweLex = mweConfig.mweLexicon() != null
+        ? mweConfig.mweLexicon()
+        : MultiWordExpressionLexicon.getDefault();
+    this.mweAnalyzer = new MultiWordExpressionAnalyzer(
+        mweLex,
+        this.morphotactics,
+        this.analyzer,
+        this.ignoreDiacriticsInAnalysis,
+        mweConfig.enableProductiveMReduplication());
+  }
+
+  public MultiWordExpressionAnalyzer getMweAnalyzer() {
+    return mweAnalyzer;
+  }
+
+  public MweMode getMweMode() {
+    return mweMode;
   }
 
   public AmbiguityResolver getAmbiguityResolver() {
@@ -164,8 +196,16 @@ public class TurkishMorphology {
    * @return WordAnalysis list.
    */
   private WordAnalysis analyzeWithoutCache(String word) {
-
-    List<Token> tokens = tokenizer.tokenize(word);
+    var tokenizedInput = mweAnalyzer != null ? TextUtil.normalizeQuotesHyphens(word) : word;
+    var tokens = tokenizer.tokenize(tokenizedInput);
+    if (mweAnalyzer != null && !tokens.isEmpty()) {
+      var mweMatch = mweAnalyzer.analyzeSingleExpression(tokens, this);
+      if (mweMatch != null) {
+        return word.equals(tokenizedInput)
+            ? mweMatch
+            : new WordAnalysis(word, mweMatch.getNormalizedInput(), mweMatch.getAnalysisResults());
+      }
+    }
     if (tokens.size() != 1) {
       if (tokens.size() > 1
           && TurkishAlphabet.INSTANCE.containsApostrophe(word)
@@ -173,9 +213,9 @@ public class TurkishMorphology {
         return analyzeWithoutCache(
             new Token(word, Token.Type.WordAlphanumerical, 0, word.length() - 1));
       }
-      return new WordAnalysis(word, word, new ArrayList<>(0));
+      return new WordAnalysis(word, word, List.of());
     }
-    return analyzeWithoutCache(tokens.get(0));
+    return analyzeWithoutCache(tokens.getFirst());
   }
 
   public static String normalizeForAnalysis(String word) {
@@ -274,15 +314,20 @@ public class TurkishMorphology {
 
   public List<WordAnalysis> analyzeSentence(String sentence) {
     String normalized = TextUtil.normalizeQuotesHyphens(sentence);
-    List<WordAnalysis> result = new ArrayList<>();
-    for (Token token : tokenizer.tokenize(normalized)) {
+    List<Token> tokens = tokenizer.tokenize(normalized);
+    if (mweAnalyzer != null) {
+      return mweAnalyzer.analyzeSentenceTokens(tokens, mweMode, this);
+    }
+    List<WordAnalysis> result = new ArrayList<>(tokens.size());
+    for (Token token : tokens) {
       result.add(analyze(token));
     }
     return result;
   }
 
   public SentenceAnalysis disambiguate(String sentence, List<WordAnalysis> sentenceAnalysis) {
-    return getAmbiguityResolver().disambiguate(sentence, sentenceAnalysis);
+    SentenceAnalysis base = getAmbiguityResolver().disambiguate(sentence, sentenceAnalysis);
+    return mweAnalyzer != null ? mweAnalyzer.resolveSentenceSpans(base) : base;
   }
 
   /**
@@ -331,6 +376,7 @@ public class TurkishMorphology {
     TurkishTokenizer tokenizer = TurkishTokenizer.DEFAULT;
     boolean informalAnalysis = false;
     boolean ignoreDiacriticsInAnalysis = false;
+    MweConfig mweConfig;
 
     public Builder setLexicon(RootLexicon lexicon) {
       this.lexicon = lexicon;
@@ -363,6 +409,22 @@ public class TurkishMorphology {
 
     public Builder ignoreDiacriticsInAnalysis() {
       this.ignoreDiacriticsInAnalysis = true;
+      return this;
+    }
+
+    /** Enables Multi-Word Expression (MWE) analysis with {@link MweConfig#defaults()} ({@link MweMode#SPAN}). */
+    public Builder enableMultiWordExpressions() {
+      return enableMultiWordExpressions(MweConfig.defaults());
+    }
+
+    /** Enables Multi-Word Expression (MWE) analysis with the specified Layer-1 {@link MweMode}. */
+    public Builder enableMultiWordExpressions(MweMode mode) {
+      return enableMultiWordExpressions(MweConfig.ofMode(mode));
+    }
+
+    /** Enables Multi-Word Expression (MWE) analysis with an explicit {@link MweConfig}. */
+    public Builder enableMultiWordExpressions(MweConfig config) {
+      this.mweConfig = Objects.requireNonNull(config, "config");
       return this;
     }
 
