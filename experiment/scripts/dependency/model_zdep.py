@@ -76,6 +76,16 @@ class ConlluSentenceRec:
     text: Optional[str]
     tokens: List[ConlluTokenRec]
     mwt_lines: Dict[int, str] = field(default_factory=dict)  # start_id -> raw MWT line
+    salvage_verdict: Optional[str] = None
+
+
+def platinum_sentence_weight(
+    sent: ConlluSentenceRec, patch_weight: float = 0.95, accept_weight: float = 0.80
+) -> float:
+    """Returns per-sentence loss weight for salvaged Platinum trees (PATCH/TIEBREAK vs ACCEPT)."""
+    if (sent.salvage_verdict or "").upper() == "ACCEPT":
+        return accept_weight
+    return patch_weight
 
 
 def read_conllu(path: str | Path) -> List[ConlluSentenceRec]:
@@ -83,6 +93,7 @@ def read_conllu(path: str | Path) -> List[ConlluSentenceRec]:
     sentences: List[ConlluSentenceRec] = []
     sent_id: Optional[str] = None
     text: Optional[str] = None
+    salvage_verdict: Optional[str] = None
     tokens: List[ConlluTokenRec] = []
     mwt_lines: Dict[int, str] = {}
 
@@ -91,14 +102,18 @@ def read_conllu(path: str | Path) -> List[ConlluSentenceRec]:
             line = raw.strip()
             if not line:
                 if tokens:
-                    sentences.append(ConlluSentenceRec(sent_id, text, tokens, mwt_lines))
-                    sent_id, text, tokens, mwt_lines = None, None, [], {}
+                    sentences.append(
+                        ConlluSentenceRec(sent_id, text, tokens, mwt_lines, salvage_verdict)
+                    )
+                    sent_id, text, salvage_verdict, tokens, mwt_lines = None, None, None, [], {}
                 continue
             if line.startswith("#"):
                 if line.startswith("# sent_id ="):
                     sent_id = line[len("# sent_id =") :].strip()
                 elif line.startswith("# text ="):
                     text = line[len("# text =") :].strip()
+                elif line.startswith("# salvage_verdict ="):
+                    salvage_verdict = line[len("# salvage_verdict =") :].strip().upper() or None
                 continue
             cols = line.split("\t")
             if len(cols) != 10:
@@ -126,7 +141,7 @@ def read_conllu(path: str | Path) -> List[ConlluSentenceRec]:
                 )
             )
     if tokens:
-        sentences.append(ConlluSentenceRec(sent_id, text, tokens, mwt_lines))
+        sentences.append(ConlluSentenceRec(sent_id, text, tokens, mwt_lines, salvage_verdict))
     return sentences
 
 
@@ -146,6 +161,8 @@ def write_conllu(
                 f.write(f"# sent_id = {sent.sent_id}\n")
             if sent.text:
                 f.write(f"# text = {sent.text}\n")
+            if sent.salvage_verdict:
+                f.write(f"# salvage_verdict = {sent.salvage_verdict}\n")
             heads = pred_heads[idx] if pred_heads is not None else None
             rels = pred_rels[idx] if pred_rels is not None else None
             for ti, tok in enumerate(sent.tokens):

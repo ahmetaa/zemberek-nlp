@@ -32,6 +32,7 @@ from model_zdep import (
     ConlluSentenceRec,
     ConlluTokenRec,
     decode_single_root_mst,
+    platinum_sentence_weight,
     read_conllu,
     write_conllu,
 )
@@ -325,12 +326,16 @@ def evaluate_teacher(
 
 
 def cmd_train(args: argparse.Namespace) -> None:
+    if args.platinum_weight <= 0.0 or args.platinum_accept_weight <= 0.0:
+        raise ValueError("--platinum-weight and --platinum-accept-weight must be > 0.0")
+
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     normalize_enclitics = not args.no_normalize_enclitics
     train_sents = read_conllu(args.train)
     dev_sents = read_conllu(args.dev)
     test_sents = read_conllu(args.test) if args.test else []
+    platinum_sents = read_conllu(args.platinum) if args.platinum else []
 
     from collections import Counter
 
@@ -341,9 +346,20 @@ def cmd_train(args: argparse.Namespace) -> None:
         labels.insert(0, "root")
     label2id = {l: i for i, l in enumerate(labels)}
 
+    gold_repeat = args.gold_repeat if args.gold_repeat is not None else (2 if platinum_sents else 1)
+    train_pool: List[Tuple[ConlluSentenceRec, float]] = [(s, 1.0) for s in train_sents] * max(1, gold_repeat)
+    if platinum_sents:
+        train_pool.extend(
+            (s, platinum_sentence_weight(s, args.platinum_weight, args.platinum_accept_weight))
+            for s in platinum_sents
+        )
+
     tokenizer = AutoTokenizer.from_pretrained(args.backbone)
     model = TransformerBiaffineTeacher(args.backbone, len(labels)).to(device)
-    print(f"[teacher] backbone={args.backbone} | normalize_enclitics={normalize_enclitics}")
+    print(
+        f"[teacher] backbone={args.backbone} | normalize_enclitics={normalize_enclitics} "
+        f"| train={len(train_sents)} (x{max(1, gold_repeat)}) | platinum={len(platinum_sents)}"
+    )
 
     enc_params = list(model.encoder.parameters())
     head_params = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
@@ -353,7 +369,7 @@ def cmd_train(args: argparse.Namespace) -> None:
             {"params": head_params, "lr": args.head_lr, "weight_decay": 0.01},
         ]
     )
-    steps_per_ep = max(1, math.ceil(len(train_sents) / args.batch_size))
+    steps_per_ep = max(1, math.ceil(len(train_pool) / args.batch_size))
     total_steps = args.epochs * steps_per_ep
     warmup = max(1, int(0.1 * total_steps))
 
@@ -373,19 +389,24 @@ def cmd_train(args: argparse.Namespace) -> None:
     for epoch in range(1, args.epochs + 1):
         t0 = time.time()
         model.train()
-        order = list(train_sents)
+        order = list(train_pool)
         random.shuffle(order)
         total_loss = 0.0
         n_steps = 0
 
         for start in range(0, len(order), args.batch_size):
-            chunk = order[start : start + args.batch_size]
+            chunk_pairs = order[start : start + args.batch_size]
+            chunk_sents = [s for s, _ in chunk_pairs]
+            chunk_weights = [w for _, w in chunk_pairs]
             batch, kept = tokenize_batch(
-                chunk, tokenizer, label2id, normalize_enclitics=normalize_enclitics
+                chunk_sents, tokenizer, label2id, normalize_enclitics=normalize_enclitics
             )
             if not kept:
                 continue
             b_dev = {k: v.to(device) for k, v in batch.items()}
+            sample_w = torch.tensor(
+                [chunk_weights[i] for i in kept], dtype=torch.float32, device=device
+            )
             optimizer.zero_grad(set_to_none=True)
 
             with torch.amp.autocast("cuda", enabled=(device.type == "cuda")):
@@ -401,9 +422,22 @@ def cmd_train(args: argparse.Namespace) -> None:
 
                 g_heads = b_dev["heads"]
                 g_rels = b_dev["rels"]
-                arc_loss = F.cross_entropy(arc_scores[g_heads >= 0], g_heads[g_heads >= 0])
+                tok_w = sample_w.unsqueeze(1).expand_as(g_heads)
+
+                arc_mask = g_heads >= 0
+                arc_losses = F.cross_entropy(
+                    arc_scores[arc_mask], g_heads[arc_mask], reduction="none"
+                )
+                arc_w = tok_w[arc_mask]
+                arc_loss = (arc_losses * arc_w).sum() / arc_w.sum().clamp(min=1e-6)
+
                 rel_logits = model.score_labels(rel_dep_b, rel_head_b, g_heads)
-                rel_loss = F.cross_entropy(rel_logits[g_rels >= 0], g_rels[g_rels >= 0])
+                rel_mask = g_rels >= 0
+                rel_losses = F.cross_entropy(
+                    rel_logits[rel_mask], g_rels[rel_mask], reduction="none"
+                )
+                rel_w = tok_w[rel_mask]
+                rel_loss = (rel_losses * rel_w).sum() / rel_w.sum().clamp(min=1e-6)
                 loss = arc_loss + rel_loss
 
             scaler.scale(loss).backward()
@@ -509,6 +543,25 @@ def main() -> None:
     p_tr.add_argument("--train", required=True)
     p_tr.add_argument("--dev", required=True)
     p_tr.add_argument("--test", default=None)
+    p_tr.add_argument("--platinum", default=None, help="Optional LLM-salvaged Platinum CoNLL-U")
+    p_tr.add_argument(
+        "--gold-repeat",
+        type=int,
+        default=None,
+        help="Gold upsampling factor (default: 2 when --platinum is used, else 1)",
+    )
+    p_tr.add_argument(
+        "--platinum-weight",
+        type=float,
+        default=0.95,
+        help="Loss weight on PATCH/TIEBREAK/untagged Platinum sentences (default: 0.95)",
+    )
+    p_tr.add_argument(
+        "--platinum-accept-weight",
+        type=float,
+        default=0.80,
+        help="Loss weight on ACCEPT Platinum sentences (default: 0.80)",
+    )
     p_tr.add_argument("--backbone", default="dbmdz/bert-base-turkish-cased")
     p_tr.add_argument("--epochs", type=int, default=15)
     p_tr.add_argument("--batch-size", type=int, default=24)
