@@ -200,6 +200,48 @@ public class BiaffineDependencyModelTest {
   }
 
   @Test
+  public void nfcNormalizationMatchesCanonicalTurkishFormsAndLemmas() {
+    Assert.assertEquals("İstanbul", BiaffineDependencyModel.normalizeNfc("I\u0307stanbul"));
+    Assert.assertEquals("istanbul", BiaffineDependencyModel.normalizeNfc("i\u0307stanbul"));
+    Assert.assertEquals("üzerinden", BiaffineDependencyModel.normalizeNfc("u\u0308zerinden"));
+    Assert.assertEquals("bilgisayar", BiaffineDependencyModel.normalizeNfc("bi\u0307lgi\u0307sayar"));
+    Assert.assertEquals("", BiaffineDependencyModel.normalizeNfc(null));
+
+    Assert.assertEquals("istanbul", BiaffineDependencyModel.normalizeLemma("İstanbul"));
+    Assert.assertEquals("istanbul", BiaffineDependencyModel.normalizeLemma("I\u0307stanbul"));
+    Assert.assertEquals("istanbul", BiaffineDependencyModel.normalizeLemma("i\u0307stanbul"));
+    Assert.assertEquals("ısparta", BiaffineDependencyModel.normalizeLemma("ISPARTA"));
+    Assert.assertEquals("çocuk", BiaffineDependencyModel.normalizeLemma("C\u0327OCUK"));
+    Assert.assertEquals("öğrenci", BiaffineDependencyModel.normalizeLemma("O\u0308G\u0306RENCI\u0307"));
+    Assert.assertEquals("üzerinden", BiaffineDependencyModel.normalizeLemma("u\u0308zerinden"));
+    Assert.assertEquals("bilgisayar", BiaffineDependencyModel.normalizeLemma("bi\u0307lgi\u0307sayar"));
+    Assert.assertEquals("âlem", BiaffineDependencyModel.normalizeLemma("A\u0302lem"));
+
+    // NFD / combining-dot surface forms and lemmas must yield bit-identical scores & trees as NFC.
+    BiaffineDependencyModel model = buildTinyModel(314L, false);
+    String nfcConllu =
+        "1\tİstanbul\tİstanbul\tPROPN\t_\tCase=Nom|Number=Sing\t3\t_\t_\t_\n"
+            + "2\tçocuk\tçocuk\tNOUN\t_\tCase=Nom|Number=Sing\t3\t_\t_\t_\n"
+            + "3\tyağ\tyağ\tVERB\t_\tTense=Past\t0\t_\t_\t_\n";
+    String nfdConllu =
+        "1\tI\u0307stanbul\ti\u0307stanbul\tPROPN\t_\tCase=Nom|Number=Sing\t3\t_\t_\t_\n"
+            + "2\tc\u0327ocuk\tC\u0327ocuk\tNOUN\t_\tCase=Nom|Number=Sing\t3\t_\t_\t_\n"
+            + "3\tyag\u0306\tyag\u0306\tVERB\t_\tTense=Past\t0\t_\t_\t_\n";
+
+    ConlluSentence nfcSent = ConlluSentence.parseAll(nfcConllu).getFirst();
+    ConlluSentence nfdSent = ConlluSentence.parseAll(nfdConllu).getFirst();
+    RawPredictions rNfc = model.predictRaw(nfcSent);
+    RawPredictions rNfd = model.predictRaw(nfdSent);
+
+    Assert.assertArrayEquals(rNfc.heads, rNfd.heads);
+    Assert.assertArrayEquals(rNfc.deprels, rNfd.deprels);
+    for (int d = 1; d <= nfcSent.size(); d++) {
+      Assert.assertArrayEquals(rNfc.arcScores[d], rNfd.arcScores[d], 0.0);
+      Assert.assertArrayEquals(rNfc.relLogits[d - 1], rNfd.relLogits[d - 1], 0.0f);
+    }
+  }
+
+  @Test
   public void concurrentParsingIsThreadSafeAndDeterministic() throws Exception {
     BiaffineDependencyModel model = buildTinyModel(1234L, true);
     TurkishDependencyParser parser =

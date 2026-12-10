@@ -9,6 +9,7 @@ INT8 `.bin.gz` models for `zemberek-dependency`.
 from __future__ import annotations
 
 import argparse
+import gzip
 import math
 import random
 import time
@@ -44,27 +45,40 @@ def set_seed(seed: int) -> None:
 def load_fasttext_vec(
     vec_path: str | Path, vocabs: ZdepVocabs, lemma_dim: int
 ) -> Optional[np.ndarray]:
-    """Loads pretrained FastText `.vec` word vectors for known lemmas (projects via SVD if needed)."""
+    """Loads pretrained FastText `.vec` or `.vec.gz` vectors for known lemmas (projects via SVD if needed)."""
     needed = set(vocabs.lemmas[3:])
+    if not needed:
+        return None
     found: Dict[str, np.ndarray] = {}
     src_dim = 0
-    with open(vec_path, "r", encoding="utf-8", errors="ignore") as f:
-        header = f.readline().strip().split()
-        if len(header) == 2 and header[0].isdigit():
+
+    def _consume_line(raw_line: str) -> None:
+        nonlocal src_dim
+        parts = raw_line.rstrip().split(" ")
+        if len(parts) < 10:
+            return
+        w = tr_lower(parts[0])
+        if w in needed and w not in found:
+            vec = np.asarray(parts[1:], dtype=np.float32)
+            if src_dim == 0:
+                src_dim = vec.size
+            if vec.size == src_dim:
+                found[w] = vec
+
+    opener = gzip.open if str(vec_path).endswith(".gz") else open
+    with opener(vec_path, "rt", encoding="utf-8", errors="ignore") as f:
+        first = f.readline()
+        if not first:
+            return None
+        header = first.strip().split()
+        if len(header) == 2 and header[0].isdigit() and header[1].isdigit():
             src_dim = int(header[1])
         else:
-            f.seek(0)
+            _consume_line(first)
         for line in f:
-            parts = line.rstrip().split(" ")
-            if len(parts) < 10:
-                continue
-            w = tr_lower(parts[0])
-            if w in needed and w not in found:
-                vec = np.asarray(parts[1:], dtype=np.float32)
-                if src_dim == 0:
-                    src_dim = vec.size
-                if vec.size == src_dim:
-                    found[w] = vec
+            _consume_line(line)
+            if len(found) == len(needed):
+                break
 
     if not found:
         print(f"[warn] No overlapping lemmas found in {vec_path}")
@@ -78,7 +92,9 @@ def load_fasttext_vec(
         mean = mat.mean(axis=0, keepdims=True)
         centered = mat - mean
         _, _, vt = np.linalg.svd(centered, full_matrices=False)
-        proj = centered @ vt[:lemma_dim].T
+        k = min(lemma_dim, vt.shape[0])
+        proj = np.zeros((len(keys), lemma_dim), dtype=np.float32)
+        proj[:, :k] = centered @ vt[:k].T
         proj = proj / (np.std(proj) + 1e-6) * 0.15
     else:
         proj = mat / (np.std(mat) + 1e-6) * 0.15
@@ -188,6 +204,7 @@ def compute_loss(
     batch: Dict[str, torch.Tensor],
     sample_weights: torch.Tensor,
     label_smoothing: float = 0.05,
+    pred_head_prob: float = 0.0,
 ) -> torch.Tensor:
     arc_scores, rel_dep_b, rel_head_b = model(
         batch["lemma_ids"],
@@ -225,7 +242,20 @@ def compute_loss(
     arc_w = tok_weights[arc_mask]
     arc_loss = (arc_losses * arc_w).sum() / arc_w.sum().clamp(min=1e-6)
 
-    rel_logits = model.score_labels_for_heads(rel_dep_b, rel_head_b, gold_heads)
+    rel_heads = gold_heads
+    if pred_head_prob > 0.0 and model.training:
+        pred_heads = arc_scores.detach().argmax(dim=-1)
+        # Expose label scorer to predicted heads without mixing root (head == 0) and non-root
+        # heads, preserving root vs. non-root relation calibration.
+        same_root_status = (pred_heads == 0) == (gold_heads == 0)
+        use_pred = (
+            (torch.rand(gold_heads.shape, device=device) < pred_head_prob)
+            & arc_mask
+            & same_root_status
+        )
+        rel_heads = torch.where(use_pred, pred_heads, gold_heads)
+
+    rel_logits = model.score_labels_for_heads(rel_dep_b, rel_head_b, rel_heads)
     rel_mask = gold_rels >= 0
     rel_losses = F.cross_entropy(
         rel_logits[rel_mask],
@@ -246,13 +276,35 @@ def main() -> None:
     ap.add_argument("--silver", default=None, help="Optional teacher-labeled distillation CoNLL-U")
     ap.add_argument("--silver-weight", type=float, default=0.6, help="Loss weight on silver batches")
     ap.add_argument("--gold-repeat", type=int, default=3, help="Gold upsampling factor when silver is used")
-    ap.add_argument("--embeddings", default=None, help="Optional FastText `.vec` file for lemma init")
+    ap.add_argument(
+        "--embeddings",
+        default=None,
+        help="Optional FastText `.vec` or `.vec.gz` file for SVD-projected lemma initialization",
+    )
     ap.add_argument("--preset", choices=list(PRESETS.keys()), default="medium")
     ap.add_argument("--resume", default=None, help="Optional checkpoint .pt to fine-tune/resume from")
     ap.add_argument("--epochs", type=int, default=35)
     ap.add_argument("--batch-size", type=int, default=48)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-2)
+    ap.add_argument(
+        "--word-dropout",
+        type=float,
+        default=None,
+        help="Optional override for lemma dropout probability (default: preset cfg.word_dropout)",
+    )
+    ap.add_argument(
+        "--morph-dropout",
+        type=float,
+        default=None,
+        help="Independent dropout probability on UPOS/XPOS/FEATS during training (default: 0.10)",
+    )
+    ap.add_argument(
+        "--pred-head-prob",
+        type=float,
+        default=None,
+        help="Probability of feeding predicted heads into score_labels_for_heads (default: 0.15)",
+    )
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out-dir", required=True, help="Output directory for checkpoints & exported ZDEP models")
     args = ap.parse_args()
@@ -290,10 +342,25 @@ def main() -> None:
                 with torch.no_grad():
                     model.lemma_emb.weight.copy_(torch.from_numpy(init_emb).to(device))
 
+    word_dropout = cfg.word_dropout if args.word_dropout is None else args.word_dropout
+    morph_dropout = getattr(cfg, "morph_dropout", 0.10) if args.morph_dropout is None else args.morph_dropout
+    pred_head_prob = getattr(cfg, "pred_head_prob", 0.15) if args.pred_head_prob is None else args.pred_head_prob
+    for name, val in (
+        ("--word-dropout", word_dropout),
+        ("--morph-dropout", morph_dropout),
+        ("--pred-head-prob", pred_head_prob),
+    ):
+        if not (0.0 <= val <= 1.0):
+            raise ValueError(f"{name} must be in [0.0, 1.0], got {val}")
+
     print(
         f"[info] Vocabs: lemmas={len(vocabs.lemmas)}, chars={len(vocabs.chars)}, "
         f"upos={len(vocabs.upos)}, xpos={len(vocabs.xpos)}, "
         f"feats={len(vocabs.feats)}, labels={len(vocabs.labels)}"
+    )
+    print(
+        f"[info] Regularization: word_dropout={word_dropout:.2f}, "
+        f"morph_dropout={morph_dropout:.2f}, pred_head_prob={pred_head_prob:.2f}"
     )
 
     total_params = sum(p.numel() for p in model.parameters())
@@ -352,11 +419,17 @@ def main() -> None:
             sample_weights = torch.tensor(
                 [p[1] for p in slice_pool], dtype=torch.float32, device=device
             )
-            batch = collate_batch(items, max_kernel=max_k, word_dropout=cfg.word_dropout, training=True)
+            batch = collate_batch(
+                items,
+                max_kernel=max_k,
+                word_dropout=word_dropout,
+                morph_dropout=morph_dropout,
+                training=True,
+            )
             batch = {k: v.to(device) for k, v in batch.items()}
 
             optimizer.zero_grad(set_to_none=True)
-            loss = compute_loss(model, batch, sample_weights)
+            loss = compute_loss(model, batch, sample_weights, pred_head_prob=pred_head_prob)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5.0)
             optimizer.step()

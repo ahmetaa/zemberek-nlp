@@ -9,6 +9,7 @@ from __future__ import annotations
 import gzip
 import math
 import struct
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -35,9 +36,19 @@ DTYPE_FP32 = 0
 DTYPE_INT8 = 1
 
 
+def normalize_nfc(s: str) -> str:
+    """Normalizes Unicode text to NFC and strips spurious combining dots after lowercase 'i'."""
+    if not s:
+        return ""
+    nfc = unicodedata.normalize("NFC", s)
+    return nfc.replace("i\u0307", "i") if "\u0307" in nfc else nfc
+
+
 def tr_lower(s: str) -> str:
-    """Turkish-aware lowercase matching Java's `String.toLowerCase(Turkish.LOCALE)`."""
-    return s.replace("İ", "i").replace("I", "ı").lower()
+    """Unicode NFC + Turkish-aware lowercase matching Java's `BiaffineDependencyModel.normalizeLemma`."""
+    nfc = normalize_nfc(s)
+    lower = nfc.replace("İ", "i").replace("I", "ı").lower()
+    return lower.replace("i\u0307", "i") if "\u0307" in lower else lower
 
 
 @dataclass
@@ -312,7 +323,7 @@ class ZdepVocabs:
         for sent in sentences:
             for tok in sent.tokens:
                 lemma_c[tr_lower(tok.lemma)] += 1
-                for ch in tok.form[:MAX_WORD_CHARS]:
+                for ch in normalize_nfc(tok.form)[:MAX_WORD_CHARS]:
                     char_c[ch] += 1
                 upos_c[tok.upos] += 1
                 xpos_c[tok.xpos] += 1
@@ -325,7 +336,7 @@ class ZdepVocabs:
             for sent in extra_sentences:
                 for tok in sent.tokens:
                     lemma_c[tr_lower(tok.lemma)] += 1
-                    for ch in tok.form[:MAX_WORD_CHARS]:
+                    for ch in normalize_nfc(tok.form)[:MAX_WORD_CHARS]:
                         char_c[ch] += 1
                     upos_c[tok.upos] += 1
                     xpos_c[tok.xpos] += 1
@@ -364,6 +375,8 @@ class ZdepConfig:
     rel_mlp_dim: int = 96
     dropout: float = 0.33
     word_dropout: float = 0.15
+    morph_dropout: float = 0.10
+    pred_head_prob: float = 0.15
 
 
 PRESETS: Dict[str, Tuple[ZdepConfig, int]] = {
@@ -559,7 +572,7 @@ def encode_sentence(sent: ConlluSentenceRec, vocabs: ZdepVocabs) -> Dict[str, ob
         upos.append(vocabs.upos2id.get(tok.upos, UNK_ID))
         xpos.append(vocabs.xpos2id.get(tok.xpos, UNK_ID))
         c_seq = [CHAR_BOS_ID] + [
-            vocabs.char2id.get(ch, CHAR_UNK_ID) for ch in tok.form[:MAX_WORD_CHARS]
+            vocabs.char2id.get(ch, CHAR_UNK_ID) for ch in normalize_nfc(tok.form)[:MAX_WORD_CHARS]
         ] + [CHAR_EOS_ID]
         chars.append(c_seq)
         f_seq = [vocabs.feat2id[fp] for fp in tok.feat_pairs() if fp in vocabs.feat2id]
@@ -583,6 +596,7 @@ def collate_batch(
     items: Sequence[Dict[str, object]],
     max_kernel: int = 4,
     word_dropout: float = 0.0,
+    morph_dropout: float = 0.0,
     training: bool = False,
 ) -> Dict[str, torch.Tensor]:
     B = len(items)
@@ -605,13 +619,21 @@ def collate_batch(
         L = int(it["length"])
         len_t[b] = L
         lemmas = list(it["lemmas"])
+        upos = list(it["upos"])
+        xpos = list(it["xpos"])
         if training and word_dropout > 0.0:
             for ti in range(1, L):
                 if np.random.random() < word_dropout:
                     lemmas[ti] = UNK_ID
+        if training and morph_dropout > 0.0:
+            for ti in range(1, L):
+                if np.random.random() < morph_dropout:
+                    upos[ti] = UNK_ID
+                if np.random.random() < morph_dropout:
+                    xpos[ti] = UNK_ID
         lemma_t[b, :L] = torch.tensor(lemmas, dtype=torch.long)
-        upos_t[b, :L] = torch.tensor(it["upos"], dtype=torch.long)
-        xpos_t[b, :L] = torch.tensor(it["xpos"], dtype=torch.long)
+        upos_t[b, :L] = torch.tensor(upos, dtype=torch.long)
+        xpos_t[b, :L] = torch.tensor(xpos, dtype=torch.long)
         head_t[b, :L] = torch.tensor(it["heads"], dtype=torch.long)
         rel_t[b, :L] = torch.tensor(it["rels"], dtype=torch.long)
         for ti in range(L):
@@ -620,7 +642,9 @@ def collate_batch(
                 char_t[b, ti, : len(c_seq)] = torch.tensor(c_seq, dtype=torch.long)
                 char_len_t[b, ti] = len(c_seq)
             f_seq = it["feats"][ti]
-            if f_seq:
+            if f_seq and not (
+                training and morph_dropout > 0.0 and ti > 0 and np.random.random() < morph_dropout
+            ):
                 feat_t[b, ti, : len(f_seq)] = torch.tensor(f_seq, dtype=torch.long)
                 feat_cnt_t[b, ti] = len(f_seq)
 
