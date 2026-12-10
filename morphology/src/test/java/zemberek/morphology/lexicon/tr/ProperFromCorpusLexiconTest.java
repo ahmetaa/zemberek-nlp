@@ -57,25 +57,33 @@ public class ProperFromCorpusLexiconTest {
         {"Ikea'da", "Ikea"},
         {"İkea'da", "Ikea"},
         {"Instagram'da", "Instagram"},
-        {"İnstagram'da", "Instagram"},
+        {"İnstagram'da", "İnstagram"},
+        {"Irene'nin", "Irene"},
+        {"İrene'nin", "İrene"},
+        {"Ivan'a", "Ivan"},
+        {"İvan'a", "İvan"},
+        {"Igor'un", "Igor"},
+        {"İgor'un", "İgor"},
         {"Iniesta'nın", "Iniesta"},
-        {"İniesta'nın", "Iniesta"},
+        {"İniesta'nın", "İniesta"},
         {"Indiana'da", "Indiana"},
-        {"İndiana'da", "Indiana"},
+        {"İndiana'da", "İndiana"},
         {"Isuzu'nun", "Isuzu"},
-        {"İsuzu'nun", "Isuzu"},
+        {"İsuzu'nun", "İsuzu"},
+        {"Israel'de", "Israel"},
+        {"İsrael'de", "Israel"},
     };
     for (String[] pair : pairs) {
       Assert.assertTrue(
           "Expected lexical ProperNoun parse for " + pair[0],
           hasLexicalProper(pair[0], pair[1]));
     }
-    // Deduped İ-siblings should not produce duplicate lexical ProperNoun parses
-    long instagramCount = morphology.analyze("İnstagram'da").getAnalysisResults().stream()
-        .filter(a -> a.isKnownLexical()
-            && a.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun)
-        .count();
-    Assert.assertEquals(1L, instagramCount);
+    // Hybrid foreign-only İ-dupes stay removed and resolve via their LocaleEn I-entry
+    for (String removedId : new String[]{
+        "İnfo_Noun_Prop", "İntercontinental_Noun_Prop", "İnternational_Noun_Prop",
+        "İsaac_Noun_Prop", "İsrael_Noun_Prop", "İtalia_Noun_Prop"}) {
+      Assert.assertNull("Expected hybrid İ-dupe to be absent: " + removedId, lexicon.getItemById(removedId));
+    }
   }
 
   @Test
