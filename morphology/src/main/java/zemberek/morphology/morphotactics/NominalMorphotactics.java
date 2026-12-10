@@ -128,10 +128,10 @@ final class NominalMorphotactics {
         .add(s.p2sg_S, "In", possessionCond)
         .addEmpty(s.p1sg_S, has(RootAttribute.ImplicitP1sg)) // for words like "annemler"
         .addEmpty(s.p2sg_S, has(RootAttribute.ImplicitP2sg)) // for words like "annenler"
-        .add(s.p3sg_S, "I", p3PossessionCond)
+        .add(s.p3sg_S, "+sI", p3PossessionCond)
         .add(s.p1pl_S, "ImIz", possessionCond)
         .add(s.p2pl_S, "InIz", possessionCond)
-        .add(s.p3pl_S, "I", p3PossessionCond);
+        .add(s.p3pl_S, "+sI", p3PossessionCond);
 
     // --- handle su - akarsu roots. ----
     s.nounSuRoot_S.addEmpty(s.a3sgSu_S);
@@ -152,23 +152,31 @@ final class NominalMorphotactics {
         .or(new ContainsMorpheme(adj, futPart, presPart, narrPart, pastPart).not())
         .or(new ContainsMorphemeSequence(able, verb, pastPart)); // allow `yapabildiğince`
 
-    // Not allow "zeytinyağı-ya" etc.
+    // CompoundP3sg and NounConsInsert_n nouns (e.g. zeytinyağı-na, Boğaziçi-ne) take buffer 'n'
+    // instead of 'y'/direct case suffixes on the bare root. Guarding with HAS_NO_SURFACE ensures
+    // pluralized or derived forms (e.g. Kocaelilerde, Kocaeliliye, Kocaelilikte) use regular cases.
+    Condition consInsertN = has(RootAttribute.CompoundP3sg)
+        .or(has(RootAttribute.NounConsInsert_n))
+        .and(Conditions.HAS_NO_SURFACE);
+    Condition notConsInsertN = consInsertN.not();
+
+    // Not allow "zeytinyağı-ya", "Boğaziçi-ye" etc.
     s.pnon_S
-        .add(s.dat_ST, "+yA", notHave(RootAttribute.CompoundP3sg))
-        .add(s.abl_ST, ">dAn", notHave(RootAttribute.CompoundP3sg))
-        .add(s.loc_ST, ">dA", notHave(RootAttribute.CompoundP3sg))
-        .add(s.acc_ST, "+yI", notHave(RootAttribute.CompoundP3sg))
+        .add(s.dat_ST, "+yA", notConsInsertN)
+        .add(s.abl_ST, ">dAn", notConsInsertN)
+        .add(s.loc_ST, ">dA", notConsInsertN)
+        .add(s.acc_ST, "+yI", notConsInsertN)
         .add(s.gen_ST, "+nIn", previousStateIsNot(s.a3sgSu_S))
         .add(s.gen_ST, "yIn", previousStateIs(s.a3sgSu_S))
-        .add(s.equ_ST, ">cA", notHave(RootAttribute.CompoundP3sg).and(equCond))
+        .add(s.equ_ST, ">cA", notConsInsertN.and(equCond))
         .add(s.ins_ST, "+ylA");
 
     s.pnon_S
-        .add(s.dat_ST, "+nA", has(RootAttribute.CompoundP3sg))
-        .add(s.abl_ST, "+ndAn", has(RootAttribute.CompoundP3sg))
-        .add(s.loc_ST, "+ndA", has(RootAttribute.CompoundP3sg))
-        .add(s.equ_ST, "+ncA", has(RootAttribute.CompoundP3sg).and(equCond))
-        .add(s.acc_ST, "+nI", has(RootAttribute.CompoundP3sg));
+        .add(s.dat_ST, "+nA", consInsertN)
+        .add(s.abl_ST, "+ndAn", consInsertN)
+        .add(s.loc_ST, "+ndA", consInsertN)
+        .add(s.equ_ST, "+ncA", consInsertN.and(equCond))
+        .add(s.acc_ST, "+nI", consInsertN);
 
     // Words like "içeri" or "dışarı" implicitly contain Dative suffix.
     s.pnon_S.addEmpty(s.dat_ST, has(RootAttribute.ImplicitDative));

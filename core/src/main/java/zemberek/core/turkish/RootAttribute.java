@@ -112,8 +112,7 @@ public enum RootAttribute implements StringEnum {
   // TODO: this is not yet used. But some words are marked in dictionary.
   NoSuffix,
 
-  // Some Compound words adds `n` instead of `y` when used with some suffixes. Such as `Boğaziçi-ne` not `Boğaziçi-ye`
-  // TODO: this is not yet used. But some words are marked in dictionary.
+  // Some compound nouns insert `n` instead of `y` before case suffixes (e.g. `Boğaziçi-ne`, not `Boğaziçi-ye`).
   NounConsInsert_n,
 
   // This attribute is used for formatting a word. If this is used, when a suffix is added to a Proper noun, no single

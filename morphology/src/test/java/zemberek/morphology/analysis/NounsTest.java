@@ -20,6 +20,22 @@ public class NounsTest extends AnalyzerTestBase {
   }
 
   @Test
+  public void implicitPluralVowelFinalP3sg() {
+    AnalysisTester t = getTester(
+        "esame [A:ImplicitPlural]",
+        "ulema [A:ImplicitPlural]");
+    t.expectSingle("esame", matchesTailLex("Noun + A3pl"));
+    t.expectSingle("ulema", matchesTailLex("Noun + A3pl"));
+    t.expectAny("esamesi", matchesTailLex("Noun + A3pl + P3sg"));
+    t.expectAny("esamesi", matchesTailLex("Noun + A3pl + P3pl"));
+    t.expectAny("esamesine", matchesTailLex("Noun + A3pl + P3sg + Dat"));
+    t.expectAny("uleması", matchesTailLex("Noun + A3pl + P3sg"));
+    t.expectAny("ulemasına", matchesTailLex("Noun + A3pl + P3sg + Dat"));
+    t.expectAny("ulemanın", matchesTailLex("Noun + A3pl + Gen"));
+    t.expectFail("esameler", "ulemalar");
+  }
+
+  @Test
   public void voicing_1() {
     AnalysisTester t = getTester("kitap");
     t.expectSingle("kitap", matchesTailLex("Noun + A3sg"));
