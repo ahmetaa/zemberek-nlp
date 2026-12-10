@@ -78,7 +78,7 @@ final class PronounMorphotactics {
     // ------------ Demonstrative Pronouns ------------------------
     DictionaryItem bu = lexicon.getItemById("bu_Pron_Demons");
     DictionaryItem su = lexicon.getItemById("şu_Pron_Demons");
-    DictionaryItem o_demons = lexicon.getItemById("o_Pron_Demons");
+    DictionaryItem o_demons = getPronounItem(lexicon, "o_Pron_Demons", "o_Pron_Demons_1");
 
     s.pronDemons_S.addEmpty(s.pA3sg_S);
     s.pronDemons_S.add(s.pA3pl_S, "nlAr");
@@ -99,19 +99,25 @@ final class PronounMorphotactics {
     DictionaryItem hepsi = lexicon.getItemById("hepsi_Pron_Quant");
     DictionaryItem kimi = lexicon.getItemById("kimi_Pron_Quant");
     DictionaryItem kimse = lexicon.getItemById("kimse_Pron_Quant");
+    DictionaryItem obur = lexicon.getItemById("öbür_Pron_Quant");
     DictionaryItem oburku = lexicon.getItemById("öbürkü_Pron_Quant");
     DictionaryItem oburu = lexicon.getItemById("öbürü_Pron_Quant");
+    DictionaryItem oteki = getPronounItem(lexicon, "öteki_Pron_Quant", "öteki_Pron");
+    DictionaryItem yekdigeri = getPronounItem(lexicon, "yekdiğeri_Pron_Quant", "yekdiğeri_Pron");
+    DictionaryItem kaffesi = getPronounItem(lexicon, "kâffesi_Pron_Quant", "kâffesi_Pron");
+    DictionaryItem digeri = getPronounItem(lexicon, "diğeri_Pron_Quant", "diğeri_Pron");
+    DictionaryItem baskasi = getPronounItem(lexicon, "başkası_Pron_Quant", "başkası_Pron");
     DictionaryItem tumu = lexicon.getItemById("tümü_Pron_Quant");
-    DictionaryItem topu = lexicon.getItemById("topu_Pron_Quant");
-    DictionaryItem umum = lexicon.getItemById("umum_Pron_Quant");
+    DictionaryItem topu = getPronounItem(lexicon, "topu_Pron_Quant", "topu_Pron");
+    DictionaryItem umum = getPronounItem(lexicon, "umum_Pron_Quant", "umum_Pron");
 
     // herkes and hep cannot be singular.
     s.pronQuant_S.addEmpty(s.pQuantA3sg_S,
-        rootIsNone(herkes, umum, hepsi, cumlesi, hep, tumu, birkaci, topu));
+        rootIsNone(herkes, umum, hepsi, cumlesi, kaffesi, hep, tumu, birkaci, topu));
 
     s.pronQuant_S.add(s.pQuantA3pl_S, "lAr",
-        rootIsNone(hep, hepsi, birkaci, umum, cumlesi, cogu, bircogu, herbiri, tumu, hicbiri, topu,
-            oburu));
+        rootIsNone(hep, hepsi, birkaci, umum, cumlesi, kaffesi, cogu, bircogu, herbiri, tumu,
+            hicbiri, topu, oburu, yekdigeri, digeri, baskasi));
 
     // bazılarınız -> A1pl+P1pl / A2pl+P2pl
     s.pronQuant_S.add(s.pQuantA1pl_S, "lAr", rootIsAny(bazi));
@@ -119,7 +125,7 @@ final class PronounMorphotactics {
 
     // Herkes is implicitly plural.
     s.pronQuant_S.addEmpty(s.pQuantA3pl_S,
-        rootIsAny(herkes, umum, birkaci, hepsi, cumlesi, cogu, bircogu, tumu, topu));
+        rootIsAny(herkes, umum, birkaci, hepsi, cumlesi, kaffesi, cogu, bircogu, tumu, topu));
 
     // connect "kimse" to Noun-A3sg and Noun-A3pl. It behaves like a noun.
     s.pronQuant_S.addEmpty(s.a3sg_S, rootIs(kimse));
@@ -137,16 +143,19 @@ final class PronounMorphotactics {
 
     // both `biri-ne` and `birisi-ne` or `birbirine` and `birbirisine` are accepted.
     s.pQuantA3sg_S.addEmpty(s.pP3sg_S,
-        rootIsAny(biri, birbiri, kimi, herbiri, hicbiri, oburu, oburku, beriki)
+        rootIsAny(biri, birbiri, kimi, herbiri, hicbiri, oburu, oburku, beriki, oteki,
+            yekdigeri, digeri, baskasi)
             .and(notHave(PhoneticAttribute.ModifiedPronoun)));
-    s.pQuantA3sg_S.add(s.pP3sg_S, "sI",
-        rootIsAny(biri, bazi, kimi, birbiri, herbiri, hicbiri, oburku)
+    s.pQuantA3sg_S.add(s.pP3sg_S, "+sI",
+        rootIsAny(biri, bazi, kimi, birbiri, herbiri, hicbiri, obur, oburku, oteki)
             .and(notHave(PhoneticAttribute.ModifiedPronoun)));
 
     // no connection from pQuantA3pl to Pnon for preventing `biriler` (except herkes etc.)
-    s.pQuantA3pl_S.add(s.pP3pl_S, "I", rootIsAny(biri, bazi, birbiri, kimi, oburku, beriki));
-    s.pQuantA3pl_S.addEmpty(s.pP3pl_S, rootIsAny(hepsi, birkaci, cumlesi, cogu, tumu, topu, bircogu));
-    s.pQuantA3pl_S.addEmpty(s.pPnon_S, rootIsAny(herkes, umum, oburku, beriki));
+    s.pQuantA3pl_S.add(s.pP3pl_S, "I",
+        rootIsAny(biri, bazi, birbiri, kimi, obur, oburku, beriki, oteki));
+    s.pQuantA3pl_S.addEmpty(s.pP3pl_S,
+        rootIsAny(hepsi, birkaci, cumlesi, kaffesi, cogu, tumu, topu, bircogu));
+    s.pQuantA3pl_S.addEmpty(s.pPnon_S, rootIsAny(herkes, umum, oburku, beriki, oteki));
 
     s.pQuantA1pl_S.add(s.pP1pl_S, "ImIz");
     s.pQuantA2pl_S.add(s.pP2pl_S, "InIz");
@@ -215,7 +224,7 @@ final class PronounMorphotactics {
         .add(s.pEqu_ST, ">cA", nGroup)
         .add(s.pIns_ST, "+ylA", yGroup)
         .add(s.pIns_ST, "+nlA", nGroup)
-        .add(s.pIns_ST, "+nInlA", nGroup.and(rootIsAny(bu, su, o, sen)))
+        .add(s.pIns_ST, "+nInlA", nGroup.and(rootIsAny(bu, su, o, o_demons, sen)))
         .add(s.pIns_ST, "inle", rootIs(siz))
         .add(s.pIns_ST, "imle", rootIsAny(biz, ben));
 
@@ -246,7 +255,8 @@ final class PronounMorphotactics {
         .add(s.pGen_ST, "+nIn", conditionP2sg);
 
     Condition p3sgCond = rootIsAny(
-        kendi, kim, ne, nere, o, bazi, biri, birbiri, herbiri, hep, kimi, hicbiri);
+        kendi, kim, ne, nere, o, bazi, biri, birbiri, herbiri, hep, kimi, hicbiri,
+        oburu, obur, oburku, beriki, oteki, yekdigeri, digeri, baskasi);
     s.pP3sg_S
         .addEmpty(s.pNom_ST)
         .add(s.pDat_ST, "+nA", nGroup)
@@ -266,8 +276,8 @@ final class PronounMorphotactics {
     addPronounPlPossessiveCases(s, s.pP2pl_S, nGroup, yGroup, hepCnd);
 
     Condition hepsiCnd = rootIsAny(
-        kendi, kim, ne, nere, o, bazi, biri, herkes, umum, birkaci, hepsi, cumlesi, cogu,
-        bircogu, birbiri, tumu, kimi, topu);
+        kendi, kim, ne, nere, o, bazi, biri, herkes, umum, birkaci, hepsi, cumlesi, kaffesi, cogu,
+        bircogu, birbiri, tumu, kimi, topu, oburu, obur, oburku, beriki, oteki);
     s.pP3pl_S
         .addEmpty(s.pNom_ST)
         .add(s.pDat_ST, "+nA", nGroup)
@@ -398,5 +408,11 @@ final class PronounMorphotactics {
     // Copula can come before A3pl.
     s.pvPresent_S.add(s.pvCopBeforeA3pl_S, ">dIr");
     s.pvCopBeforeA3pl_S.add(s.pvA3pl_ST, "lAr");
+  }
+
+  private static DictionaryItem getPronounItem(
+      RootLexicon lexicon, String primaryId, String fallbackId) {
+    DictionaryItem item = lexicon.getItemById(primaryId);
+    return item != null ? item : lexicon.getItemById(fallbackId);
   }
 }

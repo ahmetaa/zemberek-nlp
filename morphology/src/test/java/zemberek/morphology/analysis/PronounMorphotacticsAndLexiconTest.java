@@ -198,11 +198,79 @@ public class PronounMorphotacticsAndLexiconTest extends AnalyzerTestBase {
     tester.expectSingle("benimlesin", matchesTailLex("Pron + A1sg + Ins + Zero + Verb + Pres + A2sg"));
   }
 
+  @Test
+  public void resolvedPronounIdsAndQuantifierPronounsInDefaultLexicon() {
+    // o_Pron_Demons_1 must support onunki, onsuz, onlu, onlarsız, onunla as Pron,Demons
+    String[][] demonsCases = {
+        {"onunki", "Pron + A3sg + Gen + Rel + Pron + A3sg"},
+        {"onsuz", "Pron + A3sg + Without + Adj"},
+        {"onlarsız", "Pron + A3pl + Without + Adj"},
+        {"onlu", "Pron + A3sg + With + Adj"},
+        {"onunla", "Pron + A3sg + Ins"},
+    };
+    for (String[] tc : demonsCases) {
+      Assert.assertTrue(tc[0],
+          hasMatchById(defaultMorphology.analyze(tc[0]), "o_Pron_Demons_1", tc[1]));
+    }
+
+    // Bare öbür must not leak as Pronoun
+    Assert.assertTrue(
+        defaultMorphology.analyze("öbür").getAnalysisResults().stream()
+            .noneMatch(a -> a.getDictionaryItem().primaryPos == PrimaryPos.Pronoun));
+
+    String[][] quantCases = {
+        {"topu", "topu", "Pron + A3pl + P3pl"},
+        {"topumuz", "topu", "Pron + A1pl + P1pl"},
+        {"topumuza", "topu", "Pron + A1pl + P1pl + Dat"},
+        {"umum", "umum", "Pron + A3pl"},
+        {"umuma", "umum", "Pron + A3pl + Dat"},
+        {"umumda", "umum", "Pron + A3pl + Loc"},
+        {"öbürü", "öbür", "Pron + A3sg + P3sg"},
+        {"öbürüne", "öbür", "Pron + A3sg + P3sg + Dat"},
+        {"öbüründe", "öbür", "Pron + A3sg + P3sg + Loc"},
+        {"öbüründen", "öbür", "Pron + A3sg + P3sg + Abl"},
+        {"öbürünün", "öbür", "Pron + A3sg + P3sg + Gen"},
+        {"öbürüyle", "öbür", "Pron + A3sg + P3sg + Ins"},
+        {"öbürleri", "öbür", "Pron + A3pl + P3pl"},
+        {"öbürlerinde", "öbür", "Pron + A3pl + P3pl + Loc"},
+        {"berikinde", "beriki", "Pron + A3sg + P3sg + Loc"},
+        {"berikilerinde", "beriki", "Pron + A3pl + P3pl + Loc"},
+        {"öbürkünde", "öbürkü", "Pron + A3sg + P3sg + Loc"},
+        {"öbürkülerinde", "öbürkü", "Pron + A3pl + P3pl + Loc"},
+        {"öteki", "öteki", "Pron + A3sg + P3sg"},
+        {"ötekini", "öteki", "Pron + A3sg + P3sg + Acc"},
+        {"ötekinde", "öteki", "Pron + A3sg + P3sg + Loc"},
+        {"ötekiler", "öteki", "Pron + A3pl"},
+        {"ötekilerinde", "öteki", "Pron + A3pl + P3pl + Loc"},
+        {"yekdiğeri", "yekdiğeri", "Pron + A3sg + P3sg"},
+        {"yekdiğerine", "yekdiğeri", "Pron + A3sg + P3sg + Dat"},
+        {"yekdiğerinden", "yekdiğeri", "Pron + A3sg + P3sg + Abl"},
+        {"kâffesi", "kâffesi", "Pron + A3pl + P3pl"},
+        {"kâffesine", "kâffesi", "Pron + A3pl + P3pl + Dat"},
+        {"kâffesinde", "kâffesi", "Pron + A3pl + P3pl + Loc"},
+        {"diğeri", "diğeri", "Pron + A3sg + P3sg"},
+        {"diğerinde", "diğeri", "Pron + A3sg + P3sg + Loc"},
+        {"başkası", "başkası", "Pron + A3sg + P3sg"},
+        {"başkasından", "başkası", "Pron + A3sg + P3sg + Abl"},
+    };
+    for (String[] tc : quantCases) {
+      Assert.assertTrue(tc[0], hasMatch(defaultMorphology.analyze(tc[0]), tc[1], tc[2]));
+    }
+  }
+
   private boolean hasMatch(WordAnalysis analysis, String lemma, String lexicalTail) {
     return analysis.getAnalysisResults().stream()
         .anyMatch(
             a ->
                 a.getDictionaryItem().lemma.equals(lemma)
+                    && formatLexicalSequence(a).endsWith(lexicalTail));
+  }
+
+  private boolean hasMatchById(WordAnalysis analysis, String itemId, String lexicalTail) {
+    return analysis.getAnalysisResults().stream()
+        .anyMatch(
+            a ->
+                a.getDictionaryItem().id.equals(itemId)
                     && formatLexicalSequence(a).endsWith(lexicalTail));
   }
 }
