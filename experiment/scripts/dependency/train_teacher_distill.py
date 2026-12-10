@@ -47,29 +47,13 @@ def set_seed(seed: int) -> None:
 
 # Split bound copula patterns (e.g. İstanbul'daydı -> İstanbul'da + ydı) -> free `imek` forms
 # that appear natively in Turkish Transformer pretraining corpora (idi, imiş, ise, iken).
-_ENCLITIC_PAST_RE = re.compile(r"^y?[dt][ıiuü](m|n|k|n[ıiuü]z|l[ae]r)?$")
-_ENCLITIC_NARR_RE = re.compile(r"^y?m[ıiuü]ş([ıiuü]m|s[ıiuü]n|[ıiuü]z|s[ıiuü]n[ıiuü]z|l[ae]r)?$")
-_ENCLITIC_COND_RE = re.compile(r"^y?s[ae](m|n|k|n[ıi]z|l[ae]r)?$")
-_ENCLITIC_CONV_RE = re.compile(r"^y?ken$")
-
-_PAST_SUFFIX_MAP = {
-    None: "", "m": "m", "n": "n", "k": "k",
-    "nız": "niz", "niz": "niz", "nuz": "niz", "nüz": "niz",
-    "lar": "ler", "ler": "ler",
-}
-_NARR_SUFFIX_MAP = {
-    None: "",
-    "ım": "im", "im": "im", "um": "im", "üm": "im",
-    "sın": "sin", "sin": "sin", "sun": "sin", "sün": "sin",
-    "ız": "iz", "iz": "iz", "uz": "iz", "üz": "iz",
-    "sınız": "siniz", "siniz": "siniz", "sunuz": "siniz", "sünüz": "siniz",
-    "lar": "ler", "ler": "ler",
-}
-_COND_SUFFIX_MAP = {
-    None: "", "m": "m", "n": "n", "k": "k",
-    "nız": "niz", "niz": "niz",
-    "lar": "ler", "ler": "ler",
-}
+_FRONT_HARMONIZE = str.maketrans("ıuüa", "iiie")
+_ENCLITIC_RULES = (
+    (re.compile(r"^y?[dt][ıiuü](m|n|k|n[ıiuü]z|l[ae]r)?$"), "idi"),
+    (re.compile(r"^y?m[ıiuü]ş([ıiuü]m|s[ıiuü]n|[ıiuü]z|s[ıiuü]n[ıiuü]z|l[ae]r)?$"), "imiş"),
+    (re.compile(r"^y?s[ae](m|n|k|n[ıi]z|l[ae]r)?$"), "ise"),
+    (re.compile(r"^y?ken()$"), "iken"),
+)
 
 
 def _tr_lower_nfc(s: str) -> str:
@@ -89,17 +73,10 @@ def normalize_enclitic_surface(tok: ConlluTokenRec) -> str:
     if not low or low.startswith("i"):
         return stripped or tok.form
 
-    m = _ENCLITIC_PAST_RE.match(low)
-    if m:
-        return "idi" + _PAST_SUFFIX_MAP[m.group(1)]
-    m = _ENCLITIC_NARR_RE.match(low)
-    if m:
-        return "imiş" + _NARR_SUFFIX_MAP[m.group(1)]
-    m = _ENCLITIC_COND_RE.match(low)
-    if m:
-        return "ise" + _COND_SUFFIX_MAP[m.group(1)]
-    if _ENCLITIC_CONV_RE.match(low):
-        return "iken"
+    for pattern, stem in _ENCLITIC_RULES:
+        m = pattern.match(low)
+        if m:
+            return stem + (m.group(1) or "").translate(_FRONT_HARMONIZE)
     return stripped or tok.form
 
 
