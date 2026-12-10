@@ -120,6 +120,9 @@ public class PronunciationGuesser {
    * Tries to guess turkish abbreviation pronunciation.
    */
   public String guessForAbbreviation(String input) {
+    if (alphabet.containsDigit(input)) {
+      return toTurkishLetterPronunciationWithDigit(input);
+    }
     List<String> syllables = extractorForAbbrv.getSyllables(input);
 
     boolean firstTwoCons = input.length() > 2

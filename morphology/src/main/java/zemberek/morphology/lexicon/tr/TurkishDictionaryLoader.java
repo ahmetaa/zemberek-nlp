@@ -252,8 +252,8 @@ public class TurkishDictionaryLoader {
         // this is a compound lemma with P3sg in it. Such as atkuyruğu
         if (lateEntry.containsMetaData(MetaDataId.ROOTS)) {
           PosInfo posInfo = getPosData(lateEntry.getMetaData(MetaDataId.POS), lateEntry.word);
-          DictionaryItem item = rootLexicon
-              .getItemById(lateEntry.word + "_" + posInfo.primaryPos.shortForm);
+          DictionaryItem item = rootLexicon.getItemById(
+              DictionaryItem.generateId(lateEntry.word, posInfo.primaryPos, posInfo.secondaryPos, 0));
           if (item == null) {
             item = getItem(lateEntry); // we generate an item and add it.
             rootLexicon.add(item);
@@ -270,8 +270,8 @@ public class TurkishDictionaryLoader {
           EnumSet<RootAttribute> attrSet  = EnumSet.noneOf(RootAttribute.class);
           DictionaryItem refItem;
           if (refItems.size() > 0) {
-            // use the item with lowest index value.
-            refItems.sort(Comparator.comparingInt(a -> a.index));
+            // Prefer non-dummy Noun (SecondaryPos.None first), then other Noun, non-Verb, lowest index.
+            refItems.sort(COMPOUND_REF_COMPARATOR);
             // grab the first Dictionary item matching to kuyruk. We will use it's attributes.
             refItem = refItems.get(0);
             attrSet = refItem.attributes.clone();
@@ -287,8 +287,9 @@ public class TurkishDictionaryLoader {
           }
 
           int index = 0;
-          if (rootLexicon.getItemById(root + "_" + item.primaryPos.shortForm) != null) {
-            index = 1;
+          while (rootLexicon.getItemById(
+              DictionaryItem.generateId(root, item.primaryPos, item.secondaryPos, index)) != null) {
+            index++;
           }
           // generate a fake lemma for atkuyruk, use kuyruk's attributes.
           // But do not allow voicing.
@@ -346,6 +347,11 @@ public class TurkishDictionaryLoader {
             pronunciation = pronunciationGuesser.guessForAbbreviation(pronSource);
           } else if (alphabet.containsVowel(pronSource)) {
             pronunciation = pronunciationGuesser.replaceEnglishSpecificChars(pronSource);
+          } else if (secondaryPos == SecondaryPos.ProperNoun && pronSource.indexOf('y') >= 0) {
+            // Foreign proper nouns whose only vowel is 'y' (e.g. Lynn, Byrd, Wynn, Gypsy, Lynx)
+            // should not be spelled letter-by-letter; map 'y' to 'i' for vowel harmony.
+            pronunciation = pronunciationGuesser.replaceEnglishSpecificChars(pronSource)
+                .replace('y', 'i');
           } else {
             pronunciation = pronunciationGuesser.toTurkishLetterPronunciations(pronSource);
           }
@@ -384,8 +390,8 @@ public class TurkishDictionaryLoader {
         String id = DictionaryItem.generateId(data.word, posInfo.primaryPos, secondaryPos, index);
         DictionaryItem existingItem = rootLexicon.getItemById(id);
         if (existingItem != null && existingItem.id.equals(id)) {
-          if (attributes.equals(existingItem.attributes)) {
-            Log.warn("Item already defined : %s" + existingItem);
+          if (attributesEqualIgnoringGuessed(attributes, existingItem.attributes)) {
+            Log.warn("Item already defined : %s", existingItem);
             break;
           } else {
             index++;
@@ -517,7 +523,8 @@ public class TurkishDictionaryLoader {
     private static final Set<String> COMPOUND_MONOSYLLABIC_VERBS = Set.of(
         "başvur", "dışavur", "usavur",
         "elver", "sözver", "yerver", "boşver", "koyver", "koyuver", "salıver", "deyiver",
-        "devral", "feyzal", "satınal", "yeral");
+        "devral", "feyzal", "satınal", "yeral",
+        "yapadur");
 
     private static boolean isCompoundMonosyllabicVerbStem(String stem) {
       return stem.endsWith("ol")
@@ -526,6 +533,22 @@ public class TurkishDictionaryLoader {
           || stem.endsWith("gör")
           || stem.endsWith("bul")
           || COMPOUND_MONOSYLLABIC_VERBS.contains(stem);
+    }
+
+    private static final Comparator<DictionaryItem> COMPOUND_REF_COMPARATOR =
+        Comparator.comparing((DictionaryItem i) -> i.hasAttribute(RootAttribute.Dummy))
+            .thenComparingInt(i -> i.primaryPos == PrimaryPos.Noun
+                ? (i.secondaryPos == SecondaryPos.None ? 0 : 1)
+                : (i.primaryPos == PrimaryPos.Verb ? 3 : 2))
+            .thenComparingInt(i -> i.index);
+
+    private static boolean attributesEqualIgnoringGuessed(
+        EnumSet<RootAttribute> a, EnumSet<RootAttribute> b) {
+      EnumSet<RootAttribute> aNorm = a.clone();
+      EnumSet<RootAttribute> bNorm = b.clone();
+      aNorm.remove(RootAttribute.PronunciationGuessed);
+      bNorm.remove(RootAttribute.PronunciationGuessed);
+      return aNorm.equals(bNorm);
     }
 
     private void inferMorphemicAttributes(
@@ -564,7 +587,8 @@ public class TurkishDictionaryLoader {
         case Noun:
         case Adjective:
         case Duplicator:
-          // if a noun or adjective has more than one syllable and last letter is a stop consonant, add voicing.
+        case Numeral:
+          // if a noun, adjective, or numeral has more than one syllable and last letter is a stop consonant, add voicing.
           if (vowelCount > 1
               && alphabet.isStopConsonant(last)
               && posData.secondaryPos != SecondaryPos.ProperNoun
@@ -573,7 +597,7 @@ public class TurkishDictionaryLoader {
               && !attributes.contains(RootAttribute.InverseHarmony)) {
             attributes.add(RootAttribute.Voicing);
           }
-          if (word.endsWith("nk") || word.endsWith("og")) {
+          if (word.endsWith("nk") || (word.endsWith("og") && vowelCount > 1)) {
             if (!attributes.contains(RootAttribute.NoVoicing)
                 && posData.secondaryPos != SecondaryPos.ProperNoun
                 && posData.secondaryPos != SecondaryPos.Abbreviation) {

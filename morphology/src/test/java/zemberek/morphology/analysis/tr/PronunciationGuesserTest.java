@@ -22,6 +22,11 @@ public class PronunciationGuesserTest {
   @Test
   public void guessesAbbreviationAndEnglishChars() {
     Assert.assertEquals("abede", guesser.guessForAbbreviation("abd"));
+    Assert.assertEquals("ceoiki", guesser.guessForAbbreviation("co2"));
+    Assert.assertEquals("neoiki", guesser.guessForAbbreviation("no2"));
+    Assert.assertEquals("seoiki", guesser.guessForAbbreviation("so2"));
+    Assert.assertEquals("geyirmi", guesser.guessForAbbreviation("g20"));
+    Assert.assertEquals("hetemelebeş", guesser.guessForAbbreviation("html5"));
     Assert.assertEquals("tebeka", guesser.toTurkishLetterPronunciations("tbk"));
     Assert.assertEquals("netfliks", guesser.replaceEnglishSpecificChars("netflix"));
     Assert.assertEquals("vka", guesser.replaceEnglishSpecificChars("w-q'a"));
