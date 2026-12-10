@@ -373,7 +373,6 @@ public final class BiaffineDependencyModel {
     int topK = Math.min(JOINT_DECODE_TOP_K, n);
     double[][] jointArcScores = new double[seqLen][seqLen];
     float[] depRelW = sc.depRelW;
-    double[] candArcScores = sc.candArcScores;
     int[] topHeadIds = sc.topHeadIds;
     float[] topRelLogits = sc.topRelLogits;
 
@@ -383,7 +382,7 @@ public final class BiaffineDependencyModel {
       System.arraycopy(rawRow, 0, jointRow, 0, seqLen);
 
       int depSlotBase = dep * JOINT_DECODE_TOP_K;
-      int found = selectTopKHeads(rawRow, seqLen, dep, topK, topHeadIds, depSlotBase, candArcScores);
+      int found = selectTopKHeads(rawRow, seqLen, dep, topK, topHeadIds, depSlotBase);
       int depOff = dep * relDim1;
       for (int c = 0; c < numLabels; c++) {
         relBiaffine[c].vecMat(relDep, depOff, depRelW, c * relDim1);
@@ -456,8 +455,7 @@ public final class BiaffineDependencyModel {
       int dep,
       int k,
       int[] outHeads,
-      int outHeadOff,
-      double[] outScores) {
+      int outHeadOff) {
     if (k <= 0) {
       return 0;
     }
@@ -470,17 +468,15 @@ public final class BiaffineDependencyModel {
       int pos;
       if (count < k) {
         pos = count++;
-      } else if (s > outScores[k - 1]) {
+      } else if (s > scores[outHeads[outHeadOff + k - 1]]) {
         pos = k - 1;
       } else {
         continue;
       }
-      while (pos > 0 && s > outScores[pos - 1]) {
-        outScores[pos] = outScores[pos - 1];
+      while (pos > 0 && s > scores[outHeads[outHeadOff + pos - 1]]) {
         outHeads[outHeadOff + pos] = outHeads[outHeadOff + pos - 1];
         pos--;
       }
-      outScores[pos] = s;
       outHeads[outHeadOff + pos] = h;
     }
     return count;
@@ -1031,7 +1027,6 @@ public final class BiaffineDependencyModel {
     final float[] uRel;
     final float[] vRel;
     final float[] depRelW;
-    final double[] candArcScores;
 
     int seqCap;
     float[] layerIn;
@@ -1069,7 +1064,6 @@ public final class BiaffineDependencyModel {
       this.uRel = new float[relDim1];
       this.vRel = new float[relDim1];
       this.depRelW = new float[numLabels * relDim1];
-      this.candArcScores = new double[JOINT_DECODE_TOP_K];
       ensureSeqLen(64);
     }
 
