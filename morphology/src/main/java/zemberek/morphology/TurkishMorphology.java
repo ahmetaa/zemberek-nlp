@@ -235,8 +235,7 @@ public class TurkishMorphology {
         word.substring(0, index),
         word.substring(index + 1));
 
-    String stem = TurkishAlphabet.INSTANCE.normalizeCircumflex(
-        TurkishAlphabet.INSTANCE.normalize(se.stem.replace("'", "")));
+    String stem = normalizeApostropheStem(se.stem);
 
     String withoutQuote = word.replace("'", "");
 
@@ -371,13 +370,17 @@ public class TurkishMorphology {
     }
   }
 
+  private static String normalizeApostropheStem(String rawStem) {
+    return TurkishAlphabet.INSTANCE.normalizeCircumflex(
+        TextUtil.normalizeApostrophes(rawStem.toLowerCase(Turkish.LOCALE)).replace("'", ""));
+  }
+
   private boolean shouldAddProperNounForApostrophe(String normalized, List<SingleAnalysis> result) {
     int index = normalized.lastIndexOf('\'');
     if (index <= 0 || index == normalized.length() - 1) {
       return false;
     }
-    String stem =
-        TurkishAlphabet.INSTANCE.normalize(normalized.substring(0, index).replace("'", ""));
+    String stem = normalizeApostropheStem(normalized.substring(0, index));
     boolean hasDirectCommonNounStem = false;
     for (SingleAnalysis a : result) {
       SecondaryPos sPos = a.getDictionaryItem().secondaryPos;
