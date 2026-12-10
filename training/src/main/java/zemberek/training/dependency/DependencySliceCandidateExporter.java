@@ -93,14 +93,14 @@ public class DependencySliceCandidateExporter {
   public int maxTokens = 16;
 
   @Parameter(names = {"--minConf"}, description = "Minimum mean joint confidence for uncertain band.")
-  public float minConf = 0.48f;
+  public float minConf = 0.70f;
 
   @Parameter(names = {"--maxConf"}, description = "Maximum mean joint confidence for uncertain band.")
-  public float maxConf = 0.88f;
+  public float maxConf = 0.95f;
 
   @Parameter(names = {"--hardMaxConf"},
       description = "Upper mean joint confidence bound for the hard-phenomenon stratum.")
-  public float hardMaxConf = 0.93f;
+  public float hardMaxConf = 0.98f;
 
   @Parameter(names = {"--hardStratumRatio"},
       description = "Target share of kept sentences from the high-margin hard-phenomenon stratum.")
