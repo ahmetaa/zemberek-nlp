@@ -831,4 +831,47 @@ public class VerbsTest extends AnalyzerTestBase {
     tester.expectAny("yiyince", matchesTailLex("Verb + When + Adv"));
     tester.expectFail("diyince", "yeyince");
   }
+
+  @Test
+  public void compoundAuxiliaryAoristCausativeAndPassiveTest() {
+    AnalysisTester t = getTester(
+        "ölmek [A:Aorist_I]",
+        "bayılmak",
+        "gitmek [A:Voicing]",
+        "durmak [A:Aorist_I]",
+        "demek",
+        "aramak",
+        "okumak",
+        "oturmak",
+        "yapmak",
+        "bakmak");
+
+    // +yAyaz (Almost) and +yAkoy (Start) must take -Ar aorist and aorist participle, not -Ir
+    t.expectAny("öleyazar", matchesTailLex("Verb + Almost + Verb + Aor + A3sg"));
+    t.expectAny("öleyazar", matchesTailLex("Verb + Almost + Verb + AorPart + Adj"));
+    t.expectAny("bayılayazar", matchesTailLex("Verb + Almost + Verb + Aor + A3sg"));
+    t.expectAny("gidekoyar", matchesTailLex("Verb + Start + Verb + Aor + A3sg"));
+    t.expectAny("gidekoyar", matchesTailLex("Verb + Start + Verb + AorPart + Adj"));
+    t.expectAny("durakoyar", matchesTailLex("Verb + Start + Verb + Aor + A3sg"));
+    t.expectAny("diyeyazar", matchesTailLex("Verb + Almost + Verb + Aor + A3sg"));
+    t.expectAny("diyekoyar", matchesTailLex("Verb + Start + Verb + Aor + A3sg"));
+    t.expectFail("öleyazır", "bayılayazır", "gidekoyur", "durakoyur", "diyeyazır", "diyekoyur");
+
+    // Further derivation after +yAyaz/+yAkoy still takes -Ir aorist
+    t.expectAny("öleyazabilir", matchesTailLex("Verb + Almost + Verb + Able + Verb + Aor + A3sg"));
+    t.expectAny("öleyazılır", matchesTailLex("Verb + Almost + Verb + Pass + Verb + Aor + A3sg"));
+
+    // Root Causative_t must not leak across compound auxiliaries
+    t.expectFail("arayıvert", "arayıvertti", "okuyuvert", "oturuvert", "yapagelt");
+    t.expectAny("arayıverdir", matchesTailLex("Verb + Hastily + Verb + Caus + Verb + Imp + A2sg"));
+    t.expectAny("arattırt",
+        matchesTailLex("Verb + Caus + Verb + Caus + Verb + Caus + Verb + Imp + A2sg"));
+
+    // +yAgel (EverSince) and +yAkal (Stay) end in 'l' -> -In passive; +yIver ends in 'r' -> -Il passive
+    t.expectAny("yapagelinir", matchesTailLex("Verb + EverSince + Verb + Pass + Verb + Aor + A3sg"));
+    t.expectAny("bakakalınır", matchesTailLex("Verb + Stay + Verb + Pass + Verb + Aor + A3sg"));
+    t.expectAny("arayıverilir", matchesTailLex("Verb + Hastily + Verb + Pass + Verb + Aor + A3sg"));
+    t.expectAny("okuyuverildi", matchesTailLex("Verb + Hastily + Verb + Pass + Verb + Past + A3sg"));
+    t.expectFail("yapagelilir", "yapagelildi", "bakakalılır", "arayıverinir", "okuyuverindi");
+  }
 }
