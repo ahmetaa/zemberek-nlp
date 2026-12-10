@@ -5,11 +5,13 @@ import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 import zemberek.core.turkish.RootAttribute;
+import zemberek.core.turkish.SecondaryPos;
 import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.analysis.SingleAnalysis;
 import zemberek.morphology.analysis.WordAnalysis;
 import zemberek.morphology.lexicon.DictionaryItem;
 import zemberek.morphology.lexicon.RootLexicon;
+import zemberek.morphology.morphotactics.TurkishMorphotactics;
 
 public class LexiconIntegrityTest {
 
@@ -210,5 +212,68 @@ public class LexiconIntegrityTest {
     Assert.assertFalse(hasValidLexicalAnalysis(morph, "hackleti"));
     Assert.assertFalse(hasValidLexicalAnalysis(morph, "kepital"));
     Assert.assertFalse(hasValidLexicalAnalysis(morph, "tvitliyor"));
+  }
+
+  @Test
+  public void nominalCompoundAndImplicitPluralIntegrity() {
+    TurkishMorphology morph = TurkishMorphology.builder()
+        .useDefaultLexicon()
+        .disableUnidentifiedTokenAnalyzer()
+        .build();
+
+    // NounConsInsert_n places must parse -'ne/-'nde/-'nden with Pnon (not only P2sg)
+    String[] validConsInsertN = {
+        "Kocaeli'ne", "Kocaeli'nde", "Kocaeli'nden", "Kocaeli'ni",
+        "Kırklareli'ne", "Boğaziçi'ne", "Boğaziçi'nde",
+        "Eminönü'nde", "Kuşadası'na", "Marmaraereğlisi'ne", "Zeytinburnu'nda"
+    };
+    for (String form : validConsInsertN) {
+      boolean hasPnonProperParse = morph.analyze(form).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.isKnownLexical()
+              && sa.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun
+              && !sa.containsMorpheme(TurkishMorphotactics.p2sg));
+      Assert.assertTrue("Expected Pnon ProperNoun parse for: " + form, hasPnonProperParse);
+    }
+
+    String[] invalidConsInsertN = {
+        "Kocaeli'ye", "Boğaziçi'ye", "Eminönü'de", "Kuşadası'ya", "Marmaraereğlisi'ye"
+    };
+    for (String form : invalidConsInsertN) {
+      Assert.assertFalse(
+          "Ungrammatical non-n case form should be rejected: " + form,
+          hasValidLexicalAnalysis(morph, form));
+    }
+
+    // Truncated CompoundP3sgRoot dummy stems for Adj and ProperNoun must not parse bare
+    String[] ghostBareStems = {
+        "beşikdüz", "gölbaş", "gölpazar", "yıldızel",
+        "balköpük", "camgöbek", "devetüy", "kavuniç", "vapurduman",
+        "başbela", "bilimdış", "çevrimiç", "dizalt", "duyudış",
+        "gerçekdış", "kulakalt", "kutupalt", "seribaş"
+    };
+    for (String ghost : ghostBareStems) {
+      Assert.assertFalse(
+          "Truncated CompoundP3sgRoot dummy stem should not parse bare: " + ghost,
+          hasValidLexicalAnalysis(morph, ghost));
+    }
+    // Even when a separate non-compound homonym exists (hıyarağa Noun, Erdiş Prop),
+    // none of the CompoundP3sgRoot dummy items in the default lexicon may parse bare via its compound ref
+    for (DictionaryItem item : morph.getLexicon()) {
+      if (item.hasAttribute(RootAttribute.CompoundP3sgRoot) && item.getReferenceItem() != null) {
+        DictionaryItem ref = item.getReferenceItem();
+        boolean leakedBare = morph.analyze(item.root).getAnalysisResults().stream()
+            .anyMatch(sa -> sa.getDictionaryItem().equals(ref) && !sa.hasEnding());
+        Assert.assertFalse(
+            "CompoundP3sgRoot dummy stem leaked bare parse: " + item.root + " -> " + ref.id,
+            leakedBare);
+      }
+    }
+
+    // Vowel-final ImplicitPlural nouns must take +sI P3sg
+    for (String form : new String[] {"esamesi", "esamesine", "uleması", "ulemasına"}) {
+      Assert.assertTrue(
+          "Expected valid P3sg parse for vowel-final ImplicitPlural: " + form,
+          hasValidLexicalAnalysis(morph, form));
+    }
   }
 }

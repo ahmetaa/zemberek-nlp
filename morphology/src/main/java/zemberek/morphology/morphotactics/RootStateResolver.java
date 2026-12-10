@@ -55,14 +55,16 @@ final class RootStateResolver {
       return s.vImplicitReflexRoot_S;
     }
 
+    if (item.hasAttribute(RootAttribute.CompoundP3sgRoot)) {
+      return s.nounCompoundRoot_S;
+    }
+
     return switch (item.primaryPos) {
       case Noun -> switch (item.secondaryPos) {
         case ProperNoun, Email, Url, HashTag, Mention -> s.nounProper_S;
         case Abbreviation -> s.nounAbbrv_S;
         case Emoticon, RomanNumeral -> s.nounNoSuffix_S;
-        default -> item.hasAttribute(RootAttribute.CompoundP3sgRoot)
-            ? s.nounCompoundRoot_S
-            : s.noun_S;
+        default -> s.noun_S;
       };
       case Adjective -> s.adjectiveRoot_ST;
       case Pronoun -> switch (item.secondaryPos) {
