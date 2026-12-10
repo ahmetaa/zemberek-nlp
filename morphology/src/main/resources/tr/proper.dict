@@ -14,9 +14,9 @@ Acıpayam
 Adaklı
 Adalar
 Adana
-Adapazarı
+Adapazarı [P:Noun, Prop; A:NounConsInsert_n]
 Âdem
-Âdemcilik
+Âdemcilik [A:Voicing]
 Adıyaman
 Adilcevaz
 Afgan
@@ -44,7 +44,7 @@ Akçadağ
 Akçakale
 Akçakent
 Akçakoca
-Akdağmadeni
+Akdağmadeni [P:Noun, Prop; A:NounConsInsert_n]
 Akdeniz
 Akhisar
 Akıncılar
@@ -94,7 +94,7 @@ Altıkardeş
 Altındağ
 Altınekin
 Altınova
-Altınözü
+Altınözü [P:Noun, Prop; A:NounConsInsert_n]
 Altıntaş
 Altınyayla
 Altunhisar
@@ -131,7 +131,7 @@ Arabî [A:NoQuote]
 Arabi [P:Adj]
 Arabist [A:NoQuote]
 Arabistan
-Arabistik
+Arabistik [A:Voicing]
 Araç
 Araf
 Arafat [A:NoVoicing]
@@ -154,7 +154,7 @@ Ardeşen
 Arguvan
 Arhavi
 Arıcak
-Arıkovanı [A:NoQuote]
+Arıkovanı [P:Noun, Prop; A:NoQuote, NounConsInsert_n]
 Ari
 Arjantin
 Armutlu
@@ -189,7 +189,7 @@ Avcılar
 Avrasya
 Avrupa
 Avrupai [P:Adj; A:NoQuote]
-Avrupaî [Ref:Avrupai_Adj_Prop]
+Avrupaî [P:Adj, Prop; A:NoQuote; Ref:Avrupai_Adj_Prop]
 Avşar
 Avustralya
 Avusturya
@@ -238,7 +238,7 @@ Balıkesir
 Balışeyh
 Balkan
 Balkanlar
-Balkanolog [A:NoQuote]
+Balkanolog [A:NoQuote, Voicing]
 Balkanoloji [A:NoQuote]
 Balkar
 Balkarca
@@ -294,10 +294,10 @@ Beyağaç
 Beyazıt
 Beydağ
 Beykoz
-Beylerbeyi
+Beylerbeyi [P:Noun, Prop; A:NounConsInsert_n]
 Beylikova
-Beyoğlu
-Beypazarı
+Beyoğlu [P:Noun, Prop; A:NounConsInsert_n]
+Beypazarı [P:Noun, Prop; A:NounConsInsert_n]
 Beyşehir
 Beytüşşebap
 Biga
@@ -321,7 +321,7 @@ Boğazlıyan
 Bolivya
 Bolivyalı
 Bolsonaro
-Bolşevik
+Bolşevik [A:Voicing]
 Bolşevizm
 Bolu
 Bolvadin
@@ -523,7 +523,7 @@ Darvinci [P:Adj]
 Datça
 Davas
 Dazkırı
-Deccal
+Deccal [A:InverseHarmony]
 Dekartçı [A:NoQuote]
 Dekartçı [P:Adj]
 Delice
@@ -532,7 +532,7 @@ Demirci
 Demirkapı
 Demirkazık
 Demirköy
-Demirözü
+Demirözü [P:Noun, Prop; A:NounConsInsert_n]
 Demirperde
 Denizli
 Derbent
@@ -741,7 +741,7 @@ Gercüş
 Gerede
 Gerger
 Germanist [A:NoVoicing]
-Germanistik [A:NoQuote]
+Germanistik [A:NoQuote, Voicing]
 Germanofil [P:Adj]
 Germencik
 Gerze
@@ -799,7 +799,7 @@ Gümüşova
 Gündoğmuş
 Güneş
 Güney
-Güneybalığı
+Güneybalığı [P:Noun, Prop; A:NounConsInsert_n]
 Güneysınır
 Güneysu
 Güngören
@@ -881,8 +881,8 @@ Hegseth [Pr:hegset]
 Hekimhan
 Helen [A:NoQuote]
 Helenist [A:NoQuote]
-Helenistik [A:NoQuote]
-Helenistik [P:Adj]
+Helenistik [A:NoQuote, Voicing]
+Helenistik [P:Adj; A:Voicing]
 Helenizm [A:NoQuote]
 Hemşin
 Hendek
@@ -897,7 +897,7 @@ Hızır
 Hicaz
 Hilvan
 Hindistan
-Hindolog [A:NoQuote]
+Hindolog [A:NoQuote, Voicing]
 Hindoloji [A:NoQuote]
 Hindu
 Hinduizm [A:NoQuote]
@@ -909,7 +909,7 @@ Hisarcık
 Hitit
 Hititçe
 Hititçe [P:Adj]
-Hititolog [A:NoQuote]
+Hititolog [A:NoQuote, Voicing]
 Hititoloji [A:NoQuote]
 Hizan
 Hocalar
@@ -973,13 +973,13 @@ Isparta
 İnhisar
 İnönü [P:Noun, Prop; A:NounConsInsert_n]
 İnternet [A:NoVoicing]
-iOS [Pr:ayos]
-iPad [Pr:ayped]
-iPhone [Pr:ayfon]
+iOS [Pr:ayos; P:Noun, Prop; A:LocaleEn]
+iPad [Pr:ayped; P:Noun, Prop; A:LocaleEn]
+iPhone [Pr:ayfon; P:Noun, Prop; A:LocaleEn]
 İpsala
 İran
 İranist
-İranistik
+İranistik [A:Voicing]
 İrlanda
 İsa
 İscehisar
@@ -1005,7 +1005,7 @@ iPhone [Pr:ayfon]
 İslâvca
 İslavist
 İslâvist [A:NoQuote]
-İslavistik
+İslavistik [A:Voicing]
 İslâvistik [A:NoQuote]
 İsloven
 İspanya
@@ -1117,7 +1117,7 @@ Kartezyenizm [A:NoQuote]
 Karun
 Kastamonu
 Kaş
-Katolik
+Katolik [A:Voicing]
 Kavak
 Kavaklıdere
 Kayı
@@ -1221,7 +1221,7 @@ Köktürkçe
 Köprübaşı [P:Noun, Prop; A:NounConsInsert_n]
 Köprüköy
 Körfez
-Köroğlu
+Köroğlu [P:Noun, Prop; A:NounConsInsert_n]
 Köse
 Köşk
 Köyceğiz
@@ -1260,7 +1260,7 @@ Küba
 Küçükaslan
 Küçükayı
 Küre
-Kürt
+Kürt [A:Voicing]
 Kürtçe
 Kürtün
 Kütahya
@@ -1276,7 +1276,7 @@ Lapon
 Laponca
 Laponca [P:Adj]
 Laponya
-Lapseki
+Lâpseki
 Latin
 Latince
 Latince [P:Adj]
@@ -1368,7 +1368,7 @@ Mecus
 Mecusî
 Mecusi [P:Adj]
 Meghan [Pr:megın]
-Mehmetçik [A:NoQuote]
+Mehmetçik [A:NoQuote, Voicing]
 Meksika
 Melami
 Melikgazi
@@ -1376,7 +1376,7 @@ Meloni
 Menderes
 Menemen
 Mengen
-Menşevik
+Menşevik [A:Voicing]
 Meram
 Meriç
 Merih
@@ -1412,7 +1412,7 @@ Moğolistan
 Molotof
 Mondros
 Mongolist [A:NoQuote]
-Mongolistik [A:NoQuote]
+Mongolistik [A:NoQuote, Voicing]
 Montella
 Moritanya
 Mors
@@ -1560,7 +1560,7 @@ Piraziz
 Pişekâr
 Platoncu [A:NoQuote]
 Platoncu [P:Adj]
-Platonik [A:NoQuote]
+Platonik [A:NoQuote, Voicing]
 Platonizm [A:NoQuote]
 Plüton
 Polateli [P:Noun, Prop; A:NounConsInsert_n]
@@ -1595,7 +1595,7 @@ Rize
 Rodezya
 Roma
 Roman
-Romanolog [A:NoQuote]
+Romanolog [A:NoQuote, Voicing]
 Romanoloji [A:NoQuote]
 Romanya
 Romen
@@ -1606,7 +1606,7 @@ Rufaî [A:NoQuote]
 Rum
 Rumca
 Rumca [P:Adj]
-Rumeli
+Rumeli [P:Noun, Prop; A:NounConsInsert_n]
 Rumen
 Rumen [P:Adj]
 Rumence
@@ -1631,8 +1631,8 @@ Salihli
 Salur
 Sam [Pr:sem,sam]
 Samandağ
-Samanuğrusu
-Samanyolu
+Samanuğrusu [P:Noun, Prop; A:NounConsInsert_n]
+Samanyolu [P:Noun, Prop; A:NounConsInsert_n]
 Sami
 Samî
 Sami [P:Adj]
@@ -1687,7 +1687,7 @@ Seyhan
 Seyitgazi
 Sındırgı
 Sırbistan
-Sırp
+Sırp [A:Voicing]
 Sırpça
 Sırpça [P:Adj]
 Sicilya
@@ -1699,7 +1699,7 @@ Silvan
 Simav
 Sincan
 Sincik
-Sinolog [A:NoQuote]
+Sinolog [A:NoQuote, Voicing]
 Sinoloji [A:NoQuote]
 Sinop
 Sinovac [Pr:sinovak]
@@ -1710,7 +1710,7 @@ Sivrice
 Sivrihisar
 Slav
 Slavist
-Slavistik
+Slavistik [A:Voicing]
 Slovak
 Slovakça
 Slovakça [P:Adj]
@@ -1752,7 +1752,7 @@ Susuz
 Suşehri [P:Noun, Prop; A:NounConsInsert_n]
 Süheyl
 Süloğlu [P:Noun, Prop; A:NounConsInsert_n]
-Sümerolog [A:NoQuote]
+Sümerolog [A:NoQuote, Voicing]
 Sünnî [A:NoQuote]
 Süreyya
 Sürmene
@@ -1835,10 +1835,10 @@ Tekkeköy
 Tekman
 Telegram
 Teleüt
-Tepebaşı
+Tepebaşı [P:Noun, Prop; A:NounConsInsert_n]
 Terazi
 Tercan
-Termal
+Termal [A:InverseHarmony]
 Terme
 Teşkilâtıesasiye
 Tevrat [A:NoQuote]
@@ -1871,7 +1871,7 @@ Trakya
 Truss [Pr:tras]
 Tuba
 Tufanbeyli
-Tunceli
+Tunceli [P:Noun, Prop; A:NounConsInsert_n]
 Tunguz
 Tunguzca
 Tunguzca [P:Adj]
@@ -1904,7 +1904,7 @@ Türkmence
 Türkmence [P:Adj]
 Türkmenistan
 Türkoğlu [P:Noun, Prop; A:NounConsInsert_n]
-Türkolog [A:NoQuote]
+Türkolog [A:NoQuote, Voicing]
 Türkoloji
 Uganda
 Uğurludağ
@@ -2010,7 +2010,7 @@ Yılport
 Yıva
 Yomra
 Yozgat [A:NoVoicing]
-Yörük [A:NoQuote]
+Yörük [A:NoQuote, Voicing]
 Yugoslav
 Yugoslavya
 Yumurtalık
@@ -2040,8 +2040,26 @@ Zile
 Zirkonyum
 Zodyak
 Zonguldak [A:NoVoicing]
-Zühal
+Zühal [A:InverseHarmony]
 Zühre
-Zülcelâl
+Zülcelâl [A:InverseHarmony]
 Zülfikar
 Zümrüdüanka
+Bağlar
+Bayraklı
+Darıca
+Defne
+Derince
+Didim
+Efeler
+Erenler
+Eyyübiye
+Haliliye
+Kapaklı
+Karabağlar
+Karadenizereğli
+Karesi
+Kilimli
+Menteşe
+Şehzadeler
+Toroslar
