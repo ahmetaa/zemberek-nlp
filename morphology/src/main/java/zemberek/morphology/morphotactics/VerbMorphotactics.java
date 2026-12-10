@@ -57,13 +57,14 @@ final class VerbMorphotactics {
         .add(s.vA3pl_ST, "sInlAr");
 
     // Causative suffixes ("t" and ">dIr").
-    s.verbRoot_S.add(s.vCausT_S, "t", has(RootAttribute.Causative_t)
-        .or(new Conditions.LastDerivationIs(s.vCausTır_S))
-        .andNot(new Conditions.LastDerivationIsAny(s.vCausT_S, s.vPass_S, s.vAble_S)));
+    s.verbRoot_S.add(s.vCausT_S, "t",
+        has(RootAttribute.Causative_t).and(Conditions.HAS_NO_SURFACE)
+            .or(new Conditions.LastDerivationIs(s.vCausTır_S))
+            .andNot(new Conditions.LastDerivationIsAny(s.vCausT_S, s.vPass_S, s.vAble_S)));
 
     s.verbRoot_S.add(s.vCausTır_S, ">dIr",
         has(PhoneticAttribute.LastLetterConsonant)
-            .andNot(has(RootAttribute.Causative_t).and(Conditions.HAS_NO_DERIVATION))
+            .andNot(has(RootAttribute.Causative_t).and(Conditions.HAS_NO_SURFACE))
             .andNot(new Conditions.LastDerivationIsAny(s.vCausTır_S, s.vPass_S, s.vAble_S)));
 
     s.vCausT_S.addEmpty(s.verbRoot_S);
@@ -77,13 +78,16 @@ final class VerbMorphotactics {
     s.vReflex_S.addEmpty(s.verbRoot_S);
 
     // Passive ("In", "InIl", "+nIl")
-    Condition afterCaus = new PreviousStateIsAny(s.vCausT_S, s.vCausTır_S);
+    // Root Passive_In applies only on the bare stem (not after causative or compound auxiliaries
+    // ending in r/y/z like +yIver/+yAdur). Conversely, +yAgel (vEverSince_S) and +yAkal (vStay_S)
+    // end in 'l' and therefore require -In/-InIl regardless of the root's attributes.
     Condition canPass = new ContainsMorpheme(pass).not().andNot(lastDerivationIs(s.vAble_S));
-    Condition passiveInCond = has(RootAttribute.Passive_In).and(canPass).andNot(afterCaus);
+    Condition takesPassiveIn = has(RootAttribute.Passive_In).and(Conditions.HAS_NO_SURFACE)
+        .or(new PreviousStateIsAny(s.vEverSince_S, s.vStay_S));
+    Condition passiveInCond = takesPassiveIn.and(canPass);
     s.verbRoot_S.add(s.vPass_S, "In", passiveInCond);
     s.verbRoot_S.add(s.vPass_S, "InIl", passiveInCond);
-    s.verbRoot_S.add(s.vPass_S, "+nIl",
-        afterCaus.or(notHave(RootAttribute.Passive_In)).and(canPass));
+    s.verbRoot_S.add(s.vPass_S, "+nIl", takesPassiveIn.not().and(canPass));
     s.vPass_S.addEmpty(s.verbRoot_S);
 
     // Positive Ability.
@@ -124,10 +128,7 @@ final class VerbMorphotactics {
         .add(s.vWhile_S, "yken");
 
     // Positive Aorist Tense.
-    s.verbRoot_S.add(s.vAor_S, "Ir",
-        has(RootAttribute.Aorist_I).or(Conditions.HAS_SURFACE));
-    s.verbRoot_S.add(s.vAor_S, "Ar",
-        has(RootAttribute.Aorist_A).and(Conditions.HAS_NO_SURFACE));
+    addPositiveAoristTransitions(s, s.vAor_S);
     addStandardPersonAgreement(s, s.vAor_S);
     s.vAor_S
         .add(s.vPastAfterTense_S, "dI")
@@ -341,10 +342,7 @@ final class VerbMorphotactics {
     s.vNarrPart_S.addEmpty(s.adjectiveRoot_ST);
 
     // AorPart "okunabilir-lik"
-    s.verbRoot_S.add(s.vAorPart_S, "Ir",
-        has(RootAttribute.Aorist_I).or(Conditions.HAS_SURFACE));
-    s.verbRoot_S.add(s.vAorPart_S, "Ar",
-        has(RootAttribute.Aorist_A).and(Conditions.HAS_NO_SURFACE));
+    addPositiveAoristTransitions(s, s.vAorPart_S);
     s.vAorPart_S.addEmpty(s.adjAfterVerb_ST);
 
     // PresPart
@@ -503,5 +501,14 @@ final class VerbMorphotactics {
         .add(s.vA1pl_ST, "yIz")
         .add(s.vA2pl_ST, "sInIz")
         .add(s.vA3pl_ST, "lAr");
+  }
+
+  private static void addPositiveAoristTransitions(MorphotacticStates s, MorphemeState target) {
+    // +yAyaz (vAlmost_S) and +yAkoy (vStart_S) end in Aorist_A auxiliaries (yazmak/koymak).
+    Condition aoristAuxA = new PreviousStateIsAny(s.vAlmost_S, s.vStart_S);
+    s.verbRoot_S.add(target, "Ir",
+        has(RootAttribute.Aorist_I).or(Conditions.HAS_SURFACE).andNot(aoristAuxA));
+    s.verbRoot_S.add(target, "Ar",
+        has(RootAttribute.Aorist_A).and(Conditions.HAS_NO_SURFACE).or(aoristAuxA));
   }
 }
