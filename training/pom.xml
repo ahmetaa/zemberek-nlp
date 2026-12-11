@@ -28,6 +28,11 @@
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
+      <groupId>zemberek-nlp</groupId>
+      <artifactId>zemberek-dependency</artifactId>
+      <version>${project.parent.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.beust</groupId>
       <artifactId>jcommander</artifactId>
       <version>1.82</version>
