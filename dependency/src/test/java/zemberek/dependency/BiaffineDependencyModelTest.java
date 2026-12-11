@@ -19,7 +19,9 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import zemberek.core.math.QuantizedMatrix;
 import zemberek.dependency.BiaffineDependencyModel.GruDirectionWeights;
+import zemberek.dependency.BiaffineDependencyModel.ParseDiagnostics;
 import zemberek.dependency.BiaffineDependencyModel.RawPredictions;
+import zemberek.dependency.BiaffineDependencyModel.TokenDiagnostic;
 import zemberek.dependency.DependencyTree.EvaluationMetrics;
 import zemberek.morphology.TurkishMorphology;
 import zemberek.morphology.analysis.format.ConlluFormatter;
@@ -429,6 +431,123 @@ public class BiaffineDependencyModelTest {
     RawPredictions pB = shiftedRootModel.predictRaw(shortSent);
     Assert.assertArrayEquals(pA.heads, pB.heads);
     Assert.assertArrayEquals(pA.deprels, pB.deprels);
+  }
+
+  @Test
+  public void parseWithDiagnosticsMatchesRawScoresAndHandlesEdgeCases() throws IOException {
+    BiaffineDependencyModel model = buildTinyModel(777L, false);
+
+    // 1. Empty sentence
+    ConlluSentence empty = new ConlluSentence(null, "", List.of(), List.of());
+    ParseDiagnostics emptyDiag = model.parseWithDiagnostics(empty);
+    Assert.assertEquals(0, emptyDiag.tree().size());
+    Assert.assertTrue(emptyDiag.tokenDiagnostics().isEmpty());
+    Assert.assertEquals(1.0f, emptyDiag.meanJointConf(), 1e-6f);
+    Assert.assertEquals(0, emptyDiag.uncertainContentCount(1.35f));
+
+    // 2. Single-token sentence (only head=0 available)
+    ConlluSentence single = ConlluFormatter.bounDefault().projectSentence(
+        morphology.analyzeAndDisambiguate("Geldi"));
+    Assert.assertEquals(1, single.size());
+    ParseDiagnostics singleDiag = model.parseWithDiagnostics(single);
+    Assert.assertEquals(1, singleDiag.tokenDiagnostics().size());
+    TokenDiagnostic td0 = singleDiag.tokenDiagnostics().get(0);
+    Assert.assertEquals(1, td0.id());
+    Assert.assertEquals(0, td0.head());
+    Assert.assertEquals("root", td0.deprel());
+    Assert.assertEquals(1.0f, td0.arcConf(), 1e-6f);
+    Assert.assertEquals(1.0f, td0.relConf(), 1e-6f);
+    Assert.assertEquals(1.0f, td0.jointConf(), 1e-6f);
+    Assert.assertTrue(Float.isInfinite(td0.arcMargin()) && td0.arcMargin() > 0);
+    Assert.assertTrue(Float.isInfinite(td0.relMargin()) && td0.relMargin() > 0);
+    Assert.assertEquals(-1, td0.altHead());
+    Assert.assertNull(td0.altHeadDeprel());
+    Assert.assertNull(td0.altDeprel());
+
+    // 3. Multi-token sentence: exact parity with parse() and independent softmax/margin verification
+    ConlluSentence sent = ConlluFormatter.bounDefault().projectSentence(
+        morphology.analyzeAndDisambiguate("Kurul raporu dün akşam oybirliğiyle kabul etti."));
+    DependencyTree plain = model.parse(sent);
+    RawPredictions raw = model.predictRaw(sent);
+    ParseDiagnostics diag = model.parseWithDiagnostics(sent);
+
+    Assert.assertEquals(plain.toConllu(), diag.tree().toConllu());
+    int n = sent.size();
+    Assert.assertEquals(n, diag.tokenDiagnostics().size());
+
+    double jointSum = 0.0;
+    for (int dep = 1; dep <= n; dep++) {
+      TokenDiagnostic td = diag.tokenDiagnostics().get(dep - 1);
+      Assert.assertEquals(dep, td.id());
+      Assert.assertEquals(raw.heads[dep - 1], td.head());
+      Assert.assertEquals(raw.deprels[dep - 1], td.deprel());
+
+      // Independent arc softmax & runner-up check
+      double[] row = raw.arcScores[dep];
+      double maxArc = Double.NEGATIVE_INFINITY;
+      int expectedAltHead = -1;
+      double bestOther = Double.NEGATIVE_INFINITY;
+      for (int h = 0; h <= n; h++) {
+        if (h == dep) {
+          continue;
+        }
+        if (row[h] > maxArc) {
+          maxArc = row[h];
+        }
+        if (h != td.head() && row[h] > bestOther) {
+          bestOther = row[h];
+          expectedAltHead = h;
+        }
+      }
+      double arcSumExp = 0.0;
+      for (int h = 0; h <= n; h++) {
+        if (h != dep) {
+          arcSumExp += Math.exp(row[h] - maxArc);
+        }
+      }
+      float expectedArcConf = (float) (Math.exp(row[td.head()] - maxArc) / arcSumExp);
+      Assert.assertEquals(expectedArcConf, td.arcConf(), 1e-6f);
+      Assert.assertEquals(expectedAltHead, td.altHead());
+      Assert.assertNotEquals(dep, td.altHead());
+      Assert.assertNotEquals(td.head(), td.altHead());
+      Assert.assertEquals((float) (row[td.head()] - bestOther), td.arcMargin(), 1e-5f);
+      Assert.assertNotNull(td.altHeadDeprel());
+      if (td.altHead() == 0) {
+        Assert.assertEquals("root", td.altHeadDeprel());
+      } else {
+        Assert.assertNotEquals("root", td.altHeadDeprel());
+      }
+
+      if (td.head() == 0) {
+        Assert.assertEquals(1.0f, td.relConf(), 1e-6f);
+        Assert.assertTrue(Float.isInfinite(td.relMargin()) && td.relMargin() > 0);
+        Assert.assertNull(td.altDeprel());
+      } else {
+        Assert.assertTrue(td.relConf() > 0f && td.relConf() <= 1.0f);
+        Assert.assertTrue(td.relMargin() >= 0f);
+        Assert.assertNotNull(td.altDeprel());
+        Assert.assertNotEquals("root", td.altDeprel());
+        Assert.assertNotEquals(td.deprel(), td.altDeprel());
+      }
+      Assert.assertEquals((float) Math.sqrt((double) td.arcConf() * td.relConf()), td.jointConf(), 1e-6f);
+      jointSum += td.jointConf();
+    }
+    Assert.assertEquals((float) (jointSum / n), diag.meanJointConf(), 1e-6f);
+
+    // 4. Bundled default model parity & PUNCT exclusion in uncertainContentCount
+    BiaffineDependencyModel bundled = TurkishDependencyParser.createWithDefaults(morphology).getModel();
+    ParseDiagnostics bDiag = bundled.parseWithDiagnostics(sent);
+    Assert.assertEquals(bundled.parse(sent).toConllu(), bDiag.tree().toConllu());
+    Assert.assertTrue(bDiag.meanJointConf() > 0.5f && bDiag.meanJointConf() <= 1.0f);
+    // With huge threshold, every non-PUNCT token with finite margin is counted (PUNCT excluded)
+    int nonPunctCount = 0;
+    for (DependencyNode node : bDiag.tree().getNodes()) {
+      if (!"PUNCT".equals(node.upos())) {
+        nonPunctCount++;
+      }
+    }
+    Assert.assertEquals(nonPunctCount, bDiag.uncertainContentCount(1e6f));
+    Assert.assertEquals(0, bDiag.uncertainContentCount(-1e6f));
   }
 
   private static BiaffineDependencyModel cloneWithRelBiaffine(

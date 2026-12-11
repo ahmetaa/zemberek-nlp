@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
@@ -99,6 +100,67 @@ public final class BiaffineDependencyModel {
       this.heads = heads;
       this.deprels = deprels;
       this.relLogits = relLogits;
+    }
+  }
+
+  /**
+   * Per-token arc and relation probability/margin diagnostics returned by
+   * {@link #parseWithDiagnostics(ConlluSentence)}.
+   *
+   * <p>When a token has no alternative head (single-token sentence), {@code altHead == -1},
+   * {@code altHeadDeprel == null}, and {@code arcMargin == Float.POSITIVE_INFINITY}. When a token
+   * attaches to {@code <ROOT>} ({@code head == 0}) and {@code root} is fixed, {@code relConf == 1.0f},
+   * {@code relMargin == Float.POSITIVE_INFINITY}, and {@code altDeprel == null}.
+   */
+  public record TokenDiagnostic(
+      int id,
+      int head,
+      String deprel,
+      float arcConf,
+      float relConf,
+      float jointConf,
+      float arcMargin,
+      float relMargin,
+      int altHead,
+      String altHeadDeprel,
+      String altDeprel) {
+
+    public boolean isUncertain(float marginThreshold) {
+      return arcMargin < marginThreshold || relMargin < marginThreshold;
+    }
+  }
+
+  /** Parsed {@link DependencyTree} paired with per-token confidence and margin diagnostics. */
+  public record ParseDiagnostics(
+      DependencyTree tree,
+      List<TokenDiagnostic> tokenDiagnostics) {
+
+    public ParseDiagnostics {
+      tokenDiagnostics = tokenDiagnostics == null ? List.of() : List.copyOf(tokenDiagnostics);
+    }
+
+    /** Mean {@link TokenDiagnostic#jointConf()} across all tokens (or {@code 1.0f} if empty). */
+    public float meanJointConf() {
+      if (tokenDiagnostics.isEmpty()) {
+        return 1.0f;
+      }
+      double sum = 0.0;
+      for (TokenDiagnostic td : tokenDiagnostics) {
+        sum += td.jointConf();
+      }
+      return (float) (sum / tokenDiagnostics.size());
+    }
+
+    /** Number of non-{@code PUNCT} tokens with {@code arcMargin < marginThreshold || relMargin < marginThreshold}. */
+    public int uncertainContentCount(float marginThreshold) {
+      int count = 0;
+      List<DependencyNode> nodes = tree.getNodes();
+      for (int i = 0; i < tokenDiagnostics.size(); i++) {
+        if (!"PUNCT".equals(nodes.get(i).upos()) && tokenDiagnostics.get(i).isUncertain(marginThreshold)) {
+          count++;
+        }
+      }
+      return count;
     }
   }
 
@@ -287,6 +349,104 @@ public final class BiaffineDependencyModel {
     }
     RawPredictions raw = predictRaw(projected);
     return new DependencyTree(projected.withDependencies(raw.heads, raw.deprels));
+  }
+
+  /**
+   * Parses syntactic dependencies and returns per-token arc/relation softmax confidences,
+   * logit margins, and runner-up alternatives (reusing the top-K relation cache populated during
+   * decoding).
+   */
+  public ParseDiagnostics parseWithDiagnostics(ConlluSentence projected) {
+    int n = projected.size();
+    if (n == 0) {
+      return new ParseDiagnostics(new DependencyTree(projected), List.of());
+    }
+    RawPredictions raw = predictRaw(projected);
+    DependencyTree tree = new DependencyTree(projected.withDependencies(raw.heads, raw.deprels));
+
+    Scratch sc = scratchLocal.get();
+    int[] topHeadIds = sc.topHeadIds;
+    float[] topRelLogits = sc.topRelLogits;
+    int numLabels = labelVocab.length;
+    int seqLen = n + 1;
+
+    List<TokenDiagnostic> diagnostics = new ArrayList<>(n);
+    for (int dep = 1; dep <= n; dep++) {
+      int head = raw.heads[dep - 1];
+      String deprel = raw.deprels[dep - 1];
+      double[] rawRow = raw.arcScores[dep];
+      int depSlotBase = dep * JOINT_DECODE_TOP_K;
+
+      float arcConf = 1.0f;
+      float arcMargin = Float.POSITIVE_INFINITY;
+      int altHead = -1;
+      String altHeadDeprel = null;
+      if (n > 1) {
+        int bestArcHead = topHeadIds[depSlotBase];
+        double maxArc = rawRow[bestArcHead];
+        double sumExp = 0.0;
+        for (int h = 0; h < seqLen; h++) {
+          if (h != dep) {
+            sumExp += Math.exp(rawRow[h] - maxArc);
+          }
+        }
+        arcConf = (float) (Math.exp(rawRow[head] - maxArc) / sumExp);
+
+        int altSlot = (bestArcHead == head) ? (depSlotBase + 1) : depSlotBase;
+        altHead = topHeadIds[altSlot];
+        arcMargin = (float) (rawRow[head] - rawRow[altHead]);
+        int altHeadLabelIdx = selectBestLabel(
+            topRelLogits, altSlot * numLabels, numLabels, altHead, rootLabelIndex);
+        altHeadDeprel = labelVocab[altHeadLabelIdx];
+      }
+
+      float relConf = 1.0f;
+      float relMargin = Float.POSITIVE_INFINITY;
+      String altDeprel = null;
+      if (head != 0 || rootLabelIndex < 0) {
+        float[] logits = raw.relLogits[dep - 1];
+        int bestIdx = -1;
+        int secondIdx = -1;
+        float bestVal = Float.NEGATIVE_INFINITY;
+        float secondVal = Float.NEGATIVE_INFINITY;
+        for (int c = 0; c < numLabels; c++) {
+          if (c == rootLabelIndex && head != 0) {
+            continue;
+          }
+          float v = logits[c];
+          if (v > bestVal) {
+            secondVal = bestVal;
+            secondIdx = bestIdx;
+            bestVal = v;
+            bestIdx = c;
+          } else if (v > secondVal) {
+            secondVal = v;
+            secondIdx = c;
+          }
+        }
+        if (bestIdx >= 0) {
+          double sumExp = 0.0;
+          for (int c = 0; c < numLabels; c++) {
+            if (c == rootLabelIndex && head != 0) {
+              continue;
+            }
+            sumExp += Math.exp(logits[c] - bestVal);
+          }
+          relConf = (float) (1.0 / sumExp);
+          if (secondIdx >= 0) {
+            relMargin = bestVal - secondVal;
+            altDeprel = labelVocab[secondIdx];
+          }
+        }
+      }
+
+      float jointConf = (float) Math.sqrt((double) arcConf * relConf);
+      diagnostics.add(new TokenDiagnostic(
+          dep, head, deprel, arcConf, relConf, jointConf,
+          arcMargin, relMargin, altHead, altHeadDeprel, altDeprel));
+    }
+
+    return new ParseDiagnostics(tree, diagnostics);
   }
 
   /** Full forward pass returning raw arc scores, MST heads, labels, and winning relation logits. */
