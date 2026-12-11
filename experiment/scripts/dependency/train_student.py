@@ -28,6 +28,7 @@ from model_zdep import (
     decode_single_root_mst,
     encode_sentence,
     export_zdep,
+    platinum_sentence_weight,
     read_conllu,
     tr_lower,
     write_conllu,
@@ -275,7 +276,25 @@ def main() -> None:
     ap.add_argument("--test", default=None, help="Optional Zemberek-aligned test CoNLL-U")
     ap.add_argument("--silver", default=None, help="Optional teacher-labeled distillation CoNLL-U")
     ap.add_argument("--silver-weight", type=float, default=0.6, help="Loss weight on silver batches")
-    ap.add_argument("--gold-repeat", type=int, default=3, help="Gold upsampling factor when silver is used")
+    ap.add_argument("--platinum", default=None, help="Optional LLM-salvaged Platinum CoNLL-U")
+    ap.add_argument(
+        "--platinum-weight",
+        type=float,
+        default=0.95,
+        help="Loss weight on PATCH/TIEBREAK/untagged Platinum sentences (default: 0.95)",
+    )
+    ap.add_argument(
+        "--platinum-accept-weight",
+        type=float,
+        default=0.80,
+        help="Loss weight on ACCEPT Platinum sentences (default: 0.80)",
+    )
+    ap.add_argument(
+        "--gold-repeat",
+        type=int,
+        default=3,
+        help="Gold upsampling factor when silver or platinum is used",
+    )
     ap.add_argument(
         "--embeddings",
         default=None,
@@ -309,6 +328,9 @@ def main() -> None:
     ap.add_argument("--out-dir", required=True, help="Output directory for checkpoints & exported ZDEP models")
     args = ap.parse_args()
 
+    if args.platinum_weight <= 0.0 or args.platinum_accept_weight <= 0.0:
+        raise ValueError("--platinum-weight and --platinum-accept-weight must be > 0.0")
+
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[info] Device: {device} | Preset: {args.preset} | Resume: {args.resume}")
@@ -316,11 +338,12 @@ def main() -> None:
     train_sents = read_conllu(args.train)
     dev_sents = read_conllu(args.dev)
     test_sents = read_conllu(args.test) if args.test else []
+    platinum_sents = read_conllu(args.platinum) if args.platinum else []
     silver_sents = read_conllu(args.silver) if args.silver else []
 
     print(
         f"[info] Loaded train={len(train_sents)}, dev={len(dev_sents)}, "
-        f"test={len(test_sents)}, silver={len(silver_sents)}"
+        f"test={len(test_sents)}, platinum={len(platinum_sents)}, silver={len(silver_sents)}"
     )
 
     if args.resume:
@@ -332,8 +355,9 @@ def main() -> None:
         print(f"[info] Resumed weights/vocabs from {args.resume}")
     else:
         cfg, max_lemmas = PRESETS[args.preset]
+        extra_sents = platinum_sents + silver_sents
         vocabs = ZdepVocabs.build(
-            train_sents, max_lemmas=max_lemmas, extra_sentences=silver_sents if silver_sents else None
+            train_sents, max_lemmas=max_lemmas, extra_sentences=extra_sents if extra_sents else None
         )
         model = ZdepBiaffineParser(cfg, vocabs).to(device)
         if args.embeddings:
@@ -369,14 +393,18 @@ def main() -> None:
     enc_train = [encode_sentence(s, vocabs) for s in train_sents]
     enc_dev = [encode_sentence(s, vocabs) for s in dev_sents]
     enc_test = [encode_sentence(s, vocabs) for s in test_sents]
+    enc_platinum = [encode_sentence(s, vocabs) for s in platinum_sents]
     enc_silver = [encode_sentence(s, vocabs) for s in silver_sents]
 
-    # Build combined training schedule (gold upsampled when silver is present)
+    # Build combined training schedule (gold upsampled when platinum or silver is present)
     gold_items = [(item, 1.0) for item in enc_train]
-    if enc_silver:
-        train_pool = gold_items * max(1, args.gold_repeat) + [
-            (item, args.silver_weight) for item in enc_silver
-        ]
+    platinum_items = [
+        (item, platinum_sentence_weight(sent, args.platinum_weight, args.platinum_accept_weight))
+        for sent, item in zip(platinum_sents, enc_platinum)
+    ]
+    silver_items = [(item, args.silver_weight) for item in enc_silver]
+    if platinum_items or silver_items:
+        train_pool = gold_items * max(1, args.gold_repeat) + platinum_items + silver_items
     else:
         train_pool = gold_items
 
