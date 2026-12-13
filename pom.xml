@@ -6,7 +6,7 @@
 
   <groupId>io.github.ahmetaa</groupId>
   <artifactId>zemberek-nlp</artifactId>
-  <version>0.21.0</version>
+  <version>0.22.0</version>
   <packaging>pom</packaging>
 
   <name>Zemberek NLP</name>

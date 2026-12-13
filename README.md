@@ -3,7 +3,7 @@ Zemberek-NLP
 
 Zemberek-NLP provides Natural Language Processing tools for Turkish.
 
-Latest version is 0.21.0. [Change Log](CHANGELOG.md)
+Latest version is 0.22.0. [Change Log](CHANGELOG.md)
 
 Please read the [FAQ](https://github.com/ahmetaa/zemberek-nlp/wiki/FAQ) for common questions.
 
@@ -16,7 +16,7 @@ Please read the [FAQ](https://github.com/ahmetaa/zemberek-nlp/wiki/FAQ) for comm
 | [Tokenization](tokenization)    | zemberek-tokenization   | Turkish tokenization, detokenization and sentence boundary detection. |
 | [Normalization](normalization)  | zemberek-normalization  | Spell checker, deasciifier (`LatticeDeasciifier`), and noisy text normalization. |
 | [Dependency Parsing](dependency)| zemberek-dependency     | Universal Dependencies v2 (`UD_Turkish-BOUN`) syntactic dependency parser (`4.2 MB` pure Java). |
-| [NER](ner)                      | zemberek-ner            | Turkish Named Entity Recognition. |
+| [NER](ner)                      | zemberek-ner            | Turkish Named Entity Recognition (pure-Java neural IDCNN-CRF + structured entities, `4.55 MB` bundled model). |
 | [Classification](classification)| zemberek-classification | Text classification based on Java port of fastText project. |
 | [Language Identification](lang-id)| zemberek-lang-id      | Fast identification of text language. |
 | [Language Modeling](lm)         | zemberek-lm             | Provides a language model compression algorithm. |
@@ -26,7 +26,7 @@ Please read the [FAQ](https://github.com/ahmetaa/zemberek-nlp/wiki/FAQ) for comm
 
 ## Interactive Web Demo Studio
 
-You can explore morphological analysis, ambiguity resolution, dependency parsing, noisy text normalization, deasciification, and tokenization interactively with `StartWebDemo` (`./apps/run_demo.sh`):
+You can explore morphological analysis, ambiguity resolution, dependency parsing, named entity recognition, noisy text normalization, deasciification, and tokenization interactively with `StartWebDemo` (`./apps/run_demo.sh`):
 
 ![Zemberek Web Demo — Morphological Analysis & Disambiguation](docs/demo-images/web-demo-morphology.png)
 
@@ -41,7 +41,7 @@ Add dependencies (for example `zemberek-morphology`):
         <dependency>
             <groupId>io.github.ahmetaa</groupId>
             <artifactId>zemberek-morphology</artifactId>
-            <version>0.21.0</version>
+            <version>0.22.0</version>
         </dependency>
     </dependencies>
 ```
@@ -96,7 +96,6 @@ Also, there is a separate project with same examples that uses Zemberek-NLP as m
 [Turkish-nlp-examples](https://github.com/ahmetaa/turkish-nlp-examples)
 
 ## Known Issues and Limitations
-- NER module does not provide a model yet.
 - Library is not well-tested for multi-threaded usage.
 
 Please see issues section for further issues and feel free to create new ones.

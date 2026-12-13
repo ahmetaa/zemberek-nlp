@@ -30,7 +30,7 @@ Zemberek provides morphological analysis, morphological ambiguity resolution and
     <dependency>
         <groupId>io.github.ahmetaa</groupId>
         <artifactId>zemberek-morphology</artifactId>
-        <version>0.21.0</version>
+        <version>0.22.0</version>
     </dependency>
  
 
@@ -75,7 +75,7 @@ Turkish morphology class contain a built in cache, so in time analysis speed wil
 is an option to disable the cache if builder mechanism is used. For example:
 
     TurkishMorphology analyzer = TurkishMorphology.builder()
-        .setLexicon(RootLexicon.getDefault())
+        .useDefaultLexicon()
         .disableCache()
         .build();
 
