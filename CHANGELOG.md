@@ -1,6 +1,44 @@
 CHANGE LOG
 ==========
 
+## 0.22.0
+
+(December 14th 2026)
+
+Zemberek `0.22.0` migrates artifacts to **Maven Central (`io.github.ahmetaa`)**, introduces a **pure-Java neural Turkish Named Entity Recognizer (`zemberek-ner`)** with a bundled `4.55 MB` INT8 model and Web Demo tab, delivers a **comprehensive lexicon audit and morphotactics hardening**, and upgrades core primitive collections and hashing (`CompactMphf`).
+
+### Highlights & Changes
+
+- **Maven Central Migration & GitHub Actions CI/CD (Breaking Coordinate Change)** ([#517](https://github.com/ahmetaa/zemberek-nlp/pull/517), [#518](https://github.com/ahmetaa/zemberek-nlp/pull/518)):
+  - Migrated Maven `<groupId>` from `zemberek-nlp` to `io.github.ahmetaa` for publishing directly to **Maven Central** (no custom `<repository>` entry required for `>= 0.22.0`).
+  - Added the `-Prelease` Maven Central publishing profile (`central-publishing-maven-plugin`, sources/javadoc JARs, GPG signing) and GitHub Actions workflows for PR CI testing and automated tag-based Maven Central & GitHub Releases.
+- **Pure-Java Neural Named Entity Recognition (`zemberek-ner`) & Web Demo Tab** ([#434](https://github.com/ahmetaa/zemberek-nlp/pull/434)–[#442](https://github.com/ahmetaa/zemberek-nlp/pull/442)):
+  - Added a zero-external-dependency `ZNER` v1 neural IDCNN-CRF NER engine (`TurkishNer`, `IdcnnCrfNerModel`, `BioesViterbiCrf`) paired with a deterministic `StructuredEntityDetector` (`DATE`, `TIME`, `MONEY`, `PERCENT`, `URL`, `EMAIL`).
+  - Bundled the default `4.55 MB` INT8 Turkish NER model (`/ner/tr/ner_tr_medium_int8.bin`, distilled from `savasy/bert-base-turkish-ner-cased`): **92.23% micro-F1** / **90.29% macro-F1** on held-out natural Turkish dev at **~5,460 tok/s** (~455 sent/s) single-threaded end-to-end CPU throughput, supporting 9 entity types out of the box (`PER`, `ORG`, `LOC` + 6 structured types) as well as tagset-agnostic custom models (e.g., 7-type GLiNER).
+  - Enabled zero-setup usage via `TurkishNer.createWithDefaults(morphology)`, added `RecognizeEntities` example, integration tests, reproducible PyTorch/Colab distillation scripts (`experiment/scripts/ner/`), and an interactive **Named Entities** tab (`POST /api/ner`) in Web Demo Studio (and wired `zemberek-ner` into `apps/run_demo.sh`).
+  - Removed the legacy `PerceptronNer` implementation, CLIs, examples, and tests ([#439](https://github.com/ahmetaa/zemberek-nlp/pull/439)).
+- **Lexicon Audit & Dictionary Fixes** ([#505](https://github.com/ahmetaa/zemberek-nlp/pull/505)–[#510](https://github.com/ahmetaa/zemberek-nlp/pull/510)):
+  - Audited and fixed high-severity entries across `master-dictionary.dict`, `proper.dict`, `proper-from-corpus.dict`, `person-names.dict`, `abbreviations.dict`, `non-tdk.dict`, `tdk-obsolete.dict`, and `informal.dict` (pronunciations, `LocaleEn`, `InverseHarmony`, `NounConsInsert_n`, typos, and leaked entries).
+- **Morphology, Morphotactics & Disambiguation Fixes** ([#446](https://github.com/ahmetaa/zemberek-nlp/pull/446)–[#448](https://github.com/ahmetaa/zemberek-nlp/pull/448), [#465](https://github.com/ahmetaa/zemberek-nlp/pull/465)–[#489](https://github.com/ahmetaa/zemberek-nlp/pull/489), [#491](https://github.com/ahmetaa/zemberek-nlp/pull/491), [#493](https://github.com/ahmetaa/zemberek-nlp/pull/493), [#494](https://github.com/ahmetaa/zemberek-nlp/pull/494), [#499](https://github.com/ahmetaa/zemberek-nlp/pull/499)–[#504](https://github.com/ahmetaa/zemberek-nlp/pull/504)):
+  - Added `TurkishMorphology.Builder.useDefaultLexicon()` ([#488](https://github.com/ahmetaa/zemberek-nlp/pull/488)), made `WordAnalysis.analysisResults` immutable ([#482](https://github.com/ahmetaa/zemberek-nlp/pull/482)), and included `Token.Type` in `AnalysisCache` keys ([#489](https://github.com/ahmetaa/zemberek-nlp/pull/489)).
+  - Fixed morphotactics and analyzer edge cases across compound `NounConsInsert_n` / `CompoundP3sgRoot` stems, compound-auxiliary aorist/causative/passive transitions, quantifier pronouns, pronoun copula agreement and devoicing, `de/ye` and informal transitions, root-scoped `-ki`/`-lI`/`-sIz` derivations, passive/causative ordering, 1-syllable vowel-drop verbs, vowelless suffix flags, native `-su` compounds, `dışarı` postposition, corpus-aligned `öpmek`/`deyince`/`değillerdi`/`sanayii` analyses, numerals (`trilyon`/`katrilyon`/`milyonuncu`), Unicode apostrophe stem normalization, `WordGenerator.generate(String, List)`, `SingleAnalysis.getLemmas` root-final `ğ`, `WordAnalysisSurfaceFormatter`, `TurkishDictionaryLoader`, `PronunciationGuesser`, and `UdFeatureMapper` BOUN alignment.
+  - Fixed `FastPerceptronAmbiguityResolver` proper-noun input casing ([#491](https://github.com/ahmetaa/zemberek-nlp/pull/491)) and overflow hash ID handling ([#481](https://github.com/ahmetaa/zemberek-nlp/pull/481), [#493](https://github.com/ahmetaa/zemberek-nlp/pull/493)).
+- **Core Collections, Hashing & Performance (`zemberek-core`, `zemberek-morphology`, `zemberek-normalization`, `zemberek-dependency`)** ([#443](https://github.com/ahmetaa/zemberek-nlp/pull/443), [#444](https://github.com/ahmetaa/zemberek-nlp/pull/444), [#449](https://github.com/ahmetaa/zemberek-nlp/pull/449)–[#461](https://github.com/ahmetaa/zemberek-nlp/pull/461), [#483](https://github.com/ahmetaa/zemberek-nlp/pull/483), [#492](https://github.com/ahmetaa/zemberek-nlp/pull/492)):
+  - Added next-generation `CompactMphf` (64-bit single-pass hashing + `fastRange`) ([#455](https://github.com/ahmetaa/zemberek-nlp/pull/455)) and upgraded `LossyIntLookup` to use `CompactMphf`, 32-bit fingerprints, and a 256 KiB bitmap ([#492](https://github.com/ahmetaa/zemberek-nlp/pull/492)).
+  - Hardened and sped up `HashBase`, `UIntKeyHashBase`, `CompactIntMapBase`, `FixedBitVector`, and `LongBitVector`, and replaced boxed maps/sets with primitive maps across `FastPerceptronAmbiguityResolver`, `Deasciifier`, `LexiconPriors`, `CharacterGraphDecoder`, and `zemberek-dependency`.
+  - Fixed `TurkishAlphabet` vowel harmony target lookup, foreign `İ` mapping, and `UNDEFINED.isConsonant()` ([#443](https://github.com/ahmetaa/zemberek-nlp/pull/443)).
+- **Dependency Parser Diagnostics & Training Pipelines (`zemberek-dependency`, `zemberek-training`)** ([#462](https://github.com/ahmetaa/zemberek-nlp/pull/462)–[#464](https://github.com/ahmetaa/zemberek-nlp/pull/464), [#495](https://github.com/ahmetaa/zemberek-nlp/pull/495)–[#498](https://github.com/ahmetaa/zemberek-nlp/pull/498), [#511](https://github.com/ahmetaa/zemberek-nlp/pull/511)–[#514](https://github.com/ahmetaa/zemberek-nlp/pull/514)):
+  - Added `parseWithDiagnostics` returning per-token arc/label confidences and margins ([#511](https://github.com/ahmetaa/zemberek-nlp/pull/511)), top-4 joint arc + label scoring before MST decoding ([#496](https://github.com/ahmetaa/zemberek-nlp/pull/496)), and `docs/boun-dependency-benchmark.md` ([#495](https://github.com/ahmetaa/zemberek-nlp/pull/495)).
+  - Added standalone `zemberek-training` pipelines for morphological disambiguation ([#462](https://github.com/ahmetaa/zemberek-nlp/pull/462)) and dependency teacher/student training with Unicode NFC normalization, morph dropout, FastText `.vec.gz` init, bound copula normalization, slice candidate export, Gemini batch tree salvage/calibration, and Platinum tree ingestion.
+
+### Contributors
+
+- [@ahmetaa](https://github.com/ahmetaa)
+- [@mdakin](https://github.com/mdakin)
+- [@obulat](https://github.com/obulat)
+
+*Assisted by Gemini and Antigravity*
+
 ## 0.21.0
 
 (November 29th 2026)

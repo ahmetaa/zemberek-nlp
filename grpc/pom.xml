@@ -10,7 +10,7 @@
   <parent>
     <artifactId>zemberek-nlp</artifactId>
     <groupId>io.github.ahmetaa</groupId>
-    <version>0.21.0</version>
+    <version>0.22.0</version>
   </parent>
 
   <dependencies>
