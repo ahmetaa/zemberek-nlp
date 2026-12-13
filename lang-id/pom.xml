@@ -4,17 +4,19 @@
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <parent>
     <artifactId>zemberek-nlp</artifactId>
-    <groupId>zemberek-nlp</groupId>
+    <groupId>io.github.ahmetaa</groupId>
     <version>0.21.0</version>
   </parent>
 
   <modelVersion>4.0.0</modelVersion>
 
   <artifactId>zemberek-lang-id</artifactId>
+  <name>Zemberek Language Identification</name>
+  <description>Fast character n-gram language identification with Turkish support.</description>
 
   <dependencies>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-core</artifactId>
       <version>${project.parent.version}</version>
     </dependency>

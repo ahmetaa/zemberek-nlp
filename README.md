@@ -34,29 +34,19 @@ You can explore morphological analysis, ambiguity resolution, dependency parsing
 
 ### Maven
 
-Add this to pom.xml file
-
-```xml
-    <repositories>
-        <repository>
-            <id>zemberek-repo</id>
-            <name>zemberek Maven Repo on Github</name>
-            <url>https://raw.github.com/ahmetaa/maven-repo/master</url>
-        </repository>
-    </repositories>
-```
-
-And dependencies (For example morphology):
+Add dependencies (for example `zemberek-morphology`):
 
 ```xml
     <dependencies>
         <dependency>
-            <groupId>zemberek-nlp</groupId>
+            <groupId>io.github.ahmetaa</groupId>
             <artifactId>zemberek-morphology</artifactId>
             <version>0.21.0</version>
         </dependency>
     </dependencies>
 ```
+
+*(For releases `<= 0.21.0` published before the Maven Central migration, use `<groupId>zemberek-nlp</groupId>` with `<repository><id>zemberek-repo</id><url>https://raw.github.com/ahmetaa/maven-repo/master</url></repository>`.)*
 
 ### Jar distributions
 

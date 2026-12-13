@@ -4,12 +4,14 @@
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <parent>
     <artifactId>zemberek-nlp</artifactId>
-    <groupId>zemberek-nlp</groupId>
+    <groupId>io.github.ahmetaa</groupId>
     <version>0.21.0</version>
   </parent>
   <modelVersion>4.0.0</modelVersion>
 
   <artifactId>zemberek-apps</artifactId>
+  <name>Zemberek Applications</name>
+  <description>Console applications and interactive Web Demo Studio for Zemberek NLP.</description>
 
   <dependencies>
     <dependency>
@@ -23,47 +25,47 @@
       <version>2.14.0</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-core</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-morphology</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-normalization</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-tokenization</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-lm</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-grpc-server</artifactId>
-      <version>0.3.0</version>
+      <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-ner</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-classification</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-dependency</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
