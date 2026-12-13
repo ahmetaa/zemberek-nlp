@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, sign, and validate Central bundle without uploading or creating a GitHub Release'
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 21, Central credentials, and GPG
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - name: Verify tag matches pom.xml version
+        if: github.event_name == 'push'
+        run: |
+          POM_VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
+          if [ "${GITHUB_REF_NAME}" != "$POM_VERSION" ]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' != pom.xml version '$POM_VERSION'"
+            exit 1
+          fi
+
+      - name: Test, package, sign, and publish to Maven Central
+        run: mvn -B -Prelease -Dskip.upload=${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }} clean deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Smoke-test zemberek-full.jar & checksum
+        run: |
+          java -jar all/target/zemberek-full.jar > /tmp/apps.txt
+          grep -q "List of available applications:" /tmp/apps.txt
+          (cd all/target && sha256sum zemberek-full.jar > zemberek-full.jar.sha256)
+
+      - name: Create GitHub Release with zemberek-full.jar
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
+          awk -v ver="## ${VERSION}" '
+            $0 == ver { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > /tmp/notes.md
+          [ -s /tmp/notes.md ] || echo "Release ${VERSION}" > /tmp/notes.md
+
+          gh release create "${VERSION}" \
+            all/target/zemberek-full.jar \
+            all/target/zemberek-full.jar.sha256 \
+            --title "Zemberek-NLP ${VERSION}" \
+            --notes-file /tmp/notes.md
