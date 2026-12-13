@@ -3,38 +3,39 @@
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
   <artifactId>zemberek-grpc-server</artifactId>
-  <version>0.3.0</version>
   <modelVersion>4.0.0</modelVersion>
+  <name>Zemberek gRPC Server</name>
+  <description>gRPC server exposing Zemberek NLP services to non-JVM languages.</description>
 
   <parent>
     <artifactId>zemberek-nlp</artifactId>
-    <groupId>zemberek-nlp</groupId>
+    <groupId>io.github.ahmetaa</groupId>
     <version>0.21.0</version>
   </parent>
 
   <dependencies>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-core</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-tokenization</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-morphology</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-lang-id</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
     <dependency>
-      <groupId>zemberek-nlp</groupId>
+      <groupId>io.github.ahmetaa</groupId>
       <artifactId>zemberek-normalization</artifactId>
       <version>${project.parent.version}</version>
     </dependency>
@@ -64,10 +65,6 @@
       <version>1.3.2</version>
     </dependency>
   </dependencies>
-
-  <properties>
-    <java.version>1.8</java.version>
-  </properties>
 
   <build>
     <extensions>

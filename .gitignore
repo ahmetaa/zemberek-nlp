@@ -1,6 +1,7 @@
 dependencies/
 **/target/
 **/src/main/generated/
+**/dependency-reduced-pom.xml
 
 # Intellij idea #
 *.iws

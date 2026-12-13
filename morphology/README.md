@@ -28,7 +28,7 @@ Zemberek provides morphological analysis, morphological ambiguity resolution and
 ### Maven Usage
  
     <dependency>
-        <groupId>zemberek-nlp</groupId>
+        <groupId>io.github.ahmetaa</groupId>
         <artifactId>zemberek-morphology</artifactId>
         <version>0.21.0</version>
     </dependency>

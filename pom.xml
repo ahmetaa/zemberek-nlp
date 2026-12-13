@@ -4,11 +4,40 @@
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>zemberek-nlp</groupId>
+  <groupId>io.github.ahmetaa</groupId>
   <artifactId>zemberek-nlp</artifactId>
   <version>0.21.0</version>
   <packaging>pom</packaging>
 
+  <name>Zemberek NLP</name>
+  <description>Natural Language Processing tools for Turkish</description>
+  <url>https://github.com/ahmetaa/zemberek-nlp</url>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>ahmetaa</id>
+      <name>Ahmet Afşın Akın</name>
+      <url>https://github.com/ahmetaa</url>
+    </developer>
+    <developer>
+      <id>mdakin</id>
+      <name>Mehmet Dündar Akın</name>
+      <url>https://github.com/mdakin</url>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:git://github.com/ahmetaa/zemberek-nlp.git</connection>
+    <developerConnection>scm:git:ssh://github.com:ahmetaa/zemberek-nlp.git</developerConnection>
+    <url>https://github.com/ahmetaa/zemberek-nlp</url>
+  </scm>
 
   <modules>
     <module>core</module>
@@ -28,13 +57,6 @@
     <module>classification</module>
   </modules>
 
-  <distributionManagement>
-    <repository>
-      <id>local-repo-clone</id>
-      <url>file://${user.home}/projects/maven-repo</url>
-    </repository>
-  </distributionManagement>
-
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <protobuf.input.directory>${project.basedir}/src/main/proto</protobuf.input.directory>
@@ -43,6 +65,8 @@
     <protobuf.version>4.36.2</protobuf.version>
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
+    <skip.publishing>false</skip.publishing>
+    <skip.upload>false</skip.upload>
   </properties>
 
   <build>
@@ -90,7 +114,7 @@
             <include>**/*.java</include>
           </includes>
           <excludes>
-            <include>tr/*.*</include>
+            <exclude>tr/*.*</exclude>
           </excludes>
         </configuration>
         <executions>
@@ -102,57 +126,114 @@
           </execution>
         </executions>
       </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>copy-artifact</id>
-            <phase>package</phase>
-            <goals>
-              <goal>copy</goal>
-            </goals>
-            <configuration>
-              <artifactItems>
-                <artifactItem>
-                  <groupId>${project.groupId}</groupId>
-                  <artifactId>${project.artifactId}</artifactId>
-                  <version>${project.version}</version>
-                  <type>${project.packaging}</type>
-                </artifactItem>
-              </artifactItems>
-              <outputDirectory>../dependencies</outputDirectory>
-            </configuration>
-          </execution>
-          <execution>
-            <id>copy-dependencies</id>
-            <phase>prepare-package</phase>
-            <goals>
-              <goal>copy-dependencies</goal>
-            </goals>
-            <configuration>
-              <outputDirectory>../dependencies</outputDirectory>
-              <overWriteIfNewer>true</overWriteIfNewer>
-              <!--<excludeTransitive>true</excludeTransitive>-->
-              <excludeGroupIds>
-                junit,org.hamcrest,org.powermock,${project.groupId},examples,experiment,training,all
-              </excludeGroupIds>
-              <excludeArtifactIds>
-                all, examples, experiment, training
-              </excludeArtifactIds>
-            </configuration>
-          </execution>
-          <execution>
-            <phase>generate-sources</phase>
-            <goals>
-              <goal>sources</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <skipPublishing>${skip.publishing}</skipPublishing>
+              <skipUpload>${skip.upload}</skipUpload>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.11.2</version>
+            <configuration>
+              <doclint>none</doclint>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.7</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>copy-deps</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-dependency-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>copy-artifact</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>copy</goal>
+                </goals>
+                <configuration>
+                  <artifactItems>
+                    <artifactItem>
+                      <groupId>${project.groupId}</groupId>
+                      <artifactId>${project.artifactId}</artifactId>
+                      <version>${project.version}</version>
+                      <type>${project.packaging}</type>
+                    </artifactItem>
+                  </artifactItems>
+                  <outputDirectory>../dependencies</outputDirectory>
+                </configuration>
+              </execution>
+              <execution>
+                <id>copy-dependencies</id>
+                <phase>prepare-package</phase>
+                <goals>
+                  <goal>copy-dependencies</goal>
+                </goals>
+                <configuration>
+                  <outputDirectory>../dependencies</outputDirectory>
+                  <overWriteIfNewer>true</overWriteIfNewer>
+                  <excludeGroupIds>
+                    junit,org.hamcrest,org.powermock,${project.groupId},examples,experiment,training,all
+                  </excludeGroupIds>
+                  <excludeArtifactIds>
+                    all, examples, experiment, training
+                  </excludeArtifactIds>
+                </configuration>
+              </execution>
+              <execution>
+                <phase>generate-sources</phase>
+                <goals>
+                  <goal>sources</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 
   <dependencies>
     <dependency>
