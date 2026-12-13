@@ -30,7 +30,7 @@ Zemberek provides morphological analysis, morphological ambiguity resolution and
     <dependency>
         <groupId>io.github.ahmetaa</groupId>
         <artifactId>zemberek-morphology</artifactId>
-        <version>0.21.0</version>
+        <version>0.22.0</version>
     </dependency>
  
 

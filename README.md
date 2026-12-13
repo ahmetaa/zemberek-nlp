@@ -3,7 +3,7 @@ Zemberek-NLP
 
 Zemberek-NLP provides Natural Language Processing tools for Turkish.
 
-Latest version is 0.21.0. [Change Log](CHANGELOG.md)
+Latest version is 0.22.0. [Change Log](CHANGELOG.md)
 
 Please read the [FAQ](https://github.com/ahmetaa/zemberek-nlp/wiki/FAQ) for common questions.
 
@@ -41,7 +41,7 @@ Add dependencies (for example `zemberek-morphology`):
         <dependency>
             <groupId>io.github.ahmetaa</groupId>
             <artifactId>zemberek-morphology</artifactId>
-            <version>0.21.0</version>
+            <version>0.22.0</version>
         </dependency>
     </dependencies>
 ```
@@ -50,7 +50,7 @@ Add dependencies (for example `zemberek-morphology`):
 
 ### Jar distributions
 
-[Google drive page](https://drive.google.com/#folders/0B9TrB39LQKZWSjNKdVcwWUxxUm8) contains jar files for different versions. 
+[GitHub Releases](https://github.com/ahmetaa/zemberek-nlp/releases) provides `zemberek-full.jar` for `0.22.0+` (older versions are on [Google Drive](https://drive.google.com/#folders/0B9TrB39LQKZWSjNKdVcwWUxxUm8)).
 
 [**zemberek-full.jar**] is a single jar that contains all modules and dependencies.
 When it is run directly with 
@@ -96,7 +96,6 @@ Also, there is a separate project with same examples that uses Zemberek-NLP as m
 [Turkish-nlp-examples](https://github.com/ahmetaa/turkish-nlp-examples)
 
 ## Known Issues and Limitations
-- NER module does not provide a model yet.
 - Library is not well-tested for multi-threaded usage.
 
 Please see issues section for further issues and feel free to create new ones.

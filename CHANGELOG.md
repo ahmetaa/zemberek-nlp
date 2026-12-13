@@ -1,6 +1,17 @@
 CHANGE LOG
 ==========
 
+## 0.22.0
+
+(December 13th 2026)
+
+- Artifacts are now published to Maven Central under groupId `io.github.ahmetaa` (no custom Maven repository needed), and `zemberek-full.jar` is distributed via GitHub Releases.
+- Added a pure-Java Turkish NER engine (`TurkishNer.createWithDefaults(morphology)`) with a bundled INT8 IDCNN-CRF model (`PER`, `ORG`, `LOC`), structured entity detection (`DATE`, `TIME`, `MONEY`, `PERCENT`, `URL`, `EMAIL`), and a Web Demo Named Entities tab; removed the legacy `PerceptronNer`.
+- Audited and fixed phonetic attributes, pronunciations, `LocaleEn` markers, and typos across core Turkish dictionaries (`master-dictionary`, `proper`, `person-names`, `abbreviations`, `proper-from-corpus`, and geo dictionaries).
+- Fixed morphotactics, stem transition, numeral, pronoun/copula, apostrophe/diacritic, surface formatting, and CoNLL-U `UdFeatureMapper` edge cases in `zemberek-morphology`, and added `TurkishMorphology.Builder.useDefaultLexicon()`.
+- Added `parseWithDiagnostics` (arc/label confidences and margins), joint arc-relation scoring before MST decoding, and distillation/salvage training utilities in `zemberek-dependency` and `zemberek-training`.
+- Added `CompactMphf` minimal perfect hashing and optimized primitive hash maps, bit vectors, and `LossyIntLookup` across `core`, `morphology`, `normalization`, and `dependency`.
+
 ## 0.21.0
 
 (November 29th 2026)
