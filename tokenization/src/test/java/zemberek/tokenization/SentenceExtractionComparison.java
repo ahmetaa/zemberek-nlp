@@ -2,18 +2,11 @@ package zemberek.tokenization;
 
 import com.google.common.base.Joiner;
 import com.google.common.base.Stopwatch;
-import java.io.BufferedOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,16 +14,6 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import opennlp.tools.cmdline.dictionary.DictionaryBuilderTool;
-import opennlp.tools.dictionary.Dictionary;
-import opennlp.tools.sentdetect.SentenceDetectorFactory;
-import opennlp.tools.sentdetect.SentenceDetectorME;
-import opennlp.tools.sentdetect.SentenceModel;
-import opennlp.tools.sentdetect.SentenceSample;
-import opennlp.tools.sentdetect.SentenceSampleStream;
-import opennlp.tools.util.ObjectStream;
-import opennlp.tools.util.PlainTextByLineStream;
-import opennlp.tools.util.TrainingParameters;
 import zemberek.core.logging.Log;
 import zemberek.core.text.Regexps;
 import zemberek.core.text.TextIO;
@@ -50,16 +33,6 @@ public class SentenceExtractionComparison {
     Log.info(" \n---------------- Zemberek ------------------\n");
 
     evaluate(testSentences, new TurkishSentenceExtractorAdapter());
-
-    Log.info(" \n---------------- OpenNlp ------------------\n");
-/*
-    Path openNlpModel = Paths.get("/home/ahmetaa/data/nlp/tr-sent.bin");
-    if (!openNlpModel.toFile().exists()) {
-      trainOpenNlp();
-    }
-    SentenceExtractor openNlpAdapter = new OpenNlpAdapter(openNlpModel);
-    evaluate(testSentences, openNlpAdapter);
-*/
   }
 
   static void trainZemberekSentenceExtractor() throws IOException {
@@ -179,38 +152,6 @@ public class SentenceExtractionComparison {
     Files.write(Paths.get("/media/depo/data/aaa/nlp/sentences/candidate"), foo);
   }
 
-  public static void trainOpenNlp() throws IOException {
-    Charset charset = Charset.forName("UTF-8");
-    ObjectStream<String> lineStream =
-        new PlainTextByLineStream(() -> new FileInputStream(
-            Paths.get("tokenization/src/test/resources/tokenization/Sentence-Boundary-Train.txt").toFile()),
-            charset);
-    ObjectStream<SentenceSample> sampleStream = new SentenceSampleStream(lineStream);
-
-    File abbrvFile = new File("/media/depo/data/aaa/nlp/abbreviations");
-    File abbrvOut = new File("/media/depo/data/aaa/nlp/abbreviations.dict");
-
-    SentenceModel model;
-    new DictionaryBuilderTool().run(
-        new String[]{
-            "-inputFile",
-            abbrvFile.getAbsolutePath(),
-            "-outputFile",
-            abbrvOut.getAbsolutePath(),
-            "-encoding",
-            "utf-8"});
-    opennlp.tools.dictionary.Dictionary dictionary = new Dictionary(new FileInputStream(abbrvOut));
-    SentenceDetectorFactory factory =
-        new SentenceDetectorFactory("tr", true, dictionary, ".?!".toCharArray());
-
-    model = SentenceDetectorME
-        .train("tr", sampleStream, factory, TrainingParameters.defaultParams());
-
-    OutputStream modelOut = new BufferedOutputStream(
-        new FileOutputStream(new File("/media/depo/data/aaa/nlp/sentence.bin")));
-    model.serialize(modelOut);
-  }
-
   interface SentenceExtractor {
 
     List<String> extract(String paragraph);
@@ -232,30 +173,5 @@ public class SentenceExtractionComparison {
       return sentenceDetector.fromParagraphs(paragraphs);
     }
   }
-
-  static class OpenNlpAdapter implements SentenceExtractor {
-
-    SentenceDetectorME sentenceDetector;
-
-    OpenNlpAdapter(Path modelPath) throws IOException {
-      SentenceModel model = new SentenceModel(modelPath.toFile());
-      this.sentenceDetector = new SentenceDetectorME(model);
-    }
-
-    @Override
-    public List<String> extract(String paragraph) {
-      return Arrays.asList(sentenceDetector.sentDetect(paragraph));
-    }
-
-    @Override
-    public List<String> extract(List<String> paragraphs) {
-      List<String> result = new ArrayList<>();
-      for (String paragraph : paragraphs) {
-        result.addAll(extract(paragraph));
-      }
-      return result;
-    }
-  }
-
 
 }
