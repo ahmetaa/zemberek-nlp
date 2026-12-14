@@ -1,6 +1,5 @@
 package zemberek.corpus;
 
-import com.google.common.hash.Hashing;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -159,7 +158,7 @@ public class WebCorpus {
     Set<Long> hashes = new HashSet<>(100000);
     for (WebDocument page : pages) {
       for (String line : page.lines) {
-        hashes.add(Hashing.murmur3_128().hashUnencodedChars(line).asLong());
+        hashes.add(WebDocument.hash64(line));
       }
     }
     return hashes.size();

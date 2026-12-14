@@ -1,10 +1,10 @@
 package zemberek.langid.train;
 
-import com.google.common.base.Charsets;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,7 +15,8 @@ import zemberek.langid.model.MapBasedCharNgramLanguageModel;
 
 public class ModelGenerator {
 
-  Set<String> ignoreWords = Sets.newHashSet("://", "wikipedia", ".jpg", "image:", "file:", ".png");
+  Set<String> ignoreWords = new HashSet<>(
+      Arrays.asList("://", "wikipedia", ".jpg", "image:", "file:", ".png"));
 
   public MapBasedCharNgramLanguageModel generateModel(ModelTrainData modelData) throws IOException {
     System.out
@@ -36,7 +37,7 @@ public class ModelGenerator {
     for (File file : modelTrainData.modelFiles) {
       System.out.println("Processing file:" + file);
       int ignoredCount = 0;
-      Set<String> lines = new HashSet<>(com.google.common.io.Files.readLines(file, Charsets.UTF_8));
+      Set<String> lines = new HashSet<>(Files.readAllLines(file.toPath(), StandardCharsets.UTF_8));
       for (String line : lines) {
         line = line.toLowerCase();
         boolean ignore = false;
@@ -92,7 +93,7 @@ public class ModelGenerator {
     }
 
     public ModelTrainData(int order, String modelId, File... modelFiles) {
-      this(order, modelId, Lists.newArrayList(modelFiles));
+      this(order, modelId, Arrays.asList(modelFiles));
     }
 
     public void setCutOffs(int[] cutOffs) {

@@ -1,6 +1,5 @@
 package zemberek.classification;
 
-import com.google.common.base.Preconditions;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -21,8 +20,9 @@ public class FastTextClassifier {
   }
 
   public static FastTextClassifier load(Path modelPath) throws IOException {
-    Preconditions.checkArgument(modelPath.toFile().exists(),
-        "%s does not exist.", modelPath);
+    if (!modelPath.toFile().exists()) {
+      throw new IllegalArgumentException(modelPath + " does not exist.");
+    }
     FastText fastText = FastText.load(modelPath);
     return new FastTextClassifier(fastText);
   }

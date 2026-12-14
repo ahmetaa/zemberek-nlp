@@ -20,7 +20,7 @@
 
 package zemberek.core.io;
 
-import static com.google.common.base.Preconditions.checkNotNull;
+import static java.util.Objects.requireNonNull;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -76,7 +76,7 @@ public class IOs {
    */
   public static String readAsString(BufferedReader reader) throws IOException {
     try {
-      checkNotNull(reader, "reader cannot be null");
+      requireNonNull(reader, "reader cannot be null");
       StringBuilder sb = new StringBuilder();
       String s;
       while ((s = reader.readLine()) != null) {
@@ -102,7 +102,7 @@ public class IOs {
   public static List<String> readAsStringList(BufferedReader reader)
       throws IOException {
     try {
-      checkNotNull(reader, "reader cannot be null");
+      requireNonNull(reader, "reader cannot be null");
       String s;
       List<String> res = new ArrayList<>();
       while ((s = reader.readLine()) != null) {
@@ -130,7 +130,7 @@ public class IOs {
       Filter... filters)
       throws IOException {
     try {
-      checkNotNull(reader, "reader cannot be null");
+      requireNonNull(reader, "reader cannot be null");
       String s;
       List<String> res = new ArrayList<>();
       while ((s = reader.readLine()) != null) {
@@ -195,7 +195,7 @@ public class IOs {
    * given charset is utf-8 and an IO error occurs during utf-8 BOM detection operation.
    */
   public static BufferedReader getReader(InputStream is, String charset) throws IOException {
-    checkNotNull(is, "input stream cannot be null");
+    requireNonNull(is, "input stream cannot be null");
     if (!Strings.hasText(charset)) {
       return getReader(is);
     }
@@ -316,8 +316,8 @@ public class IOs {
   static long copy(InputStream is, OutputStream os, boolean keepOutputOpen) throws IOException {
     long total = 0;
     try {
-      checkNotNull(is, "Input stream cannot be null.");
-      checkNotNull(os, "Output stream cannot be null.");
+      requireNonNull(is, "Input stream cannot be null.");
+      requireNonNull(os, "Output stream cannot be null.");
       byte[] buf = new byte[BYTE_BUFFER_SIZE];
       int i;
       while ((i = is.read(buf)) != -1) {
@@ -347,8 +347,8 @@ public class IOs {
    */
   public static boolean contentEquals(InputStream is1, InputStream is2) throws IOException {
     try {
-      checkNotNull(is1, "Input stream 1 cannot be null.");
-      checkNotNull(is2, "Input stream 2 cannot be null.");
+      requireNonNull(is1, "Input stream 1 cannot be null.");
+      requireNonNull(is2, "Input stream 2 cannot be null.");
       if (!(is1 instanceof BufferedInputStream)) {
         is1 = new BufferedInputStream(is1, CHAR_BUFFER_SIZE);
       }
@@ -381,7 +381,7 @@ public class IOs {
    */
   public static byte[] calculateMD5(InputStream is) throws IOException {
     try {
-      checkNotNull(is, "input stream cannot be null.");
+      requireNonNull(is, "input stream cannot be null.");
       MessageDigest digest;
       digest = MessageDigest.getInstance("MD5");
 
@@ -415,7 +415,7 @@ public class IOs {
    * @throws NullPointerException if input stream is null
    */
   static InputStream forceUTF8(InputStream is) throws IOException {
-    checkNotNull(is, "input stream cannot be null.");
+    requireNonNull(is, "input stream cannot be null.");
     PushbackInputStream pis = new PushbackInputStream(is, bomBytes.length);
     byte[] bomRead = new byte[bomBytes.length];
     if (pis.read(bomRead, 0, bomBytes.length) == -1) {
@@ -436,7 +436,7 @@ public class IOs {
    */
   static boolean containsUTF8Bom(InputStream is) throws IOException {
     try {
-      checkNotNull(is, "input stream cannot be null.");
+      requireNonNull(is, "input stream cannot be null.");
       byte[] bomRead = new byte[bomBytes.length];
       return is.read(bomRead, 0, bomBytes.length) != -1 && Arrays.equals(bomRead, bomBytes);
     } finally {
@@ -457,7 +457,7 @@ public class IOs {
   public static byte[] readAsByteArray(InputStream is) throws IOException {
     ByteArrayOutputStream baos = new ByteArrayOutputStream();
     try {
-      checkNotNull(is, "input stream cannot be null.");
+      requireNonNull(is, "input stream cannot be null.");
       int b;
       byte[] buffer = new byte[BYTE_BUFFER_SIZE];
       while ((b = is.read(buffer, 0, buffer.length)) != -1) {

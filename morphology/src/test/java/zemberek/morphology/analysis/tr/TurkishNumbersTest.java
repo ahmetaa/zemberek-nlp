@@ -1,6 +1,6 @@
 package zemberek.morphology.analysis.tr;
 
-import com.google.common.collect.Lists;
+import java.util.List;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -52,21 +52,21 @@ public class TurkishNumbersTest {
 
   @Test
   public void separateNumbersTest() {
-    Assert.assertEquals(Lists.newArrayList("H", "12", "A", "5"),
+    Assert.assertEquals(List.of("H", "12", "A", "5"),
         TurkishNumbers.separateNumbers("H12A5"));
-    Assert.assertEquals(Lists.newArrayList("F", "16", "'ya"),
+    Assert.assertEquals(List.of("F", "16", "'ya"),
         TurkishNumbers.separateNumbers("F16'ya"));
-    Assert.assertEquals(Lists.newArrayList("a", "12", "b"),
+    Assert.assertEquals(List.of("a", "12", "b"),
         TurkishNumbers.separateNumbers("  a 12 b "));
   }
 
   @Test
   public void separateConnectedNumbersTest() {
-    Assert.assertEquals(Lists.newArrayList("on"),
+    Assert.assertEquals(List.of("on"),
         TurkishNumbers.seperateConnectedNumbers("on"));
-    Assert.assertEquals(Lists.newArrayList("on", "iki", "bin", "altı", "yüz"),
+    Assert.assertEquals(List.of("on", "iki", "bin", "altı", "yüz"),
         TurkishNumbers.seperateConnectedNumbers("onikibinaltıyüz"));
-    Assert.assertEquals(Lists.newArrayList("bir", "iki", "üç"),
+    Assert.assertEquals(List.of("bir", "iki", "üç"),
         TurkishNumbers.seperateConnectedNumbers("birikiüç"));
   }
 

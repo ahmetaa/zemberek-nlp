@@ -4,11 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.google.common.base.Objects;
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import org.junit.Assert;
 import org.junit.Before;
@@ -40,13 +39,13 @@ public class TrieTest {
         return false;
       }
       Item item = (Item) o;
-      return Objects.equal(surfaceForm, item.surfaceForm) &&
-          Objects.equal(payload, item.payload);
+      return Objects.equals(surfaceForm, item.surfaceForm) &&
+          Objects.equals(payload, item.payload);
     }
 
     @Override
     public int hashCode() {
-      return Objects.hashCode(surfaceForm, payload);
+      return Objects.hash(surfaceForm, payload);
     }
 
     @Override
@@ -67,7 +66,7 @@ public class TrieTest {
   }
 
   private List<Item> createitems(String... stems) {
-    List<Item> items = Lists.newArrayList();
+    List<Item> items = new ArrayList<>();
     for (String s : stems) {
       Item Item = new Item(s, "surface form:" + s);
       items.add(Item);
@@ -218,7 +217,7 @@ public class TrieTest {
   }
 
   private List<String> generateRandomWords(int number) {
-    List<String> randomWords = Lists.newArrayList();
+    List<String> randomWords = new ArrayList<>();
     String letters = alphabet.getLowercaseLetters();
     for (int i = 0; i < number; i++) {
       int len = r.nextInt(20) + 1;

@@ -1,7 +1,5 @@
 package zemberek.tokenization;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Stopwatch;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -31,6 +29,7 @@ import opennlp.tools.sentdetect.SentenceSampleStream;
 import opennlp.tools.util.ObjectStream;
 import opennlp.tools.util.PlainTextByLineStream;
 import opennlp.tools.util.TrainingParameters;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.core.text.Regexps;
 import zemberek.core.text.TextIO;
@@ -86,7 +85,7 @@ public class SentenceExtractionComparison {
         .stream()
         .map(s -> s.replaceAll("\\s+", " ").trim())
         .collect(Collectors.toList());
-    String joinedSentence = Joiner.on(" ").join(referenceSentences);
+    String joinedSentence = String.join(" ", referenceSentences);
 
     // Extract sentences.
     Stopwatch sw = Stopwatch.createStarted();

@@ -1,10 +1,12 @@
 package zemberek.morphology.old_ambiguity;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
-import com.google.common.io.LineProcessor;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -21,7 +23,7 @@ public abstract class AbstractDisambiguator {
   public static final String BEGIN_SENTENCE = "</s> </s>";
 
   static Pattern WHITE_SPACE = Pattern.compile("\\s");
-  static Set<String> ignoreLines = Sets.newHashSet(
+  static Set<String> ignoreLines = Set.of(
       "<DOC>", "</DOC>", "<TITLE>", "</TITLE>", "<S>", "<doc>", "</doc>", "<title>", "</title>",
       "<s>");
   static String END_SENTENCE_TAG = "</S>";
@@ -32,11 +34,15 @@ public abstract class AbstractDisambiguator {
     public static WordData SENTENCE_BEGIN = new WordData(BEGIN_SENTENCE);
     public String word;
     public String correctParse;
-    public List<String> ambiguousAnalyses = Lists.newArrayList();
+    public List<String> ambiguousAnalyses = new ArrayList<>();
 
     WordData(String line) {
       int i = 0;
-      for (String s : Splitter.on(WHITE_SPACE).omitEmptyStrings().trimResults().split(line)) {
+      for (String s : WHITE_SPACE.split(line)) {
+        s = s.trim();
+        if (s.isEmpty()) {
+          continue;
+        }
         if (i == 0) {
           this.word = s;
         } else {
@@ -62,8 +68,8 @@ public abstract class AbstractDisambiguator {
   public static class SentenceData {
 
     public List<WordData> allWordAnalyses;
-    public LinkedList<String> correctParse = Lists.newLinkedList();
-    public LinkedList<List<String>> allParse = Lists.newLinkedList();
+    public LinkedList<String> correctParse = new LinkedList<>();
+    public LinkedList<List<String>> allParse = new LinkedList<>();
 
     SentenceData(List<WordData> allWordAnalyses) {
       this.allWordAnalyses = allWordAnalyses;
@@ -114,12 +120,24 @@ public abstract class AbstractDisambiguator {
    * Loads ambiguous sentences from a file.
    * File is CWB formatted.
    */
-  public static class DataSetLoader implements LineProcessor<DataSet> {
+  public static class DataSetLoader {
 
-    public List<SentenceData> sentences = Lists.newArrayList();
-    public List<WordData> currentWords = Lists.newArrayList();
+    public List<SentenceData> sentences = new ArrayList<>();
+    public List<WordData> currentWords = new ArrayList<>();
 
-    @Override
+    public static DataSet load(Path path) throws IOException {
+      DataSetLoader loader = new DataSetLoader();
+      try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+        String line;
+        while ((line = reader.readLine()) != null) {
+          if (!loader.processLine(line)) {
+            break;
+          }
+        }
+      }
+      return loader.getResult();
+    }
+
     public boolean processLine(String s) {
       s = s.trim();
       String first = Strings.subStringUntilFirst(s, " ");
@@ -128,14 +146,13 @@ public abstract class AbstractDisambiguator {
       }
       if (first.equalsIgnoreCase(END_SENTENCE_TAG)) {
         sentences.add(new SentenceData(currentWords));
-        currentWords = Lists.newArrayList();
+        currentWords = new ArrayList<>();
       } else {
         currentWords.add(new WordData(s));
       }
       return true;
     }
 
-    @Override
     public DataSet getResult() {
       return new DataSet(sentences);
     }
@@ -152,19 +169,22 @@ public abstract class AbstractDisambiguator {
 
       if (!parseString.contains("+")) {
         root = parseString;
-        igs = Lists.newArrayList();
+        igs = new ArrayList<>();
         allIgs = "";
       } else {
         if (parseString.startsWith("+")) {
           root = "+";
-          igs = Lists.newArrayList("+Punc");
+          igs = new ArrayList<>(List.of("+Punc"));
           allIgs = "+Punc";
 
         } else {
           root = Strings.subStringUntilFirst(parseString, "+");
           String rest = "+" + Strings.subStringAfterFirst(parseString, "+");
           String igsStr = rest.replaceAll("\\^DB", " ");
-          igs = Splitter.on(" ").omitEmptyStrings().trimResults().splitToList(igsStr);
+          igs = Arrays.stream(igsStr.split(" "))
+              .map(String::trim)
+              .filter(s -> !s.isEmpty())
+              .toList();
           allIgs = rest.replaceAll("\\^DB", " ");
         }
       }

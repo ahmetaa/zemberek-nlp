@@ -1,6 +1,5 @@
 package zemberek.lm;
 
-import com.google.common.base.Joiner;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashSet;
@@ -69,7 +68,7 @@ public class FakeLm {
   public void validate(FakeGram[] grams) {
     Set<String> set = new HashSet<>(grams.length);
     for (FakeGram gram : grams) {
-      String s = Joiner.on(" ").join(gram.vals);
+      String s = String.join(" ", gram.vals);
       if (set.contains(s)) {
         throw new IllegalStateException("Duplicated item:" + s);
       }
@@ -100,9 +99,9 @@ public class FakeLm {
       for (FakeGram prob : probs) {
         if (o < order) {
           sw.writeLine(String
-              .format(Locale.ENGLISH,"%.4f %s %.4f", prob.prob, Joiner.on(" ").join(prob.vals), prob.backoff));
+              .format(Locale.ENGLISH,"%.4f %s %.4f", prob.prob, String.join(" ", prob.vals), prob.backoff));
         } else {
-          sw.writeLine(String.format(Locale.ENGLISH, "%.4f %s", prob.prob, Joiner.on(" ").join(prob.vals)));
+          sw.writeLine(String.format(Locale.ENGLISH, "%.4f %s", prob.prob, String.join(" ", prob.vals)));
         }
       }
     }

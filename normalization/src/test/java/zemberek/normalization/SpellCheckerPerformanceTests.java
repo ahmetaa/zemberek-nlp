@@ -1,7 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.logging.Log;
 import zemberek.morphology.TurkishMorphology;
@@ -27,7 +26,8 @@ public class SpellCheckerPerformanceTests {
     TurkishSentenceExtractor extractor = TurkishSentenceExtractor.DEFAULT;
     TurkishTokenizer tokenizer = TurkishTokenizer.DEFAULT;
 
-    Path path = new File(Resources.getResource("spell-checker-test.txt").getFile()).toPath();
+    Path path = new File(SpellCheckerPerformanceTests.class.getClassLoader()
+        .getResource("spell-checker-test.txt").getFile()).toPath();
     List<String> lines = Files.readAllLines(path);
     List<String> sentences = extractor.fromParagraphs(lines);
 

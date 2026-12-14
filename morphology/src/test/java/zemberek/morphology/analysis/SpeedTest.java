@@ -1,6 +1,5 @@
 package zemberek.morphology.analysis;
 
-import com.google.common.base.Stopwatch;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.logging.Log;
 import zemberek.core.turkish.Turkish;

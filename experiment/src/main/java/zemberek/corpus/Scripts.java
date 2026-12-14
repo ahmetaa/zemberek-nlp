@@ -1,6 +1,5 @@
 package zemberek.corpus;
 
-import com.google.common.collect.Lists;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -35,12 +34,12 @@ public class Scripts {
 */
 
     Path corporaRoot = Paths.get("/home/ahmetaa/data/zemberek/data/corpora");
-    List<Path> roots = Lists.newArrayList(
+    List<Path> roots = new ArrayList<>(List.of(
         corporaRoot.resolve("www.aljazeera.com.tr"),
         corporaRoot.resolve("open-subtitles"),
         corporaRoot.resolve("wowturkey.com"),
         corporaRoot.resolve("www.cnnturk.com"),
-        corporaRoot.resolve("www.haberturk.com"));
+        corporaRoot.resolve("www.haberturk.com")));
     Path out = corporaRoot.resolve("sentences.txt");
     //saveSentences(roots, out);
     //Path p = Paths.get("/media/aaa/Data/corpora/final/wowturkey.com");

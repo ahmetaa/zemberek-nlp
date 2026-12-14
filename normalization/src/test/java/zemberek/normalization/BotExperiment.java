@@ -1,6 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.base.Stopwatch;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.core.text.TextIO;
 import zemberek.morphology.TurkishMorphology;

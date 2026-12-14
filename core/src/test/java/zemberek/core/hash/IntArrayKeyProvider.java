@@ -1,7 +1,5 @@
 package zemberek.core.hash;
 
-import com.google.common.primitives.Ints;
-
 public class IntArrayKeyProvider implements IntHashKeyProvider, HashKeyProvider {
 
   final int[][] arr;
@@ -19,10 +17,10 @@ public class IntArrayKeyProvider implements IntHashKeyProvider, HashKeyProvider 
     byte[] bytes = new byte[k.length * 4];
     int j = 0;
     for (int r : k) {
-      byte[] bytez = Ints.toByteArray(r);
-      for (byte b : bytez) {
-        bytes[j++] = b;
-      }
+      bytes[j++] = (byte) (r >> 24);
+      bytes[j++] = (byte) (r >> 16);
+      bytes[j++] = (byte) (r >> 8);
+      bytes[j++] = (byte) r;
     }
     return bytes;  //To change body of implemented methods use File | Settings | File Templates.
   }

@@ -21,8 +21,8 @@
 package zemberek.core.io;
 
 
-import com.google.common.base.Preconditions;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 class StringFilters {
@@ -102,7 +102,7 @@ class StringFilters {
     String token;
 
     private PrefixFilter(String token) {
-      Preconditions.checkNotNull(token, "Cannot initialize Filter with null string.");
+      Objects.requireNonNull(token, "Cannot initialize Filter with null string.");
       this.token = token;
     }
 
@@ -116,8 +116,10 @@ class StringFilters {
     final Pattern pattern;
 
     public RegexpFilter(String regExp, boolean ignoreCase) {
-      Preconditions.checkNotNull(regExp, "regexp String cannot be null.");
-      Preconditions.checkArgument(!Strings.isNullOrEmpty(regExp), "regexp String cannot be empty");
+      Objects.requireNonNull(regExp, "regexp String cannot be null.");
+      if (Strings.isNullOrEmpty(regExp)) {
+        throw new IllegalArgumentException("regexp String cannot be empty");
+      }
       if (ignoreCase) {
         this.pattern = Pattern.compile(regExp, Pattern.CASE_INSENSITIVE);
       } else {

@@ -1,6 +1,5 @@
 package zemberek.core.io;
 
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,7 +35,11 @@ public class KeyValueReader {
   }
 
   public Map<String, String> loadFromResource(String resource) throws IOException {
-    try (InputStream is = Resources.getResource(resource).openStream()) {
+    InputStream stream = IOs.getClassPathResourceAsStream(resource);
+    if (stream == null) {
+      throw new IllegalArgumentException("resource " + resource + " not found.");
+    }
+    try (InputStream is = stream) {
       return loadFromStream(is);
     }
   }

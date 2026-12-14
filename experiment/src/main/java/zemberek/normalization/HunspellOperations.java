@@ -1,12 +1,12 @@
 package zemberek.normalization;
 
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -53,7 +53,10 @@ public class HunspellOperations {
       if (s.startsWith("#")) {
         continue;
       }
-      List<String> strings = Splitter.on(" ").trimResults().omitEmptyStrings().splitToList(s);
+      List<String> strings = Arrays.stream(s.split(" "))
+          .map(String::trim)
+          .filter(str -> !str.isEmpty())
+          .toList();
       String root = strings.get(1);
       List<String> endingTokens = strings.subList(2, strings.size()).stream()
           .filter(k -> !k.equals("+")).collect(Collectors.toList());
@@ -97,7 +100,7 @@ public class HunspellOperations {
           continue;
         }
         String surfaces = AnalysisFormatters.SURFACE_SEQUENCE.format(s);
-        List<String> tokens = Splitter.on(" ").splitToList(surfaces);
+        List<String> tokens = Arrays.asList(surfaces.split(" ", -1));
 
         String stem = tokens.get(0);
 

@@ -1,7 +1,5 @@
 package zemberek.scratchpad;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Sets;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -9,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,8 +23,7 @@ import zemberek.morphology.lexicon.RootLexicon;
  */
 public class ExtractTurkishCityDistrictNames {
 
-  static Set<String> avoid = Sets
-      .newHashSet("MAH.", "OSB", "OSB.", "MEZRASI", "KÖYÜ", "MERKEZKÖYLER");
+  static Set<String> avoid = Set.of("MAH.", "OSB", "OSB.", "MEZRASI", "KÖYÜ", "MERKEZKÖYLER");
 
   public static void extractSingleWords(Path input, Path output) throws IOException {
     LinkedHashSet<String> provinces = new LinkedHashSet<>();
@@ -40,7 +38,10 @@ public class ExtractTurkishCityDistrictNames {
         i++;
         continue;
       }
-      List<String> tokens = Splitter.on('\t').trimResults().omitEmptyStrings().splitToList(line);
+      List<String> tokens = Arrays.stream(line.split("\t"))
+          .map(String::trim)
+          .filter(s -> !s.isEmpty())
+          .toList();
       if (tokens.size() != 5) {
         System.out.println("Unexpected data in " + line);
         continue;
@@ -81,7 +82,10 @@ public class ExtractTurkishCityDistrictNames {
   public static List<String> clean(String in) {
     in = in.replaceAll("[-()]", " ").replaceAll("^\\.|[/\\\\]", "").trim();
     in = in.replaceAll("OSB ", " OSB ");
-    List<String> words = Splitter.on(' ').trimResults().omitEmptyStrings().splitToList(in);
+    List<String> words = Arrays.stream(in.split(" "))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .toList();
     List<String> result = new ArrayList<>();
     for (final String word : words) {
       if (avoid.stream().anyMatch(s -> s.contains(word))) {

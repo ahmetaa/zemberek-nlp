@@ -1,7 +1,5 @@
 package zemberek.langid.model;
 
-import com.google.common.collect.Maps;
-import com.google.common.io.Closeables;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -12,6 +10,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.Map;
 
 public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implements Serializable,
@@ -54,15 +53,13 @@ public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implement
   }
 
   public static MapBasedCharNgramLanguageModel loadCustom(InputStream f) throws IOException {
-    DataInputStream dis = null;
-    try {
-      dis = new DataInputStream(new BufferedInputStream(f));
+    try (DataInputStream dis = new DataInputStream(new BufferedInputStream(f))) {
       int order = dis.readInt();
       String modelId = dis.readUTF();
       GramLogProbData[] logProbs = new GramLogProbData[order + 1];
       for (int j = 1; j <= order; j++) {
         int size = dis.readInt();
-        Map<String, Double> probs = Maps.newHashMap();
+        Map<String, Double> probs = new HashMap<>();
         for (int i = 0; i < size; i++) {
           String key = dis.readUTF();
           probs.put(key, (double) dis.readFloat());
@@ -71,8 +68,6 @@ public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implement
 
       }
       return new MapBasedCharNgramLanguageModel(order, modelId, logProbs);
-    } finally {
-      Closeables.close(dis, true);
     }
   }
 
@@ -127,9 +122,8 @@ public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implement
   }
 
   public void saveCustom(File f) throws IOException {
-    DataOutputStream dos = null;
-    try {
-      dos = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(f)));
+    try (DataOutputStream dos = new DataOutputStream(
+        new BufferedOutputStream(new FileOutputStream(f)))) {
       dos.writeInt(order);
       dos.writeUTF(id);
       for (int i = 1; i < gramLogProbs.length; i++) {
@@ -140,8 +134,6 @@ public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implement
           dos.writeFloat(probs.get(key).floatValue());
         }
       }
-    } finally {
-      Closeables.close(dos, true);
     }
   }
 
@@ -154,7 +146,7 @@ public class MapBasedCharNgramLanguageModel extends BaseCharNgramModel implement
 
   static class GramLogProbData implements Serializable {
 
-    Map<String, Double> values = Maps.newHashMap();
+    Map<String, Double> values = new HashMap<>();
 
     GramLogProbData() {
     }

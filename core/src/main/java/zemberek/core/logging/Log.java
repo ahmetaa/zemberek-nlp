@@ -1,7 +1,5 @@
 package zemberek.core.logging;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -9,6 +7,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.IllegalFormatException;
@@ -457,7 +456,8 @@ public final class Log {
               sb.append("Log Format Error: ")
                   .append(record.getMessage())
                   .append(" With Parameters: ")
-                  .append(Joiner.on(",").join(parameters));
+                  .append(Arrays.stream(parameters).map(String::valueOf)
+                      .collect(Collectors.joining(",")));
             }
           }
           sb.append("| ")
@@ -471,13 +471,13 @@ public final class Log {
               .append("#");
           sb.append(record.getSourceMethodName());
           sb.append("\n");
-          for (String s : Splitter.on("\n").split(record.getMessage())) {
+          for (String s : record.getMessage().split("\n", -1)) {
             sb.append("    ").append(s).append("\n");
           }
         }
         if (throwStr.length() > 0) {
           sb.append("\n");
-          for (String s : Splitter.on("\n").split(throwStr)) {
+          for (String s : throwStr.split("\n", -1)) {
             sb.append(s).append("\n");
           }
         }

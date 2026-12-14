@@ -1,6 +1,5 @@
 package zemberek.morphology.generator;
 
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -171,7 +170,7 @@ public class WordGenerator {
     // new Paths are generated with matching transitions.
     while (currentPaths.size() > 0) {
 
-      List<GenerationPath> allNewPaths = Lists.newArrayList();
+      List<GenerationPath> allNewPaths = new ArrayList<>();
 
       for (GenerationPath path : currentPaths) {
 
@@ -228,9 +227,9 @@ public class WordGenerator {
       // if there are no morphemes and this transitions surface is not empty, no need to check.
       if (gPath.morphemes.isEmpty() && suffixTransition.hasSurfaceForm()) {
         if (debugMode) {
-          debugData.rejectedTransitions.put(
-              gPath.path,
-              new RejectedTransition(suffixTransition, "Empty surface expected."));
+          debugData.rejectedTransitions
+              .computeIfAbsent(gPath.path, k -> new ArrayList<>())
+              .add(new RejectedTransition(suffixTransition, "Empty surface expected."));
         }
         continue;
       }
@@ -239,9 +238,9 @@ public class WordGenerator {
       // if transition surface is empty, here will pass.
       if (!gPath.matches(suffixTransition)) {
         if (debugMode) {
-          debugData.rejectedTransitions.put(
-              gPath.path,
-              new RejectedTransition(suffixTransition,
+          debugData.rejectedTransitions
+              .computeIfAbsent(gPath.path, k -> new ArrayList<>())
+              .add(new RejectedTransition(suffixTransition,
                   "Morpheme mismatch." + suffixTransition.to.morpheme));
         }
         continue;
@@ -257,9 +256,9 @@ public class WordGenerator {
           failed = condition.accept(gPath.path) ? null : condition;
         }
         if (failed != null) {
-          debugData.rejectedTransitions.put(
-              gPath.path,
-              new RejectedTransition(suffixTransition, "Condition → " + failed.toString()));
+          debugData.rejectedTransitions
+              .computeIfAbsent(gPath.path, k -> new ArrayList<>())
+              .add(new RejectedTransition(suffixTransition, "Condition → " + failed.toString()));
         }
       }
 

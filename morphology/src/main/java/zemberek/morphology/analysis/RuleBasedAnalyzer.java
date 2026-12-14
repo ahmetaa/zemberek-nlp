@@ -296,9 +296,9 @@ public class RuleBasedAnalyzer {
       // if tail is empty and this transitions surface is not empty, no need to check.
       if (tailLen == 0) {
         if (debugMode) {
-          debugData.rejectedTransitions.put(
-              path,
-              new RejectedTransition(suffixTransition, "Empty surface expected."));
+          debugData.rejectedTransitions
+              .computeIfAbsent(path, k -> new ArrayList<>())
+              .add(new RejectedTransition(suffixTransition, "Empty surface expected."));
         }
         continue;
       }
@@ -318,9 +318,9 @@ public class RuleBasedAnalyzer {
                   && (surfLen == 1 || word.startsWith(surface, tailIdx))));
       if (!tailStartsWith) {
         if (debugMode) {
-          debugData.rejectedTransitions.put(
-              path,
-              new RejectedTransition(suffixTransition, "Surface Mismatch:" + surface));
+          debugData.rejectedTransitions
+              .computeIfAbsent(path, k -> new ArrayList<>())
+              .add(new RejectedTransition(suffixTransition, "Surface Mismatch:" + surface));
         }
         continue;
       }
@@ -371,9 +371,9 @@ public class RuleBasedAnalyzer {
         ? ((CombinedCondition) condition).getFailingCondition(path)
         : (condition.accept(path) ? null : condition);
     if (failed != null) {
-      debugData.rejectedTransitions.put(
-          path,
-          new RejectedTransition(suffixTransition, "Condition → " + failed.toString()));
+      debugData.rejectedTransitions
+          .computeIfAbsent(path, k -> new ArrayList<>())
+          .add(new RejectedTransition(suffixTransition, "Condition → " + failed.toString()));
       return false;
     }
     return true;

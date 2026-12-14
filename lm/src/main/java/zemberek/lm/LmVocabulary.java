@@ -1,6 +1,5 @@
 package zemberek.lm;
 
-import com.google.common.collect.Lists;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -13,6 +12,7 @@ import java.io.RandomAccessFile;
 import java.nio.file.Path;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,8 +47,7 @@ public class LmVocabulary {
    * @param vocabulary word array.
    */
   public LmVocabulary(String... vocabulary) {
-    Lists.newArrayList(vocabulary);
-    generateMap(Lists.newArrayList(vocabulary));
+    generateMap(Arrays.asList(vocabulary));
   }
 
   /**
@@ -559,7 +558,7 @@ public class LmVocabulary {
   public static class Builder {
 
     private Map<String, Integer> map = new HashMap<>();
-    private List<String> tokens = Lists.newArrayList();
+    private List<String> tokens = new ArrayList<>();
 
     public int add(String word) {
       int index = indexOf(word);

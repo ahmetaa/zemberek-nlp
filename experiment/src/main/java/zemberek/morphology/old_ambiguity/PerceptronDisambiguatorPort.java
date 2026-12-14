@@ -2,22 +2,21 @@ package zemberek.morphology.old_ambiguity;
 
 import static java.lang.String.format;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.FloatValueMap;
 import zemberek.core.collections.IntValueMap;
 import zemberek.core.dynamic.ActiveList;
@@ -77,8 +76,7 @@ class PerceptronDisambiguatorPort extends AbstractDisambiguator {
       FeatureExtractor extractor = new FeatureExtractor(true);
       Decoder decoder = new Decoder(weights, extractor);
 
-      DataSet trainingSet = com.google.common.io.Files
-          .asCharSource(trainFile.toFile(), Charsets.UTF_8).readLines(new DataSetLoader());
+      DataSet trainingSet = DataSetLoader.load(trainFile);
       int numExamples = 0;
       for (int i = 0; i < 4; i++) {
         Log.info("Iteration:" + i);
@@ -125,7 +123,7 @@ class PerceptronDisambiguatorPort extends AbstractDisambiguator {
         IntValueMap<String> correctFeatures,
         IntValueMap<String> bestFeatures,
         int numExamples) {
-      Set<String> keySet = Sets.newHashSet();
+      Set<String> keySet = new HashSet<>();
       keySet.addAll(correctFeatures.getKeyList());
       keySet.addAll(bestFeatures.getKeyList());
 
@@ -175,7 +173,7 @@ class PerceptronDisambiguatorPort extends AbstractDisambiguator {
     }
 
     IntValueMap<String> extractFromSentence(List<String> parseSequence) {
-      List<String> seq = Lists.newArrayList("<s>", "<s>");
+      List<String> seq = new ArrayList<>(List.of("<s>", "<s>"));
       seq.addAll(parseSequence);
       seq.add("</s>");
       IntValueMap<String> featureModel = new IntValueMap<>();
@@ -268,8 +266,7 @@ class PerceptronDisambiguatorPort extends AbstractDisambiguator {
   }
 
   public void test(File testFile) throws IOException {
-    DataSet testSet = com.google.common.io.Files
-        .asCharSource(testFile, Charsets.UTF_8).readLines(new DataSetLoader());
+    DataSet testSet = DataSetLoader.load(testFile.toPath());
     int hit = 0, total = 0;
     Stopwatch sw = Stopwatch.createStarted();
     for (SentenceData sentence : testSet.sentences) {
@@ -410,7 +407,7 @@ class PerceptronDisambiguatorPort extends AbstractDisambiguator {
 
       Hypothesis best = currentList.getBest();
       float bestScore = best.score;
-      List<String> result = Lists.newArrayList();
+      List<String> result = new ArrayList<>();
 
       // backtrack. from end to begin, we add words from Hypotheses.
       while (best.previous != null) {

@@ -1,13 +1,12 @@
 package zemberek.core.collections;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Lists;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 
 public class HistogramTest {
 
@@ -36,14 +35,14 @@ public class HistogramTest {
     Histogram<String> histogram = new Histogram<>();
     histogram.add("Apple", "Pear", "Apple", "Apple", "Grape", "Pear");
     List<String> sortedByCount = histogram.getSortedList();
-    Assert.assertEquals(Lists.newArrayList("Apple", "Pear", "Grape"), sortedByCount);
+    Assert.assertEquals(List.of("Apple", "Pear", "Grape"), sortedByCount);
 
     sortedByCount = histogram.getTop(1); // top 1
-    Assert.assertEquals(Lists.newArrayList("Apple"), sortedByCount);
+    Assert.assertEquals(List.of("Apple"), sortedByCount);
     sortedByCount = histogram.getTop(2); // top 2
-    Assert.assertEquals(Lists.newArrayList("Apple", "Pear"), sortedByCount);
+    Assert.assertEquals(List.of("Apple", "Pear"), sortedByCount);
     sortedByCount = histogram.getTop(5); // top 5 should return all list
-    Assert.assertEquals(Lists.newArrayList("Apple", "Pear", "Grape"), sortedByCount);
+    Assert.assertEquals(List.of("Apple", "Pear", "Grape"), sortedByCount);
   }
 
   @Test

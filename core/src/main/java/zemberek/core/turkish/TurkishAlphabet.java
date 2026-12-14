@@ -2,7 +2,6 @@ package zemberek.core.turkish;
 
 import static zemberek.core.turkish.TurkicLetter.builder;
 
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -172,7 +171,7 @@ public class TurkishAlphabet {
   }
 
   private List<TurkicLetter> generateLetters() {
-    List<TurkicLetter> letters = Lists.newArrayList(
+    List<TurkicLetter> letters = new ArrayList<>(List.of(
         builder('a').vowel().build(),
         builder('e').vowel().frontalVowel().build(),
         builder('ı').vowel().build(),
@@ -210,7 +209,7 @@ public class TurkishAlphabet {
         builder('q').build(),
         builder('w').build(),
         builder('x').build()
-    );
+    ));
     List<TurkicLetter> capitals = new ArrayList<>();
     for (TurkicLetter letter : letters) {
       char upper = String.valueOf(letter.charValue).toUpperCase(TR).charAt(0);

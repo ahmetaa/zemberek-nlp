@@ -1,15 +1,13 @@
 package zemberek.core.text;
 
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Preconditions;
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import zemberek.core.collections.FixedBitVector;
@@ -19,10 +17,6 @@ import zemberek.core.logging.Log;
 
 //TODO: clean this class. remove unused methods.
 public class TextUtil {
-
-  public static final Splitter SPACE_SPLITTER = Splitter.on(" ").omitEmptyStrings().trimResults();
-  public static final Splitter TAB_SPLITTER = Splitter.on("\t").omitEmptyStrings().trimResults();
-  public static final Splitter COMMA_SPLITTER = Splitter.on(",").omitEmptyStrings().trimResults();
 
   public static final String HTML_START = "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">";
   public static final String META_CHARSET_UTF8 = "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>";
@@ -235,16 +229,59 @@ public class TextUtil {
     return cnt;
   }
 
+  public static List<String> splitTrimAndOmitEmpty(String input, char delimiter) {
+    Objects.requireNonNull(input, "input cannot be null.");
+    List<String> result = new ArrayList<>();
+    int start = 0;
+    int len = input.length();
+    for (int i = 0; i <= len; i++) {
+      if (i == len || input.charAt(i) == delimiter) {
+        String part = input.substring(start, i).trim();
+        if (!part.isEmpty()) {
+          result.add(part);
+        }
+        start = i + 1;
+      }
+    }
+    return result;
+  }
+
+  public static List<String> splitTrimAndOmitEmpty(String input, String delimiter) {
+    Objects.requireNonNull(input, "input cannot be null.");
+    Objects.requireNonNull(delimiter, "delimiter cannot be null.");
+    if (delimiter.isEmpty()) {
+      throw new IllegalArgumentException("delimiter cannot be empty.");
+    }
+    if (delimiter.length() == 1) {
+      return splitTrimAndOmitEmpty(input, delimiter.charAt(0));
+    }
+    List<String> result = new ArrayList<>();
+    int start = 0;
+    int idx;
+    while ((idx = input.indexOf(delimiter, start)) != -1) {
+      String part = input.substring(start, idx).trim();
+      if (!part.isEmpty()) {
+        result.add(part);
+      }
+      start = idx + delimiter.length();
+    }
+    String tail = input.substring(start).trim();
+    if (!tail.isEmpty()) {
+      result.add(tail);
+    }
+    return result;
+  }
+
   /**
    * separates from punctuations. only for Strings without spaces. abc.adf -> abc. adf
    * `minWordLength` is the minimum word length to separate. For the above example, it should be >2
    */
   public static String separatePunctuationConnectedWords(String input, int minWordLength) {
     List<String> k = new ArrayList<>();
-    for (String s : Splitter.on(" ").omitEmptyStrings().trimResults().split(input)) {
+    for (String s : splitTrimAndOmitEmpty(input, ' ')) {
       k.add(separateWords(s, minWordLength));
     }
-    return Joiner.on(" ").join(k);
+    return String.join(" ", k);
   }
 
   private static String separateWords(String s, int wordLength) {
@@ -389,12 +426,12 @@ public class TextUtil {
   }
 
   public static String getHtmlBody(String html) {
-    Preconditions.checkNotNull(html, "input cannot be null.");
+    Objects.requireNonNull(html, "input cannot be null.");
     return Regexps.firstMatch(HTML_BODY, html);
   }
 
   public static String cleanScripts(String html) {
-    Preconditions.checkNotNull(html, "input cannot be null.");
+    Objects.requireNonNull(html, "input cannot be null.");
     return SCRIPT.matcher(html).replaceAll(" ");
   }
 
@@ -417,7 +454,7 @@ public class TextUtil {
       return htmlToReduce;
     }
     List<String> parts = Regexps.allMatches(HTML_META_CONTENT_TAG, htmlToReduce);
-    return HTML_START + "<html><head>" + Joiner.on(" ").join(parts) +
+    return HTML_START + "<html><head>" + String.join(" ", parts) +
         "</head>\n" + cleanScripts(htmlBody) + "</html>";
   }
 

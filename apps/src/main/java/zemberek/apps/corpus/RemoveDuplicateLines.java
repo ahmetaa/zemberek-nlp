@@ -1,11 +1,10 @@
 package zemberek.apps.corpus;
 
 import com.beust.jcommander.Parameter;
-import com.google.common.base.Charsets;
-import com.google.common.hash.Hashing;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Locale;
@@ -124,8 +123,19 @@ public class RemoveDuplicateLines extends ConsoleApp {
     return l;
   }
 
-  private long longHash(String line) {
-    return Hashing.murmur3_128().hashString(line, Charsets.UTF_8).asLong();
+  private static long longHash(String line) {
+    byte[] data = line.getBytes(StandardCharsets.UTF_8);
+    long h = 0xcbf29ce484222325L;
+    for (byte b : data) {
+      h ^= (b & 0xffL);
+      h *= 0x100000001b3L;
+    }
+    h ^= (h >>> 33);
+    h *= 0xff51afd7ed558ccdL;
+    h ^= (h >>> 33);
+    h *= 0xc4ceb9fe1a85ec53L;
+    h ^= (h >>> 33);
+    return h;
   }
 
   private void recreateCorpus() throws IOException {

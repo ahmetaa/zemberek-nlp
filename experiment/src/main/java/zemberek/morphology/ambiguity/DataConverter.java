@@ -1,11 +1,10 @@
 package zemberek.morphology.ambiguity;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,8 +80,7 @@ public class DataConverter {
   }
 
   private static void extract(Path dataPath, Path output) throws IOException {
-    DataSet set = com.google.common.io.Files
-        .asCharSource(dataPath.toFile(), Charsets.UTF_8).readLines(new DataSetLoader());
+    DataSet set = DataSetLoader.load(dataPath);
 
     TurkishMorphology morphology = TurkishMorphology.create(
         RootLexicon.builder().addTextDictionaryResources(
@@ -97,7 +95,7 @@ public class DataConverter {
     Histogram<String> parseFails = new Histogram<>();
     for (SentenceData sentenceData : set) {
       //System.out.println(sentenceData.correctParse);
-      List<String> tokens = Splitter.on(" ").splitToList(sentenceData.sentence());
+      List<String> tokens = Arrays.asList(sentenceData.sentence().split(" ", -1));
       if (tokens.size() == 0 || tokens.size() != sentenceData.correctParse.size()) {
         continue;
       }

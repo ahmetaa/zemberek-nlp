@@ -1,12 +1,10 @@
 package zemberek.apps.lm;
 
 import com.beust.jcommander.Parameter;
-import com.google.common.base.Preconditions;
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import zemberek.apps.ConsoleApp;
 import zemberek.core.logging.Log;
@@ -65,26 +63,34 @@ public class CompressLm extends ConsoleApp {
 
   @Override
   public void run() throws IOException {
-    Preconditions.checkArgument(arpaFile.exists(), arpaFile + " does not exist. ");
+    if (!arpaFile.exists()) {
+      throw new IllegalArgumentException(arpaFile + " does not exist. ");
+    }
     Log.info("Arpa file to convert:" + arpaFile);
 
     if (tmpDir == null) {
-      tmpDir = com.google.common.io.Files.createTempDir();
+      tmpDir = Files.createTempDirectory("zemberek-lm-").toFile();
       tmpDir.deleteOnExit();
       Log.info(("Using temporary directory: " + tmpDir));
     } else {
       Files.createDirectories(tmpDir.toPath());
     }
 
-    Preconditions.checkArgument(spaceUsageStr != null && spaceUsageStr.trim().length() > 0,
-        "Improper -spaceUsageStr value: " + spaceUsageStr + ". Argument seems to be empty.");
+    if (spaceUsageStr == null || spaceUsageStr.trim().isEmpty()) {
+      throw new IllegalArgumentException(
+          "Improper -spaceUsageStr value: " + spaceUsageStr + ". Argument seems to be empty.");
+    }
 
-    List<String> tokens = Lists
-        .newArrayList(Splitter.on("-").omitEmptyStrings().trimResults().split(spaceUsageStr));
+    List<String> tokens = Arrays.stream(spaceUsageStr.split("-"))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .toList();
 
-    Preconditions.checkArgument(tokens.size() == 3,
-        "Improper -spaceUsageStr value: " + spaceUsageStr
-            + ". Three value is expected in x-y-z format.");
+    if (tokens.size() != 3) {
+      throw new IllegalArgumentException(
+          "Improper -spaceUsageStr value: " + spaceUsageStr
+              + ". Three value is expected in x-y-z format.");
+    }
 
     for (int i = 0; i < spaceUsage.length; i++) {
       try {
@@ -99,8 +105,10 @@ public class CompressLm extends ConsoleApp {
             "Improper -spaceUsageStr value: " + spaceUsageStr + ". Values must be integers");
       }
     }
-    Preconditions.checkArgument(chunkBits >= 16 && chunkBits <= 31,
-        "Unexpected chunkBits value. Value must be between 16 to 31. But it is : " + chunkBits);
+    if (chunkBits < 16 || chunkBits > 31) {
+      throw new IllegalArgumentException(
+          "Unexpected chunkBits value. Value must be between 16 to 31. But it is : " + chunkBits);
+    }
 
     UncompressedToSmoothLmConverter converter = new UncompressedToSmoothLmConverter(
         compressedLmFile, tmpDir);

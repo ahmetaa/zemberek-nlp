@@ -1,6 +1,5 @@
 package zemberek.examples.tokenization;
 
-import com.google.common.base.Joiner;
 import java.util.Iterator;
 import java.util.List;
 import zemberek.core.logging.Log;
@@ -28,7 +27,7 @@ public class TurkishTokenizationExample {
     String input = "İstanbul'a, merhaba!";
     System.out.println("Input = " + input);
     System.out.println("Tokenization list = " +
-        Joiner.on("|").join(tokenizer.tokenizeToStrings("İstanbul'a, merhaba!")));
+        String.join("|", tokenizer.tokenizeToStrings("İstanbul'a, merhaba!")));
   }
 
   public static void customTokenizer() {

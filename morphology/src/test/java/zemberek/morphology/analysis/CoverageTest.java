@@ -1,6 +1,5 @@
 package zemberek.morphology.analysis;
 
-import com.google.common.base.Stopwatch;
 import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -22,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.morphology.morphotactics.TurkishMorphotactics;
 import zemberek.morphology.lexicon.RootLexicon;

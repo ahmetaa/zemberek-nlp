@@ -1,13 +1,12 @@
 package zemberek.morphology.external;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.IOException;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -24,10 +23,10 @@ public class OflazerAnalyzerRunner {
 
   static Collator ctr = Collator.getInstance(new Locale("tr"));
   static Pattern p = Pattern.compile("[ ]+");
-  static Set<String> secondaryPosSet = Sets
-      .newHashSet("Ordinal", "Cardinal", "Percentage", "Range", "Real",
-          "Ratio", "Distribution", "Time", "Prop", "DemonsP", "QuesP", "ReflexP", "PersP",
-          "QuantP");
+  static Set<String> secondaryPosSet = Set.of(
+      "Ordinal", "Cardinal", "Percentage", "Range", "Real",
+      "Ratio", "Distribution", "Time", "Prop", "DemonsP", "QuesP", "ReflexP", "PersP",
+      "QuantP");
   File xeroxToolRoot;
   File binaryFstFile;
   ProcessRunner runner;
@@ -40,7 +39,7 @@ public class OflazerAnalyzerRunner {
 
   public static void cleanUnparseables(File input, File output) throws IOException {
     List<String> all = SimpleTextReader.trimmingUTF8Reader(input).asStringList();
-    List<String> remains = Lists.newArrayList();
+    List<String> remains = new ArrayList<>();
     for (String s : all) {
       if (s.contains("?") || s.contains("#")) {
         continue;
@@ -52,7 +51,7 @@ public class OflazerAnalyzerRunner {
 
   public static void matchLines(File input, File output, String... keyWords) throws IOException {
     List<String> all = SimpleTextReader.trimmingUTF8Reader(input).asStringList();
-    Set<String> remains = Sets.newHashSet();
+    Set<String> remains = new HashSet<>();
     for (String s : all) {
       for (String keyWord : keyWords) {
         if (s.contains(keyWord)) {
@@ -60,7 +59,7 @@ public class OflazerAnalyzerRunner {
         }
       }
     }
-    List<String> sorted = Lists.newArrayList(remains);
+    List<String> sorted = new ArrayList<>(remains);
     sorted.sort(Collator.getInstance(new Locale("tr")));
     SimpleTextWriter.oneShotUTF8Writer(output).writeLines(sorted);
   }
@@ -69,12 +68,12 @@ public class OflazerAnalyzerRunner {
     System.out.println("Extracting root words from parse list");
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
     List<String> all = SimpleTextReader.trimmingUTF8Reader(input).asStringList();
-    Set<String> roots = Sets.newHashSet();
+    Set<String> roots = new HashSet<>();
     for (String s : all) {
-      List<String> lst = Lists.newArrayList(Splitter.on("\t").split(s));
+      List<String> lst = Arrays.asList(s.split("\t", -1));
       String root = lst.get(1);
       if (root.contains("+")) {
-        Iterator<String> iterator = Splitter.on("+").split(root).iterator();
+        Iterator<String> iterator = Arrays.asList(root.split("\\+", -1)).iterator();
         root = iterator.next();
         String pos = iterator.next();
         if (pos.equals("Verb")) {
@@ -87,7 +86,7 @@ public class OflazerAnalyzerRunner {
       }
       roots.add(root);
     }
-    ArrayList<String> sorted = Lists.newArrayList(roots);
+    ArrayList<String> sorted = new ArrayList<>(roots);
     sorted.sort(ctr);
     SimpleTextWriter.oneShotUTF8Writer(output).writeLines(sorted);
   }
@@ -96,14 +95,14 @@ public class OflazerAnalyzerRunner {
     System.out.println("Extracting dict items from parse list");
     TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
     List<String> all = SimpleTextReader.trimmingUTF8Reader(input).asStringList();
-    Set<String> roots = Sets.newHashSet();
+    Set<String> roots = new HashSet<>();
     for (String s : all) {
       s = s.replaceAll("\\^DB", "");
-      List<String> lst = Lists.newArrayList(Splitter.on("\t").split(s));
+      List<String> lst = Arrays.asList(s.split("\t", -1));
       String root = lst.get(1);
       StringBuilder data = new StringBuilder();
       if (root.contains("+")) {
-        Iterator<String> iterator = Splitter.on("+").split(root).iterator();
+        Iterator<String> iterator = Arrays.asList(root.split("\\+", -1)).iterator();
         root = iterator.next();
         String pos = iterator.next();
         String secPos = "";
@@ -144,7 +143,7 @@ public class OflazerAnalyzerRunner {
       }
       roots.add(data.toString());
     }
-    ArrayList<String> sorted = Lists.newArrayList(roots);
+    ArrayList<String> sorted = new ArrayList<>(roots);
     sorted.sort(ctr);
     SimpleTextWriter.oneShotUTF8Writer(output).writeLines(sorted);
   }
@@ -152,13 +151,13 @@ public class OflazerAnalyzerRunner {
   public static void extractWords(File input, File output) throws IOException {
     System.out.println("Extracting words");
     List<String> all = SimpleTextReader.trimmingUTF8Reader(input).asStringList();
-    Set<String> words = Sets.newHashSet();
+    Set<String> words = new HashSet<>();
     for (String s : all) {
-      List<String> lst = Lists.newArrayList(Splitter.on("\t").split(s));
+      List<String> lst = Arrays.asList(s.split("\t", -1));
       String root = lst.get(0);
       words.add(root);
     }
-    ArrayList<String> sorted = Lists.newArrayList(words);
+    ArrayList<String> sorted = new ArrayList<>(words);
     sorted.sort(ctr);
     SimpleTextWriter.oneShotUTF8Writer(output).writeLines(sorted);
   }
@@ -183,8 +182,10 @@ public class OflazerAnalyzerRunner {
   private void prepareForAnalysis(File f, List<String> sentences) throws IOException {
     SimpleTextWriter stw = SimpleTextWriter.keepOpenUTF8Writer(f);
     for (String sentence : sentences) {
-      for (String s : Splitter.on(p).omitEmptyStrings().split(sentence)) {
-        stw.writeLine(s);
+      for (String s : p.split(sentence)) {
+        if (!s.isEmpty()) {
+          stw.writeLine(s);
+        }
       }
       stw.writeLine("#");
     }

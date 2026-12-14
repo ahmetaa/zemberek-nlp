@@ -1,7 +1,6 @@
 package zemberek.tokenization;
 
 
-import com.google.common.io.Resources;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -39,7 +38,8 @@ class TrainableTokenizer extends PerceptronSegmenter {
 
   public static TrainableTokenizer fromInternalModel() throws IOException {
     try (DataInputStream dis = IOUtil.getDataInputStream(
-        Resources.getResource("tokenization/sentence-boundary-model.bin").openStream())) {
+        TrainableTokenizer.class.getClassLoader()
+            .getResource("tokenization/sentence-boundary-model.bin").openStream())) {
       return new TrainableTokenizer(load(dis));
     }
   }

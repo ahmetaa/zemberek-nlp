@@ -1,6 +1,6 @@
 package zemberek.core.hash;
 
-import com.google.common.base.Stopwatch;
+import zemberek.core.Stopwatch;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;

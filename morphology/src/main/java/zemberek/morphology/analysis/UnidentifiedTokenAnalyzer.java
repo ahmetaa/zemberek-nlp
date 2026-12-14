@@ -1,6 +1,5 @@
 package zemberek.morphology.analysis;
 
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -333,7 +332,7 @@ public class UnidentifiedTokenAnalyzer {
     if (lemma == null || lemma.isEmpty()) {
       return Collections.emptyList();
     }
-    List<SingleAnalysis> results = Lists.newArrayListWithCapacity(1);
+    List<SingleAnalysis> results = new ArrayList<>(1);
     List<SingleAnalysis> res = analyzeNumeralLemma(lemma, se.ending);
     for (SingleAnalysis re : res) {
       if (re.getDictionaryItem().primaryPos != PrimaryPos.Numeral) {
@@ -370,7 +369,7 @@ public class UnidentifiedTokenAnalyzer {
       return Collections.emptyList();
     }
 
-    List<SingleAnalysis> results = Lists.newArrayListWithCapacity(secondaryPosList.size());
+    List<SingleAnalysis> results = new ArrayList<>(secondaryPosList.size());
     List<SingleAnalysis> defaultAnalyses = null;
 
     for (SecondaryPos secondaryPos : secondaryPosList) {

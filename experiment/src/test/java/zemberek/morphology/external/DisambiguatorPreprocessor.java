@@ -1,8 +1,5 @@
 package zemberek.morphology.external;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -16,13 +13,13 @@ import zemberek.core.io.Strings;
 
 public class DisambiguatorPreprocessor {
 
-  static Set<String> punctuations = Sets.newHashSet("", "...", "!", "?", ":", ";", ",", "\"", "'");
+  static Set<String> punctuations = Set.of("", "...", "!", "?", ":", ";", ",", "\"", "'");
 
   public void processOflazerAnalyzerOutputSak(File oflazerResult, File out) throws IOException {
     SimpleTextWriter sakFile = SimpleTextWriter.keepOpenUTF8Writer(out);
     LineIterator li = new SimpleTextReader(oflazerResult, "UTF-8").getLineIterator();
     boolean sentenceStarted = false;
-    List<String> parses = Lists.newArrayList();
+    List<String> parses = new ArrayList<>();
     while (li.hasNext()) {
       String line = li.next().trim();
       String word = Strings.subStringUntilFirst(line, "\t").trim();
@@ -31,7 +28,7 @@ public class DisambiguatorPreprocessor {
       }
       if (line.length() == 0 && parses.size() > 0) {
         sakFile.writeLine(processParses(parses));
-        parses = Lists.newArrayList();
+        parses = new ArrayList<>();
       }
       if (line.length() > 0) {
         if (parses.size() == 0) {
@@ -80,7 +77,7 @@ public class DisambiguatorPreprocessor {
         yuretFileWriter.writeLines(parses);
         yuretFileWriter.writeLine();
         yuretFileWriter.writeLine();
-        parses = Lists.newArrayList();
+        parses = new ArrayList<>();
       }
       if (line.length() > 0) {
         if (parses.size() == 0) {
@@ -128,7 +125,7 @@ public class DisambiguatorPreprocessor {
     StringBuilder sb = new StringBuilder(word).append(" ");
     for (String parse : parses) {
       int i = 0;
-      for (String token : Splitter.on("\t").split(parse)) {
+      for (String token : parse.split("\t", -1)) {
         if (i == 0) {
           i++;
           continue;

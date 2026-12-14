@@ -1,6 +1,6 @@
 package zemberek.corpus;
 
-import com.google.common.base.Splitter;
+import java.util.Arrays;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -13,7 +13,7 @@ public class WebDocumentTest {
         + "30.12.2016 Cuma 17:04 (Güncellendi: 30.12.2016 Cuma 17:09)\n"
         + "Fernandao yeni yıldan şampiyonluk bekliyor\n"
         + "</doc>";
-    WebDocument d = WebDocument.fromText(meta, Splitter.on("\n").splitToList(content));
+    WebDocument d = WebDocument.fromText(meta, Arrays.asList(content.split("\n", -1)));
     Assert.assertEquals("Fernandao \"yeni yıldan şampiyonluk\" bekliyor", d.getTitle());
   }
 

@@ -3,13 +3,13 @@ package zemberek.core.math;
 import static java.lang.Math.abs;
 import static java.lang.Math.sqrt;
 
-import com.google.common.base.Splitter;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import zemberek.core.text.TextUtil;
 
 public class DoubleArrays {
 
@@ -705,7 +705,7 @@ public class DoubleArrays {
 
 
   public static double[] fromString(String str, String delimiter) {
-    List<String> tokens = Splitter.on(delimiter).trimResults().omitEmptyStrings().splitToList(str);
+    List<String> tokens = TextUtil.splitTrimAndOmitEmpty(str, delimiter);
     double[] result = new double[tokens.size()];
     for (int i = 0; i < result.length; i++) {
       result[i] = Float.parseFloat(tokens.get(i));
@@ -770,7 +770,7 @@ public class DoubleArrays {
   }
 
   public static float[] fromDelimitedString(String input, String delimiter) {
-    List<String> tokens = Splitter.on(delimiter).omitEmptyStrings().trimResults().splitToList(input);
+    List<String> tokens = TextUtil.splitTrimAndOmitEmpty(input, delimiter);
     float[] result = new float[tokens.size()];
     for (int i = 0; i < tokens.size(); i++) {
       result[i] = Float.parseFloat(tokens.get(i));

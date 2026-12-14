@@ -1,7 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Lists;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.URI;
@@ -17,6 +15,7 @@ import org.junit.FixMethodOrder;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.core.text.TextIO;
 import zemberek.lm.NgramLanguageModel;
@@ -111,7 +110,7 @@ public class TurkishSpellCheckerTest {
   public void suggestWord1() throws Exception {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("Türkiye", "Bayram").build();
-    List<String> endings = Lists.newArrayList("ında", "de");
+    List<String> endings = List.of("ında", "de");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     TurkishSpellChecker spellChecker = new TurkishSpellChecker(morphology, graph.stemGraph);
     NgramLanguageModel lm = getLm("lm-unigram.slm");
@@ -123,7 +122,7 @@ public class TurkishSpellCheckerTest {
   public void suggestVerb1() {
     TurkishMorphology morphology = TurkishMorphology.builder().setLexicon("okumak").build();
 
-    List<String> endings = Lists.newArrayList("dum");
+    List<String> endings = List.of("dum");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     TurkishSpellChecker spellChecker = new TurkishSpellChecker(morphology, graph.stemGraph);
 
@@ -136,7 +135,7 @@ public class TurkishSpellCheckerTest {
   public void checkVerb1() {
     TurkishMorphology morphology = TurkishMorphology.builder().setLexicon("okumak").build();
 
-    List<String> endings = Lists.newArrayList("dum");
+    List<String> endings = List.of("dum");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     TurkishSpellChecker spellChecker = new TurkishSpellChecker(morphology, graph.stemGraph);
 
@@ -148,7 +147,7 @@ public class TurkishSpellCheckerTest {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("sıkıntı", "gülmek")
         .build();
-    List<String> endings = Lists.newArrayList("düm");
+    List<String> endings = List.of("düm");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     TurkishSpellChecker spellChecker = new TurkishSpellChecker(
         morphology,

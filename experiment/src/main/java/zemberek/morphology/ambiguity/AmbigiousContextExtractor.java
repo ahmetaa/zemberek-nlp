@@ -1,14 +1,15 @@
 package zemberek.morphology.ambiguity;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import zemberek.core.logging.Log;
 import zemberek.tokenization.TurkishTokenizer;
@@ -42,7 +43,7 @@ public class AmbigiousContextExtractor extends AmbiguityScriptsBase {
     List<Path> files = Files.walk(p, 1).filter(s -> s.toFile().isFile())
         .collect(Collectors.toList());
 
-    Multimap<String, String> result = HashMultimap.create();
+    Map<String, Set<String>> result = new HashMap<>();
 
     for (Path file : files) {
       Log.info("Processing %s", file);

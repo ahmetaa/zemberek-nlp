@@ -1,6 +1,5 @@
 package zemberek.core.turkish;
 
-import com.google.common.base.Preconditions;
 import java.util.List;
 import java.util.Objects;
 import zemberek.core.io.Strings;
@@ -15,9 +14,6 @@ public class StemAndEnding {
   public final String ending;
 
   public StemAndEnding(String stem, String ending) {
-    if (Strings.hasText(stem)) {
-      Preconditions.checkArgument(Strings.hasText(stem), "Stem needs to have text");
-    }
     if (!Strings.hasText(ending)) {
       ending = "";
     }
@@ -26,7 +22,7 @@ public class StemAndEnding {
   }
 
   public static StemAndEnding fromSpaceSepareted(String input) {
-    List<String> splitResult = TextUtil.SPACE_SPLITTER.splitToList(input);
+    List<String> splitResult = TextUtil.splitTrimAndOmitEmpty(input, ' ');
     if (splitResult.size() == 1) {
       return new StemAndEnding(splitResult.get(0), "");
     } else if (splitResult.size() == 2) {

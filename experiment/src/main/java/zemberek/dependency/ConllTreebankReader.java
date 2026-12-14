@@ -1,11 +1,9 @@
 package zemberek.dependency;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.primitives.Ints;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -111,8 +109,10 @@ public class ConllTreebankReader {
         coarsePos.add(item.coarsePosTag);
         pos.add(item.posTag);
         depRelations.add(item.depRelation);
-        morphItems.add(Lists
-            .newArrayList(Splitter.on("|").trimResults().omitEmptyStrings().split(item.feats)));
+        morphItems.add(Arrays.stream(item.feats.split("\\|"))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList());
       }
     }
     SimpleTextWriter writer = SimpleTextWriter.keepOpenUTF8Writer(statFile);
@@ -138,7 +138,7 @@ public class ConllTreebankReader {
   public void separateShortAndLongSentences(List<DependencySentence> sentences, int shortAmount)
       throws IOException {
     List<DependencySentence> sentencesToBeSorted = new ArrayList<>(sentences);
-    sentencesToBeSorted.sort((o1, o2) -> Ints.compare(o1.items.size(), o2.items.size()));
+    sentencesToBeSorted.sort((o1, o2) -> Integer.compare(o1.items.size(), o2.items.size()));
     SimpleTextWriter stw = SimpleTextWriter.keepOpenUTF8Writer(new File("shorts.conll"));
     List<DependencySentence> shorts = new ArrayList<>();
     List<DependencySentence> longs = new ArrayList<>();

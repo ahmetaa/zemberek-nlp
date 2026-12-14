@@ -1,8 +1,9 @@
 package zemberek.classification;
 
-import com.google.common.eventbus.EventBus;
-import com.google.common.eventbus.Subscribe;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import zemberek.core.concurrency.ConcurrencyUtil;
 import zemberek.core.embeddings.Args;
 import zemberek.core.embeddings.Args.loss_name;
@@ -20,7 +21,8 @@ public class FastTextClassifierTrainer {
   public static final int DEFAULT_CONTEXT_WINDOW_SIZE = 5;
   public static final int DEFAULT_TC = Runtime.getRuntime().availableProcessors() / 2;
 
-  private EventBus eventBus = new EventBus();
+  private final List<Consumer<FastTextTrainer.Progress>> progressListeners =
+      new CopyOnWriteArrayList<>();
 
   private Builder builder;
 
@@ -28,8 +30,8 @@ public class FastTextClassifierTrainer {
     this.builder = builder;
   }
 
-  public EventBus getEventBus() {
-    return eventBus;
+  public void addProgressListener(Consumer<FastTextTrainer.Progress> listener) {
+    progressListeners.add(listener);
   }
 
   public static Builder builder() {
@@ -128,7 +130,7 @@ public class FastTextClassifierTrainer {
     FastTextTrainer trainer = new FastTextTrainer(args);
 
     // for catching and forwarding progress events.
-    trainer.getEventBus().register(this);
+    trainer.addProgressListener(progress -> progressListeners.forEach(l -> l.accept(progress)));
 
     try {
       return new FastTextClassifier(trainer.train(corpus));
@@ -136,11 +138,6 @@ public class FastTextClassifierTrainer {
       e.printStackTrace();
       throw new RuntimeException(e);
     }
-  }
-
-  @Subscribe
-  public void trainingProgress(FastTextTrainer.Progress progress) {
-    this.eventBus.post(progress);
   }
 
 }

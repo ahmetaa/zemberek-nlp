@@ -1,17 +1,16 @@
 package zemberek.langid;
 
 
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.io.Files;
 import zemberek.core.io.SimpleTextReader;
@@ -184,7 +183,7 @@ public class ConfusionTest {
   List<TestSet> allSets(int maxSliceCount, int sliceLength) throws IOException {
     List<File> files = Files.crawlDirectory(new File("/home/kodlab/data/language-data/subtitle"));
     files.addAll(Files.crawlDirectory(new File("/home/kodlab/data/language-data/wiki")));
-    Map<String, TestSet> testSets = Maps.newHashMap();
+    Map<String, TestSet> testSets = new HashMap<>();
     for (File file : files) {
       if (file.getName().contains("test")) {
         System.out.println(file);
@@ -205,7 +204,7 @@ public class ConfusionTest {
         testSet.testPieces = testSet.testPieces.subList(0, maxSliceCount);
       }
     }
-    return Lists.newArrayList(testSets.values());
+    return new ArrayList<>(testSets.values());
   }
 
   class TestSet {

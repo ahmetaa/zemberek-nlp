@@ -1,14 +1,14 @@
 package zemberek.langid.train;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Multimap;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -29,7 +29,7 @@ public class Trainer {
 
   ModelGenerator modelGenerator = new ModelGenerator();
 
-  Multimap<String, File> langFileMap = HashMultimap.create();
+  Map<String, Set<File>> langFileMap = new HashMap<>();
 
   int[] cutOffs;
   int order;
@@ -57,11 +57,11 @@ public class Trainer {
       for (File file : allFiles) {
         if (file.isFile() && file.getName().contains("train")) {
           final String langStr = file.getName().substring(0, file.getName().indexOf("-"));
-          langFileMap.put(langStr.toLowerCase(), file);
+          langFileMap.computeIfAbsent(langStr.toLowerCase(), k -> new HashSet<>()).add(file);
         }
       }
     }
-    if (langFileMap.size() == 0) {
+    if (langFileMap.isEmpty()) {
       throw new IllegalArgumentException("There is no training files in training dirs");
     }
   }
@@ -71,8 +71,9 @@ public class Trainer {
         new File("/home/kodlab/data/language-data/subtitle"),
         new File("/home/kodlab/data/language-data/wiki")
     };
-    Set<String> large = Sets.newHashSet("JA", "KO", "ZH", "ML", "HI", "KM", "MY", "EL", "AR");
-    Set<String> all = Sets.newHashSet(Arrays.asList(Language.allLanguages()));
+    Set<String> large = new HashSet<>(
+        Arrays.asList("JA", "KO", "ZH", "ML", "HI", "KM", "MY", "EL", "AR"));
+    Set<String> all = new HashSet<>(Arrays.asList(Language.allLanguages()));
     all.removeAll(large);
 
     File countModelDir = new File("/home/kodlab/data/language-data/models/counts3");
@@ -96,7 +97,7 @@ public class Trainer {
         countModelDir,
         3,
         new int[]{30, 2, 1});
-    trainer.trainParallel(Lists.newArrayList("tr"));
+    trainer.trainParallel(Collections.singletonList("tr"));
 
     File compressedModelDir = new File("/home/kodlab/data/language-data/models/compressed3");
     String[] languages = {"tr", "en", "az", "ku", "ky", "de", "uz"};
@@ -111,8 +112,9 @@ public class Trainer {
         new File("/home/kodlab/data/language-data/subtitle"),
         new File("/home/kodlab/data/language-data/wiki")
     };
-    Set<String> large = Sets.newHashSet("JA", "KO", "ZH", "ML", "HI", "KM", "MY", "EL", "AR");
-    Set<String> all = Sets.newHashSet(Arrays.asList(Language.allLanguages()));
+    Set<String> large = new HashSet<>(
+        Arrays.asList("JA", "KO", "ZH", "ML", "HI", "KM", "MY", "EL", "AR"));
+    Set<String> all = new HashSet<>(Arrays.asList(Language.allLanguages()));
     all.removeAll(large);
 
     File countModelDir = new File("/home/kodlab/data/language-data/models/counts2");
@@ -147,7 +149,7 @@ public class Trainer {
         countModelDir,
         3,
         new int[]{50, 3, 3});
-    trainer.train(Lists.newArrayList(lang));
+    trainer.train(Collections.singletonList(lang));
   }
 
   public static void main(String[] args) throws IOException {
@@ -170,7 +172,7 @@ public class Trainer {
     for (String languageId : languageIds) {
       String key = languageId.toLowerCase();
       if (langFileMap.containsKey(key)) {
-        filesInGroup.addAll(langFileMap.get(languageId));
+        filesInGroup.addAll(langFileMap.get(key));
       } else {
         System.out.println("Language " + languageId + " Does not exist in training data ");
       }
@@ -179,7 +181,7 @@ public class Trainer {
   }
 
   public List<File> getFilesForModel(String... languageIds) {
-    return getFilesForModel(Lists.newArrayList(languageIds));
+    return getFilesForModel(Arrays.asList(languageIds));
   }
 
   public List<String> getGarbageModelFiles(List<String> excludedLangIds) {
@@ -213,7 +215,7 @@ public class Trainer {
   }
 
   public void trainParallel(Iterable<String> modelIds) throws IOException {
-    List<Future<String>> futures = Lists.newArrayList();
+    List<Future<String>> futures = new ArrayList<>();
     ExecutorService service = Executors
         .newFixedThreadPool(Runtime.getRuntime().availableProcessors());
     for (final String modelId : modelIds) {

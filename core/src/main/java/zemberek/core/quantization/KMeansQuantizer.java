@@ -1,6 +1,5 @@
 package zemberek.core.quantization;
 
-import com.google.common.primitives.Ints;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -152,7 +151,7 @@ public class KMeansQuantizer implements Quantizer {
     }
 
     public int compareTo(MeanCount o) {
-      return -Ints.compare(count, o.count);
+      return -Integer.compare(count, o.count);
     }
   }
 }

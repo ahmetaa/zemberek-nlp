@@ -1,7 +1,5 @@
 package zemberek.tokenization;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Stopwatch;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
@@ -14,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.tokenization.Token.Type;
 
@@ -43,7 +42,7 @@ public class TurkishTokenizerTest {
 
   private String getTokensAsString(TurkishTokenizer tokenizer, String input) {
     List<String> elements = tokenizer.tokenizeToStrings(input);
-    return Joiner.on(" ").join(elements);
+    return String.join(" ", elements);
   }
 
   private void matchToken(TurkishTokenizer tokenizer, String input, String... expectedTokens) {

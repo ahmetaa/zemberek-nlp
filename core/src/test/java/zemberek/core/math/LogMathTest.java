@@ -1,6 +1,6 @@
 package zemberek.core.math;
 
-import com.google.common.base.Stopwatch;
+import zemberek.core.Stopwatch;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import org.junit.Assert;

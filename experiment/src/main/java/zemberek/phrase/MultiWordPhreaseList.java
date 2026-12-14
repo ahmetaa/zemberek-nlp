@@ -1,12 +1,12 @@
 package zemberek.phrase;
 
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,7 +24,10 @@ public class MultiWordPhreaseList {
     int totalRaw = 0;
     for (String line : lines) {
       String relevant = line.substring(line.indexOf('=') + 1).trim();
-      List<String> items = Splitter.on("|").trimResults().omitEmptyStrings().splitToList(relevant);
+      List<String> items = Arrays.stream(relevant.split("\\|"))
+          .map(String::trim)
+          .filter(s -> !s.isEmpty())
+          .toList();
       totalRaw += items.size();
       rawPhrases.addAll(items);
     }

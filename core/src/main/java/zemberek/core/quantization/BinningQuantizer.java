@@ -1,6 +1,5 @@
 package zemberek.core.quantization;
 
-import com.google.common.primitives.Doubles;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -181,7 +180,7 @@ public class BinningQuantizer implements Quantizer {
     }
 
     public int compareTo(RawData o) {
-      return Doubles.compare(value, o.value);
+      return Double.compare(value, o.value);
     }
   }
 
@@ -198,7 +197,7 @@ public class BinningQuantizer implements Quantizer {
     }
 
     public int compareTo(RawDataWithCount o) {
-      return Doubles.compare(value, o.value);
+      return Double.compare(value, o.value);
     }
   }
 }

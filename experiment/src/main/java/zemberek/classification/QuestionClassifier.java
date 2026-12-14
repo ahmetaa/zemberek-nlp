@@ -1,12 +1,12 @@
 package zemberek.classification;
 
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -138,7 +138,7 @@ public class QuestionClassifier {
 
   private String replaceWordsWithLemma(String sentence) {
 
-    List<String> tokens = Splitter.on(" ").splitToList(sentence);
+    List<String> tokens = Arrays.asList(sentence.split(" ", -1));
     // assume first is label. Remove label from sentence for morphological analysis.
     String label = tokens.get(0);
     tokens = tokens.subList(1, tokens.size());
@@ -165,7 +165,7 @@ public class QuestionClassifier {
 
   private String splitWords(String sentence) {
 
-    List<String> tokens = Splitter.on(" ").splitToList(sentence);
+    List<String> tokens = Arrays.asList(sentence.split(" ", -1));
     // assume first is label. Remove label from sentence for morphological analysis.
     String label = tokens.get(0);
     tokens = tokens.subList(1, tokens.size());

@@ -1,7 +1,5 @@
 package zemberek.core.collections;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -11,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 
 public class UIntMapTest {
 
@@ -103,7 +102,7 @@ public class UIntMapTest {
     map.put(12345, "a");
     List<String> values = map.getValues();
     Collections.sort(values);
-    List<String> expected = Lists.newArrayList("a", "a", "b");
+    List<String> expected = List.of("a", "a", "b");
     Assert.assertEquals(expected, values);
   }
 

@@ -85,7 +85,7 @@ public class TrainClassifier extends FastTextAppBase {
         .build();
 
     Log.info("Training Started.");
-    trainer.getEventBus().register(this);
+    trainer.addProgressListener(this::trainingProgress);
 
     FastTextClassifier classifier = trainer.train(input);
 

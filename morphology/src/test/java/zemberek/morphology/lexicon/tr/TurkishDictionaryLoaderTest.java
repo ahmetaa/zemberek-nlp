@@ -9,11 +9,10 @@ import static zemberek.core.turkish.RootAttribute.LastVowelDrop;
 import static zemberek.core.turkish.RootAttribute.NoVoicing;
 import static zemberek.core.turkish.RootAttribute.Voicing;
 
-import com.google.common.collect.Lists;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -37,7 +36,8 @@ public class TurkishDictionaryLoaderTest {
   @Test
   public void loadNounsFromFileTest() throws IOException {
     RootLexicon items = TurkishDictionaryLoader
-        .load(new File(Resources.getResource("test-lexicon-nouns.txt").getFile()));
+        .load(new File(TurkishDictionaryLoaderTest.class.getClassLoader()
+            .getResource("test-lexicon-nouns.txt").getFile()));
 
     Assert.assertFalse(items.isEmpty());
     for (DictionaryItem item : items) {
@@ -189,7 +189,7 @@ public class TurkishDictionaryLoaderTest {
   @Test
   public void nounAttributesTest() {
 
-    List<ItemAttrPair> testList = Lists.newArrayList(
+    List<ItemAttrPair> testList = List.of(
         testPair("takat [A:NoVoicing, InverseHarmony]", NoVoicing, InverseHarmony),
         testPair("nakit [A: LastVowelDrop]", Voicing, LastVowelDrop),
         testPair("ret [A:Voicing, Doubling]", Voicing, Doubling)
@@ -339,11 +339,13 @@ public class TurkishDictionaryLoaderTest {
   public void prepareWordListFromHistogram() throws IOException {
     List<String> hist = SimpleTextReader
         .trimmingUTF8Reader(new File("test/data/all-turkish-noproper.txt.tr")).asStringList();
-    List<String> all = Lists.newArrayList();
+    List<String> all = new ArrayList<>();
     for (String s : hist) {
       all.add(Strings.subStringUntilFirst(s, " ").trim());
     }
-    SimpleTextWriter.oneShotUTF8Writer(new File(Resources.getResource("z2-vocab.tr").getFile()))
+    SimpleTextWriter.oneShotUTF8Writer(
+            new File(TurkishDictionaryLoaderTest.class.getClassLoader()
+                .getResource("z2-vocab.tr").getFile()))
         .writeLines(all);
   }
 
@@ -351,7 +353,8 @@ public class TurkishDictionaryLoaderTest {
   @Ignore("Not a unit test")
   public void shouldPrintItemsInDevlDictionary() throws IOException {
     RootLexicon items = TurkishDictionaryLoader
-        .load(new File(Resources.getResource("dev-lexicon.txt").getFile()));
+        .load(new File(TurkishDictionaryLoaderTest.class.getClassLoader()
+            .getResource("dev-lexicon.txt").getFile()));
     for (DictionaryItem item : items) {
       System.out.println(item);
     }

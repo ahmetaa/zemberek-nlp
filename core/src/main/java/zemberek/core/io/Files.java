@@ -1,7 +1,6 @@
 package zemberek.core.io;
 
-import static com.google.common.base.Preconditions.checkArgument;
-import static com.google.common.base.Preconditions.checkNotNull;
+import static java.util.Objects.requireNonNull;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -30,6 +29,12 @@ public class Files {
   public static final Comparator<File> FILE_MODIFICATION_TIME_COMPARATOR_DESC = new FileModificationTimeComparatorDesc();
 
   private Files() {
+  }
+
+  private static void checkArgument(boolean expression, String errorMessage) {
+    if (!expression) {
+      throw new IllegalArgumentException(errorMessage);
+    }
   }
 
   public static Comparator<File> getNameSortingComparator(final Locale locale) {
@@ -166,7 +171,7 @@ public class Files {
    * @return all the files in the
    */
   public static List<File> crawlDirectory(File dir, boolean recurseSubDirs, FileFilter... filters) {
-    checkNotNull(dir, "File is null!");
+    requireNonNull(dir, "File is null!");
     checkExistingDirectory(dir);
     List<File> files = new ArrayList<>();
     for (File file : dir.listFiles()) {
@@ -189,7 +194,7 @@ public class Files {
   }
 
   private static void checkExistingDirectory(File dir) {
-    checkNotNull(dir, "Dir is null!");
+    requireNonNull(dir, "Dir is null!");
     checkArgument(dir.exists(), "Directory does not exist! : " + dir);
     checkArgument(dir.isDirectory(), "i was expecting a directory : " + dir);
   }
@@ -202,7 +207,7 @@ public class Files {
    * @return List of directories.
    */
   public static List<File> getDirectories(File rootDir, boolean recurseSubDirs) {
-    checkNotNull(rootDir, "File is null!");
+    requireNonNull(rootDir, "File is null!");
     checkArgument(rootDir.isDirectory(), "i was expecting a directory..");
     checkArgument(rootDir.exists(), "Directory does not exist!.");
     List<File> dirs = new ArrayList<>();
@@ -230,7 +235,7 @@ public class Files {
   }
 
   private static void checkIfFileExist(File file) {
-    checkNotNull(file, "file is null!");
+    requireNonNull(file, "file is null!");
     checkArgument(file.exists(), "File does not exist");
     checkArgument(!file.isDirectory(), "This is a directory, not a file..");
   }
@@ -277,8 +282,8 @@ public class Files {
    * @throws java.io.IOException if an IO exception occurs while reading streams.
    */
   public static boolean contentEquals(File file1, File file2) throws IOException {
-    checkNotNull(file1, "file1 cannot be null.");
-    checkNotNull(file2, "file2 cannot be null.");
+    requireNonNull(file1, "file1 cannot be null.");
+    requireNonNull(file2, "file2 cannot be null.");
     checkIfFileExist(file1);
     checkIfFileExist(file2);
     return file1.length() == file2.length() &&
@@ -383,13 +388,13 @@ public class Files {
     final Pattern regexp;
 
     public RegexpFilter(String regExp) {
-      checkNotNull(regExp, "regexp String cannot be null.");
+      requireNonNull(regExp, "regexp String cannot be null.");
       checkArgument(!Strings.isNullOrEmpty(regExp), "regexp String cannot be empty");
       this.regexp = Pattern.compile(regExp);
     }
 
     public RegexpFilter(Pattern regExp) {
-      checkNotNull(regExp, "regexp Pattern cannot be null.");
+      requireNonNull(regExp, "regexp Pattern cannot be null.");
       this.regexp = regExp;
     }
 

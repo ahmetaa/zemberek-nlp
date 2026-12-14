@@ -1,8 +1,11 @@
 package zemberek.corpus;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -108,7 +111,10 @@ public class WebDocument {
   }
 
   public List<String> getLabels() {
-    return Splitter.on(",").omitEmptyStrings().trimResults().splitToList(labelString);
+    return Arrays.stream(labelString.split(","))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .toList();
   }
 
   public String getTitle() {
@@ -117,8 +123,17 @@ public class WebDocument {
 
   private long contentHash() {
     String contentNoSpaces = String.join(" ", lines).replaceAll("\\s+", "");
-    return com.google.common.hash.Hashing.murmur3_128().hashUnencodedChars(contentNoSpaces)
-        .asLong();
+    return hash64(contentNoSpaces);
+  }
+
+  static long hash64(String input) {
+    try {
+      byte[] digest = MessageDigest.getInstance("SHA-256")
+          .digest(input.getBytes(StandardCharsets.UTF_8));
+      return ByteBuffer.wrap(digest).getLong();
+    } catch (NoSuchAlgorithmException e) {
+      throw new AssertionError(e);
+    }
   }
 
   public long getHash() {
@@ -126,7 +141,7 @@ public class WebDocument {
   }
 
   public String getContentAsString() {
-    return Joiner.on("\n").join(lines);
+    return String.join("\n", lines);
   }
 
   public List<String> getLines() {

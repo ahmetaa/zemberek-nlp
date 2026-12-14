@@ -1,6 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.collect.Lists;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -273,7 +272,7 @@ public class CharacterGraphDecoderTest {
   public void stemEndingTest1() {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("bakmak", "gelmek").build();
-    List<String> endings = Lists.newArrayList("acak", "ecek");
+    List<String> endings = List.of("acak", "ecek");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     CharacterGraphDecoder spellChecker = new CharacterGraphDecoder(graph.stemGraph);
     List<String> res = spellChecker.getSuggestions("bakcaak");
@@ -285,7 +284,7 @@ public class CharacterGraphDecoderTest {
   public void stemEndingTest2() {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("üzmek", "yüz", "güz").build();
-    List<String> endings = Lists.newArrayList("düm");
+    List<String> endings = List.of("düm");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     CharacterGraphDecoder spellChecker = new CharacterGraphDecoder(graph.stemGraph);
     List<ScoredItem<String>> res = spellChecker.getSuggestionsWithScores("yüzdüm");
@@ -297,7 +296,7 @@ public class CharacterGraphDecoderTest {
   public void stemEndingTest3() {
     TurkishMorphology morphology = TurkishMorphology.builder().setLexicon("o", "ol", "ola")
         .build();
-    List<String> endings = Lists.newArrayList("arak", "acak");
+    List<String> endings = List.of("arak", "acak");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     CharacterGraphDecoder spellChecker = new CharacterGraphDecoder(graph.stemGraph);
     List<ScoredItem<String>> res = spellChecker.getSuggestionsWithScores("olarak");
@@ -308,7 +307,7 @@ public class CharacterGraphDecoderTest {
   public void stemEndingTest() {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("Türkiye", "Bayram").build();
-    List<String> endings = Lists.newArrayList("ında", "de");
+    List<String> endings = List.of("ında", "de");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     CharacterGraphDecoder spellChecker = new CharacterGraphDecoder(graph.stemGraph);
     List<ScoredItem<String>> res = spellChecker.getSuggestionsWithScores("türkiyede");
@@ -360,7 +359,7 @@ public class CharacterGraphDecoderTest {
     TurkishMorphology morphology = TurkishMorphology.builder()
         .setLexicon("bakmak", "gelmek", "kitap", "görmek")
         .build();
-    List<String> endings = Lists.newArrayList("acak", "ecek", "lar", "düm");
+    List<String> endings = List.of("acak", "ecek", "lar", "düm");
     StemEndingGraph graph = new StemEndingGraph(morphology, endings);
     CharacterGraphDecoder decoder = new CharacterGraphDecoder(graph.stemGraph);
     CharacterGraphDecoder.CharMatcher matcher = CharacterGraphDecoder.DIACRITICS_IGNORING_MATCHER;

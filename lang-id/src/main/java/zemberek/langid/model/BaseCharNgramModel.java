@@ -1,6 +1,6 @@
 package zemberek.langid.model;
 
-import com.google.common.collect.Lists;
+import java.util.ArrayList;
 import java.util.List;
 
 public abstract class BaseCharNgramModel {
@@ -15,7 +15,7 @@ public abstract class BaseCharNgramModel {
   }
 
   public static List<String> getGrams(String input, int order) {
-    List<String> grams = Lists.newArrayListWithCapacity(input.length());
+    List<String> grams = new ArrayList<>(input.length());
     for (int i = 0; i < order - 1; i++) {
       if (i == input.length()) {
         return grams;
@@ -29,7 +29,7 @@ public abstract class BaseCharNgramModel {
   }
 
   public List<String> getGram(String s, int order) {
-    List<String> grams = Lists.newArrayList();
+    List<String> grams = new ArrayList<>();
     for (int i = 0; i < (s.length() - order + 1); ++i) {
       grams.add(s.substring(i, i + order));
     }

@@ -1,7 +1,5 @@
 package zemberek.keyphrase;
 
-import com.google.common.collect.Sets;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +26,9 @@ public class TurkishStopWords {
   }
 
   private static TurkishStopWords turkish() throws IOException {
-    Path path = new File(Resources.getResource("stop-words.tr.txt").getFile()).toPath();
+    Path path = new File(
+        TurkishStopWords.class.getClassLoader().getResource("stop-words.tr.txt").getFile())
+        .toPath();
     return new TurkishStopWords(
         new LinkedHashSet<>((Files.readAllLines(path, StandardCharsets.UTF_8))));
   }
@@ -39,7 +39,7 @@ public class TurkishStopWords {
   }
 
   static TurkishStopWords generateFromDictionary() throws IOException {
-    Set<PrimaryPos> pos = Sets.newHashSet(
+    Set<PrimaryPos> pos = Set.of(
         PrimaryPos.Adverb,
         PrimaryPos.Conjunction,
         PrimaryPos.Determiner,

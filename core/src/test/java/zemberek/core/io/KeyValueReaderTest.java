@@ -1,6 +1,5 @@
 package zemberek.core.io;
 
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -10,7 +9,8 @@ import org.junit.Test;
 
 public class KeyValueReaderTest {
 
-  URL key_value_colon_separator = Resources.getResource("io/key-value-colon-separator.txt");
+  URL key_value_colon_separator =
+      KeyValueReaderTest.class.getClassLoader().getResource("io/key-value-colon-separator.txt");
 
   @Test
   public void testReader() throws IOException {

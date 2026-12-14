@@ -1,8 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -13,15 +10,18 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import zemberek.core.IntPair;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.collections.IntIntMap;
 import zemberek.core.collections.IntVector;
@@ -407,11 +407,18 @@ public class NoisyWordsLexiconGenerator {
 
               score.lexicalSimilarity = Math.max(l1, l2);
             }
-            result.allCandidates.putAll(word, scores.values());
+            if (!scores.isEmpty()) {
+              result.allCandidates
+                  .computeIfAbsent(word, x -> new HashSet<>())
+                  .addAll(scores.values());
+            }
           }
           try {
             lock.lock();
-            globalResult.allCandidates.putAll(result.allCandidates);
+            result.allCandidates.forEach(
+                (k, v) -> globalResult.allCandidates
+                    .computeIfAbsent(k, x -> new HashSet<>())
+                    .addAll(v));
             Log.info("%d words processed.", globalResult.allCandidates.keySet().size());
           } finally {
             lock.unlock();
@@ -444,7 +451,7 @@ public class NoisyWordsLexiconGenerator {
 
   static class WalkResult {
 
-    Multimap<String, WalkScore> allCandidates = HashMultimap.create();
+    Map<String, Set<WalkScore>> allCandidates = new HashMap<>();
   }
 
   static class WalkScore {

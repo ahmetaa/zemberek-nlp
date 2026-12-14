@@ -1,14 +1,12 @@
 package zemberek.langid.train;
 
-import com.google.common.base.Joiner;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,16 +27,16 @@ public class SubtitleExtractor {
 
   public List<String> ExtractFromStream(InputStream is, int minLength)
       throws XMLStreamException {
-    List<String> lines = Lists.newArrayList();
+    List<String> lines = new ArrayList<>();
     XMLStreamReader staxXmlReader = XMLInputFactory.newInstance().createXMLStreamReader(is);
-    List<String> line = Lists.newArrayList();
+    List<String> line = new ArrayList<>();
     for (int event = staxXmlReader.next(); event != XMLStreamConstants.END_DOCUMENT;
         event = staxXmlReader.next()) {
       switch (event) {
         case XMLStreamConstants.START_ELEMENT:
           String elName = staxXmlReader.getLocalName();
           if (elName.equals("s")) {
-            String sentence = Joiner.on(" ").join(line)
+            String sentence = String.join(" ", line)
                 .replaceAll("[\"\\(\\)+-]", "")
                 .replaceAll("([*]|[#]|[{]).+?([*]|[#]|[}])", " ")
                 .replaceAll("'[ ]+", "'")
@@ -47,7 +45,7 @@ public class SubtitleExtractor {
             if (sentence.length() >= minLength) {
               lines.add(sentence);
             }
-            line = Lists.newArrayList();
+            line = new ArrayList<>();
           }
           if (elName.equals("w")) {
             line.add(staxXmlReader.getElementText().trim());
@@ -72,7 +70,7 @@ public class SubtitleExtractor {
 
   private void extractDir(File dir, File outDir) throws XMLStreamException, IOException {
     String name = dir.getName().toLowerCase();
-    LinkedHashSet<String> all = Sets.newLinkedHashSet();
+    LinkedHashSet<String> all = new LinkedHashSet<>();
     List<Path> gzFiles = Files.walk(dir.toPath())
         .filter(s -> s.toFile().getName().endsWith(".gz"))
         .collect(Collectors.toList());
@@ -82,10 +80,10 @@ public class SubtitleExtractor {
         all.addAll(lines);
       }
     }
-    List<String> allAsList = Lists.newArrayList(all);
+    List<String> allAsList = new ArrayList<>(all);
     Collections.shuffle(allAsList);
-    List<String> train = Lists.newArrayList(allAsList.subList(1000, all.size() - 1));
-    List<String> test = Lists.newArrayList(allAsList.subList(0, 1000));
+    List<String> train = new ArrayList<>(allAsList.subList(1000, all.size() - 1));
+    List<String> test = new ArrayList<>(allAsList.subList(0, 1000));
 
     System.out.println("Lang:" + name + " Train:" + train.size() + " Test:" + test.size());
 

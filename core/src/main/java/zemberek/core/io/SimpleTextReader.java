@@ -1,6 +1,6 @@
 package zemberek.core.io;
 
-import static com.google.common.base.Preconditions.checkNotNull;
+import static java.util.Objects.requireNonNull;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -52,14 +52,14 @@ public final class SimpleTextReader implements AutoCloseable {
    * @throws java.io.IOException if File does not exist
    */
   public SimpleTextReader(File file) throws IOException {
-    checkNotNull(file, "File name cannot be null..");
+    requireNonNull(file, "File name cannot be null..");
     this.is = new BufferedInputStream(new FileInputStream(file));
     encoding = Charset.defaultCharset().name();
     this.template = new Template(encoding);
   }
 
   public SimpleTextReader(File file, String encoding) throws IOException {
-    checkNotNull(file, "File name cannot be null..");
+    requireNonNull(file, "File name cannot be null..");
     this.is = new BufferedInputStream(new FileInputStream(file));
     if (encoding == null) {
       this.encoding = Charset.defaultCharset().name();
@@ -70,14 +70,14 @@ public final class SimpleTextReader implements AutoCloseable {
   }
 
   public SimpleTextReader(String fileName) throws IOException {
-    checkNotNull(fileName, "File name cannot be null..");
+    requireNonNull(fileName, "File name cannot be null..");
     this.is = new BufferedInputStream(new FileInputStream(fileName));
     encoding = Charset.defaultCharset().name();
     this.template = new Template(encoding);
   }
 
   public SimpleTextReader(String fileName, String encoding) throws IOException {
-    checkNotNull(fileName, "File name cannot be null..");
+    requireNonNull(fileName, "File name cannot be null..");
     this.is = new BufferedInputStream(new FileInputStream(fileName));
     if (encoding == null) {
       this.encoding = Charset.defaultCharset().name();
@@ -88,14 +88,14 @@ public final class SimpleTextReader implements AutoCloseable {
   }
 
   public SimpleTextReader(InputStream is) {
-    checkNotNull(is, "Input Stream cannot be null..");
+    requireNonNull(is, "Input Stream cannot be null..");
     this.is = is;
     encoding = Charset.defaultCharset().name();
     this.template = new Template(encoding);
   }
 
   public SimpleTextReader(InputStream is, String encoding) {
-    checkNotNull(is, "Input Stream cannot be null..");
+    requireNonNull(is, "Input Stream cannot be null..");
     this.is = is;
     if (encoding == null) {
       this.encoding = Charset.defaultCharset().name();
@@ -312,17 +312,17 @@ public final class SimpleTextReader implements AutoCloseable {
     private Template _template = new Template();
 
     public Builder(String fileName) throws IOException {
-      checkNotNull(fileName, "File name cannot be null..");
+      requireNonNull(fileName, "File name cannot be null..");
       this._is = new BufferedInputStream(new FileInputStream(fileName));
     }
 
     public Builder(InputStream is) {
-      checkNotNull(is, "File name cannot be null..");
+      requireNonNull(is, "File name cannot be null..");
       this._is = is;
     }
 
     public Builder(File file) throws IOException {
-      checkNotNull(file, "File name cannot be null..");
+      requireNonNull(file, "File name cannot be null..");
       this._is = new BufferedInputStream(new FileInputStream(file));
     }
 
@@ -420,7 +420,7 @@ public final class SimpleTextReader implements AutoCloseable {
     String[] tokens;
 
     private IgnorePrefixFilter(String... token) {
-      checkNotNull(token, "Cannot initialize Filter with null string.");
+      requireNonNull(token, "Cannot initialize Filter with null string.");
       this.tokens = token;
     }
 
