@@ -55,7 +55,7 @@ public class GenerateWordVectors extends FastTextAppBase {
         .build();
 
     Log.info("Training Started.");
-    trainer.getEventBus().register(this);
+    trainer.addProgressListener(this::trainingProgress);
 
     FastText fastText = trainer.train(input);
 

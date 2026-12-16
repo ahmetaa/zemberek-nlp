@@ -1,21 +1,24 @@
 package zemberek.apps.lm;
 
-import com.google.common.io.Files;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import org.junit.Assert;
 import org.junit.Test;
 import zemberek.lm.compression.SmoothLm;
 
 public class CompressLmTest {
 
-  URL TINY_ARPA_URL = Resources.getResource("lm/tiny.arpa");
+  URL TINY_ARPA_URL = CompressLmTest.class.getClassLoader().getResource("lm/tiny.arpa");
 
   File getTinyArpaFile() throws IOException {
     File tmp = File.createTempFile("tiny", ".arpa");
-    Files.copy(new File(TINY_ARPA_URL.getFile()), tmp);
+    Files.copy(
+        new File(TINY_ARPA_URL.getFile()).toPath(),
+        tmp.toPath(),
+        StandardCopyOption.REPLACE_EXISTING);
     return tmp;
   }
 

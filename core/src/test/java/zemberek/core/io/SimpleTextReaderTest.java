@@ -4,7 +4,6 @@ import static java.lang.System.getProperty;
 import static java.lang.System.out;
 import static org.junit.Assert.assertEquals;
 
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -15,8 +14,10 @@ public class SimpleTextReaderTest {
 
   private static String curDir = getProperty("user.dir");
 
-  URL utf8_tr_with_bom = Resources.getResource("io/turkish_utf8_with_BOM.txt");
-  URL multi_line_text_file = Resources.getResource("io/multi_line_text_file.txt");
+  URL utf8_tr_with_bom =
+      SimpleTextReaderTest.class.getClassLoader().getResource("io/turkish_utf8_with_BOM.txt");
+  URL multi_line_text_file =
+      SimpleTextReaderTest.class.getClassLoader().getResource("io/multi_line_text_file.txt");
 
 
   @Test

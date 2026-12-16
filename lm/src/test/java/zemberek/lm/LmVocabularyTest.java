@@ -1,9 +1,5 @@
 package zemberek.lm;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Joiner;
-import com.google.common.collect.Lists;
-import com.google.common.io.Files;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -11,6 +7,10 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import org.junit.Assert;
@@ -95,13 +95,14 @@ public class LmVocabularyTest {
   private File getUtf8VocFile() throws IOException {
     File tmp = File.createTempFile("utf8_voc_test", "foo");
     tmp.deleteOnExit();
-    Files.asCharSink(tmp, Charsets.UTF_8).write(String.format("Hello%n%n      %n\t%nWorld"));
+    Files.writeString(
+        tmp.toPath(), String.format("Hello%n%n      %n\t%nWorld"), StandardCharsets.UTF_8);
     return tmp;
   }
 
   @Test
   public void collectionConstructorTest() throws IOException {
-    LmVocabulary vocabulary = new LmVocabulary(Lists.newArrayList("Hello", "World"));
+    LmVocabulary vocabulary = new LmVocabulary(Arrays.asList("Hello", "World"));
     simpleCheck(vocabulary);
   }
 
@@ -139,9 +140,9 @@ public class LmVocabularyTest {
   public void toWordsTest() throws IOException {
     LmVocabulary vocabulary = new LmVocabulary("a", "b", "c", "d", "e");
     int[] indexes = vocabulary.toIndexes("a", "e", "b");
-    Assert.assertEquals("a e b", Joiner.on(" ").join(vocabulary.toWords(indexes)));
+    Assert.assertEquals("a e b", String.join(" ", vocabulary.toWords(indexes)));
     indexes = vocabulary.toIndexes("a", "e", "foo");
-    Assert.assertEquals("a e <unk>", Joiner.on(" ").join(vocabulary.toWords(indexes)));
+    Assert.assertEquals("a e <unk>", String.join(" ", vocabulary.toWords(indexes)));
   }
 
   @Test
@@ -169,11 +170,13 @@ public class LmVocabularyTest {
     Assert.assertEquals(2, builder.indexOf("karpuz"));
     Assert.assertEquals(-1, builder.indexOf("mango"));
 
-    List<Integer> list = Lists.newArrayList(builder.alphabeticallySortedWordsIds());
-    Assert.assertEquals(Lists.newArrayList(3, 0, 2, 1), list);
+    List<Integer> list = new ArrayList<>();
+    builder.alphabeticallySortedWordsIds().forEach(list::add);
+    Assert.assertEquals(Arrays.asList(3, 0, 2, 1), list);
 
-    list = Lists.newArrayList(builder.alphabeticallySortedWordsIds(new Locale("tr")));
-    Assert.assertEquals(Lists.newArrayList(3, 1, 0, 2), list);
+    list = new ArrayList<>();
+    builder.alphabeticallySortedWordsIds(new Locale("tr")).forEach(list::add);
+    Assert.assertEquals(Arrays.asList(3, 1, 0, 2), list);
 
     LmVocabulary vocab = builder.generate();
     Assert.assertEquals(7, vocab.size());

@@ -5,12 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import zemberek.core.collections.Histogram;
 import zemberek.core.logging.Log;
 import zemberek.core.text.BlockTextLoader;
 import zemberek.core.text.TextChunk;
-import zemberek.core.text.TextUtil;
 
 public class ProcessTwnertcData {
 
@@ -26,12 +26,21 @@ public class ProcessTwnertcData {
     Histogram<String> categories = new Histogram<>();
     for (TextChunk chunk : loader) {
       for (String line : chunk) {
-        List<String> parts = TextUtil.TAB_SPLITTER.splitToList(line);
+        List<String> parts = Arrays.stream(line.split("\t"))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
         categoryLines.add("__label__" + parts.get(0) + " " + parts.get(2));
         categories.add(parts.get(0));
 
-        List<String> nerLabels = TextUtil.SPACE_SPLITTER.splitToList(parts.get(1));
-        List<String> nerWords = TextUtil.SPACE_SPLITTER.splitToList(parts.get(2));
+        List<String> nerLabels = Arrays.stream(parts.get(1).split(" "))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
+        List<String> nerWords = Arrays.stream(parts.get(2).split(" "))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
         if (nerLabels.size() != nerWords.size()) {
           continue;
         }

@@ -1,11 +1,10 @@
 package zemberek.lm.compression;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.io.Files;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +12,7 @@ import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
 import zemberek.core.SpaceTabTokenizer;
+import zemberek.core.Stopwatch;
 import zemberek.core.io.LineIterator;
 import zemberek.core.io.SimpleTextReader;
 import zemberek.core.logging.Log;
@@ -23,7 +23,7 @@ import zemberek.lm.backoff.SimpleBackoffNgramModel;
 
 public class SmoothLmTest {
 
-  URL TINY_ARPA_URL = Resources.getResource("tiny.arpa");
+  URL TINY_ARPA_URL = SmoothLmTest.class.getResource("/tiny.arpa");
 
   @Test
   public void testGeneration() throws IOException {
@@ -38,12 +38,15 @@ public class SmoothLmTest {
   File getTinyArpaFile() throws IOException {
     File tmp = File.createTempFile("tiny", ".arpa");
     Log.info("Temporary test Arpa model file %s", tmp);
-    Files.copy(new File(TINY_ARPA_URL.getFile()), tmp);
+    Files.copy(
+        new File(TINY_ARPA_URL.getFile()).toPath(),
+        tmp.toPath(),
+        StandardCopyOption.REPLACE_EXISTING);
     return tmp;
   }
 
   private File getTinyLmFile() throws IOException {
-    File tmp = Files.createTempDir();
+    File tmp = Files.createTempDirectory("smoothlm_test").toFile();
     tmp.deleteOnExit();
     final File lmFile = new File(tmp, "tiny.slm");
     Log.info("Temporary test compressed model file %s", lmFile);
@@ -58,7 +61,7 @@ public class SmoothLmTest {
 
   @Test
   public void testNgramKeyExactMatch() throws IOException {
-    File lmDir = Files.createTempDir();
+    File lmDir = Files.createTempDirectory("smoothlm_test").toFile();
     lmDir.deleteOnExit();
     MultiFileUncompressedLm.generate(getTinyArpaFile(), lmDir, "utf-8", 4).getLmDir();
     final File lmFile = new File(lmDir, "tiny.slm");

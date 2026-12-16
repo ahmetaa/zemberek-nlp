@@ -1,6 +1,5 @@
 package zemberek.core.collections;
 
-import com.google.common.collect.Lists;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -266,7 +265,7 @@ public class Histogram<T> implements Iterable<T> {
     List<IntValueMap.Entry<T>> l = map.getAsEntryList();
     Collections.sort(l);
     List<T> result = l.stream().map(e -> e.key).collect(Collectors.toList());
-    return Lists.newArrayList(result.subList(0, n));
+    return new ArrayList<>(result.subList(0, n));
   }
 
   /**
@@ -428,8 +427,11 @@ public class Histogram<T> implements Iterable<T> {
    * @return Elements in a list sorted by count, descending.
    */
   public List<T> getSortedList() {
-    List<T> l = Lists.newArrayListWithCapacity(map.size());
-    l.addAll(getSortedEntryList().stream().map(entry -> entry.key).collect(Collectors.toList()));
+    List<IntValueMap.Entry<T>> entries = getSortedEntryList();
+    List<T> l = new ArrayList<>(entries.size());
+    for (IntValueMap.Entry<T> entry : entries) {
+      l.add(entry.key);
+    }
     return l;
   }
 
@@ -489,7 +491,10 @@ public class Histogram<T> implements Iterable<T> {
    * @return Elements in a list sorted by the given comparator..
    */
   public List<T> getSortedList(Comparator<T> comp) {
-    List<T> l = Lists.newArrayList(map);
+    List<T> l = new ArrayList<>(map.size());
+    for (T t : map) {
+      l.add(t);
+    }
     l.sort(comp);
     return l;
   }

@@ -17,7 +17,6 @@
 
 package zemberek.core.io;
 
-import com.google.common.base.Preconditions;
 import java.io.BufferedOutputStream;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -29,6 +28,7 @@ import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Objects;
 
 /**
  * SimpleTextWriter is generally used for writing information to the files easily.
@@ -86,7 +86,7 @@ public final class SimpleTextWriter implements AutoCloseable {
    * @throws java.io.IOException if an error occurs while accessing fileName
    */
   public SimpleTextWriter(String fileName, String encoding) throws IOException {
-    Preconditions.checkNotNull(fileName, "File name cannot be null..");
+    Objects.requireNonNull(fileName, "File name cannot be null..");
     this.os = new BufferedOutputStream(new FileOutputStream(fileName));
     this.writer = IOs.getBufferedWriter(os, encoding);
     this.encoding = encoding;
@@ -105,7 +105,7 @@ public final class SimpleTextWriter implements AutoCloseable {
    * @throws java.io.IOException if an error occurs while accessing fileName
    */
   public SimpleTextWriter(File file, String encoding) throws IOException {
-    Preconditions.checkNotNull(file, "File cannot be null..");
+    Objects.requireNonNull(file, "File cannot be null..");
     this.os = new BufferedOutputStream(new FileOutputStream(file));
     this.writer = IOs.getBufferedWriter(os, encoding);
     this.encoding = encoding;
@@ -369,21 +369,21 @@ public final class SimpleTextWriter implements AutoCloseable {
     private boolean _addNewLineBeforeClose;
 
     public Builder(String fileName) throws IOException {
-      Preconditions.checkNotNull(fileName, "File name cannot be null..");
+      Objects.requireNonNull(fileName, "File name cannot be null..");
       _encoding = Charset.defaultCharset().name();
       _os = new BufferedOutputStream(new FileOutputStream(fileName));
       this._writer = IOs.getBufferedWriter(_os, _encoding);
     }
 
     public Builder(OutputStream os) {
-      Preconditions.checkNotNull(os, "File name cannot be null..");
+      Objects.requireNonNull(os, "File name cannot be null..");
       _encoding = Charset.defaultCharset().name();
       this._os = os;
       this._writer = IOs.getBufferedWriter(os, _encoding);
     }
 
     public Builder(File file) throws IOException {
-      Preconditions.checkNotNull(file, "File name cannot be null..");
+      Objects.requireNonNull(file, "File name cannot be null..");
       _encoding = Charset.defaultCharset().name();
       _os = new BufferedOutputStream(new FileOutputStream(file));
       this._writer = IOs.getBufferedWriter(_os, _encoding);

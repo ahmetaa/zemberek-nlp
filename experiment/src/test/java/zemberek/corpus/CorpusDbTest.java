@@ -1,11 +1,11 @@
 package zemberek.corpus;
 
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +57,7 @@ public class CorpusDbTest {
 
     for (Integer key : docMap.keySet()) {
       CorpusDocument doc = docMap.get(key);
-      List<String> paragraphs = Splitter.on("\n").splitToList(doc.content);
+      List<String> paragraphs = Arrays.asList(doc.content.split("\n", -1));
       List<String> sentences = TurkishSentenceExtractor.DEFAULT.fromParagraphs(paragraphs);
       storage.saveSentences(key, sentences);
     }

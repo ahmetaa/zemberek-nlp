@@ -2,7 +2,6 @@ package zemberek.morphology.analysis;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.google.common.base.Preconditions;
 import java.util.function.Function;
 import zemberek.tokenization.Token;
 
@@ -44,19 +43,27 @@ public class AnalysisCache {
      */
     @Deprecated
     public Builder staticCacheSize(int staticCacheSize) {
-      Preconditions.checkArgument(staticCacheSize >= 0,
-          "Static cache size cannot be negative. But it is %d", staticCacheSize);
+      if (staticCacheSize < 0) {
+        throw new IllegalArgumentException(
+            String.format("Static cache size cannot be negative. But it is %d", staticCacheSize));
+      }
       return this;
     }
 
     public Builder dynamicCacheSize(int initial, int max) {
-      Preconditions.checkArgument(initial >= 0,
-          "Cache initial size cannot be negative. But it is %d", initial);
-      Preconditions.checkArgument(max >= 0,
-          "Cache max size cannot be negative. But it is %d", max);
-      Preconditions.checkArgument(max <= CACHE_CAPACITY_LIMIT,
-          "Cache max size cannot be larger than %d. But it is %d",
-          CACHE_CAPACITY_LIMIT, max);
+      if (initial < 0) {
+        throw new IllegalArgumentException(
+            String.format("Cache initial size cannot be negative. But it is %d", initial));
+      }
+      if (max < 0) {
+        throw new IllegalArgumentException(
+            String.format("Cache max size cannot be negative. But it is %d", max));
+      }
+      if (max > CACHE_CAPACITY_LIMIT) {
+        throw new IllegalArgumentException(
+            String.format("Cache max size cannot be larger than %d. But it is %d",
+                CACHE_CAPACITY_LIMIT, max));
+      }
       this._initialSize = initial;
       this._maxSize = max;
       return this;

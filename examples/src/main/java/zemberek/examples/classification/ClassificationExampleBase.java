@@ -1,10 +1,10 @@
 package zemberek.examples.classification;
 
-import com.google.common.base.Splitter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import zemberek.core.turkish.Turkish;
@@ -54,7 +54,7 @@ public class ClassificationExampleBase {
 
   protected String splitWords(String sentence) {
 
-    List<String> tokens = Splitter.on(" ").splitToList(sentence);
+    List<String> tokens = Arrays.asList(sentence.split(" ", -1));
     // assume first is label. Remove label from sentence for morphological analysis.
     String label = tokens.get(0);
     tokens = tokens.subList(1, tokens.size());
@@ -97,7 +97,7 @@ public class ClassificationExampleBase {
 
   protected String replaceWordsWithLemma(String sentence) {
 
-    List<String> tokens = Splitter.on(" ").splitToList(sentence);
+    List<String> tokens = Arrays.asList(sentence.split(" ", -1));
     // assume first is label. Remove label from sentence for morphological analysis.
     String label = tokens.get(0);
     tokens = tokens.subList(1, tokens.size());

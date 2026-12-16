@@ -1,14 +1,13 @@
 package zemberek.apps.lm;
 
 import com.beust.jcommander.Parameter;
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.Collator;
 import java.util.*;
 
@@ -94,7 +93,7 @@ public class GenerateVocabulary extends ConsoleApp {
       Log.info("Amount of words to exclude using exclude file: %d", wordsToExclude.size());
     }
 
-    Set<String> intersection = Sets.newHashSet(wordsToExclude);
+    Set<String> intersection = new HashSet<>(wordsToExclude);
     intersection.retainAll(wordsToInclude);
 
     if (intersection.size() != 0) {
@@ -112,7 +111,11 @@ public class GenerateVocabulary extends ConsoleApp {
       int count = 0;
       while ((line = reader.readLine()) != null) {
         List<String> words = new ArrayList<>(10);
-        for (String word : Splitter.on(" ").omitEmptyStrings().trimResults().split(line)) {
+        for (String rawWord : line.split(" ")) {
+          String word = rawWord.trim();
+          if (word.isEmpty()) {
+            continue;
+          }
           if (word.length() > 30) {
             Log.warn("Too long word %s", word);
           }
@@ -152,17 +155,20 @@ public class GenerateVocabulary extends ConsoleApp {
       Log.info("Coverage: %.3f",
               100d * ((double) histogram.totalCount(mostFrequent)) / histogram.totalCount());
 
-      LinkedHashSet<String> resultSet = Sets.newLinkedHashSet(mostFrequent);
+      LinkedHashSet<String> resultSet = new LinkedHashSet<>(mostFrequent);
       resultSet.addAll(wordsToInclude);
       resultSet.removeAll(wordsToExclude);
 
-      List<String> result = Lists.newArrayList(resultSet);
+      List<String> result = new ArrayList<>(resultSet);
       Log.info("Total size of vocabulary: %d", result.size());
       if (ordered) {
         Log.info("Sorting file with word order.");
         Collections.sort(result, collator);
       }
-      com.google.common.io.Files.createParentDirs(outFile);
+      Path parent = outFile.toPath().toAbsolutePath().getParent();
+      if (parent != null) {
+        Files.createDirectories(parent);
+      }
       Log.info("Saving to vocabulary file: %s", outFile);
       if (!writeFrequencies) {
         SimpleTextWriter.utf8Builder(outFile).addNewLineBeforClose().build().writeLines(result);
@@ -185,7 +191,7 @@ public class GenerateVocabulary extends ConsoleApp {
       if (!file.isFile()) {
         throw new IllegalArgumentException("Include file is not a file: " + file);
       }
-      return Sets.newHashSet(SimpleTextReader.trimmingUTF8Reader(file).asStringList());
+      return new HashSet<>(SimpleTextReader.trimmingUTF8Reader(file).asStringList());
     } else return Collections.emptySet();
   }
 

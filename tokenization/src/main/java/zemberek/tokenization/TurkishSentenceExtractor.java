@@ -1,11 +1,11 @@
 package zemberek.tokenization;
 
-import com.google.common.base.Splitter;
-import com.google.common.io.Resources;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -48,7 +48,8 @@ public class TurkishSentenceExtractor extends PerceptronSegmenter {
 
   private static TurkishSentenceExtractor fromDefaultModel() throws IOException {
     try (DataInputStream dis = IOUtil.getDataInputStream(
-        Resources.getResource("tokenization/sentence-boundary-model.bin").openStream())) {
+        TurkishSentenceExtractor.class.getResourceAsStream(
+            "/tokenization/sentence-boundary-model.bin"))) {
       return new TurkishSentenceExtractor(load(dis));
     }
   }
@@ -68,8 +69,12 @@ public class TurkishSentenceExtractor extends PerceptronSegmenter {
     }
 
     public Builder useModelFromResource(String resource) throws IOException {
-      try (DataInputStream dis = IOUtil.getDataInputStream(
-          Resources.getResource(resource).openStream())) {
+      InputStream is = TurkishSentenceExtractor.class.getClassLoader()
+          .getResourceAsStream(resource);
+      if (is == null) {
+        throw new IOException("Resource not found: " + resource);
+      }
+      try (DataInputStream dis = IOUtil.getDataInputStream(is)) {
         this._model = load(dis);
       }
       return this;
@@ -255,7 +260,7 @@ public class TurkishSentenceExtractor extends PerceptronSegmenter {
    * @return a list of String representing sentences.
    */
   public List<String> fromDocument(String document) {
-    List<String> lines = Splitter.on(LINE_BREAK_PATTERN).splitToList(document);
+    List<String> lines = Arrays.asList(LINE_BREAK_PATTERN.split(document, -1));
     return fromParagraphs(lines);
   }
 

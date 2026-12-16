@@ -1,7 +1,7 @@
 package zemberek.langid;
 
-import com.google.common.collect.Sets;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -55,6 +55,6 @@ public enum Language {
   }
 
   public static Set<String> languageIdSet() {
-    return Sets.newLinkedHashSet(Arrays.asList(allLanguages()));
+    return new LinkedHashSet<>(Arrays.asList(allLanguages()));
   }
 }

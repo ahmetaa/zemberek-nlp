@@ -1,10 +1,9 @@
 package zemberek.morphology.ambiguity;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Sets;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -244,7 +243,7 @@ class RuleBasedDisambiguator {
       }
     }
 
-    static Set<Morpheme> possesviveMorphemes = Sets.newHashSet(
+    static Set<Morpheme> possesviveMorphemes = Set.of(
         TurkishMorphotactics.p1sg,
         TurkishMorphotactics.p2sg,
         TurkishMorphotactics.p3sg,
@@ -483,7 +482,7 @@ class RuleBasedDisambiguator {
       return true;
     }
     if (ruleInput.contains("|")) {
-      List<String> words = Splitter.on("|").splitToList(ruleInput);
+      List<String> words = Arrays.asList(ruleInput.split("\\|", -1));
       for (String word : words) {
         if (checkInput(input, word)) {
           return true;
@@ -526,7 +525,7 @@ class RuleBasedDisambiguator {
     return in.contains("Prop]") || in.contains("Abbrv]");
   }
 
-  private static Set<String> possession = Sets.newHashSet("P1sg", "P2sg", "P1pl", "P2pl", "P3pl");
+  private static Set<String> possession = Set.of("P1sg", "P2sg", "P1pl", "P2pl", "P3pl");
 
   private static boolean containsAny(String in, Set<String> set) {
     for (String s : set) {

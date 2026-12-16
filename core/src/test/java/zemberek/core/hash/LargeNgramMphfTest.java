@@ -1,18 +1,18 @@
 package zemberek.core.hash;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.io.Files;
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 
 public class LargeNgramMphfTest {
 
@@ -53,7 +53,7 @@ public class LargeNgramMphfTest {
   }
 
   private File generateBinaryGramFile(int order, int gramCount, int[][] keys) throws IOException {
-    File tempDir = Files.createTempDir();
+    File tempDir = Files.createTempDirectory("mphf-test").toFile();
     File file = new File(tempDir, "grams");
     System.out.println("writing");
     DataOutputStream dos = new DataOutputStream(

@@ -1,14 +1,11 @@
 package zemberek.morphology.lexicon.tr;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Splitter;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
-import com.google.common.io.Files;
-import com.google.common.io.LineProcessor;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -35,7 +32,7 @@ import zemberek.morphology.lexicon.RootLexicon;
 
 public class TurkishDictionaryLoader {
 
-  public static final List<String> DEFAULT_DICTIONARY_RESOURCES = ImmutableList.of(
+  public static final List<String> DEFAULT_DICTIONARY_RESOURCES = List.of(
       "tr/master-dictionary.dict",
       "tr/non-tdk.dict",
       "tr/proper.dict",
@@ -44,10 +41,22 @@ public class TurkishDictionaryLoader {
       "tr/person-names.dict"
   );
   static final Pattern DASH_QUOTE_MATCHER = Pattern.compile("['.]");
-  private static final Splitter METADATA_SPLITTER = Splitter.on(";").trimResults()
-      .omitEmptyStrings();
-  private static final Splitter POS_SPLITTER = Splitter.on(",").trimResults();
-  private static final Splitter ATTRIBUTE_SPLITTER = Splitter.on(",").trimResults();
+
+  private static List<String> splitTrimmed(String input, char delimiter, boolean omitEmpty) {
+    List<String> result = new ArrayList<>();
+    int start = 0;
+    int len = input.length();
+    for (int i = 0; i <= len; i++) {
+      if (i == len || input.charAt(i) == delimiter) {
+        String part = input.substring(start, i).trim();
+        if (!omitEmpty || !part.isEmpty()) {
+          result.add(part);
+        }
+        start = i + 1;
+      }
+    }
+    return result;
+  }
 
   public static RootLexicon loadDefaultDictionaries()
       throws IOException {
@@ -61,7 +70,7 @@ public class TurkishDictionaryLoader {
 
   public static RootLexicon loadFromResources(Collection<String> resourcePaths)
       throws IOException {
-    List<String> lines = Lists.newArrayList();
+    List<String> lines = new ArrayList<>();
     for (String resourcePath : resourcePaths) {
       lines.addAll(TextIO.loadLinesFromResource(resourcePath, "##"));
     }
@@ -69,12 +78,24 @@ public class TurkishDictionaryLoader {
   }
 
   public static RootLexicon load(File input) throws IOException {
-    return Files.asCharSource(input, Charsets.UTF_8).readLines(new TextLexiconProcessor());
+    return loadWithProcessor(input, new TextLexiconProcessor());
   }
 
   public static RootLexicon loadInto(RootLexicon lexicon, File input) throws IOException {
-    return Files
-        .asCharSource(input, Charsets.UTF_8).readLines(new TextLexiconProcessor(lexicon));
+    return loadWithProcessor(input, new TextLexiconProcessor(lexicon));
+  }
+
+  private static RootLexicon loadWithProcessor(File input, TextLexiconProcessor processor)
+      throws IOException {
+    try (BufferedReader reader = Files.newBufferedReader(input.toPath(), StandardCharsets.UTF_8)) {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        if (!processor.processLine(line)) {
+          break;
+        }
+      }
+    }
+    return processor.getResult();
   }
 
   public static DictionaryItem loadFromString(String dictionaryLine) {
@@ -166,8 +187,8 @@ public class TurkishDictionaryLoader {
       }
       // Strip brackets.
       meta = meta.substring(1, meta.length() - 1);
-      EnumMap<MetaDataId, String> metadataIds = Maps.newEnumMap(MetaDataId.class);
-      for (String chunk : METADATA_SPLITTER.split(meta)) {
+      EnumMap<MetaDataId, String> metadataIds = new EnumMap<>(MetaDataId.class);
+      for (String chunk : splitTrimmed(meta, ';', true)) {
         if (!chunk.contains(":")) {
           throw new LexiconException("Line " + line + " has malformed meta-data chunk" + chunk
               + " it should have a ':' symbol.");
@@ -198,12 +219,12 @@ public class TurkishDictionaryLoader {
     }
   }
 
-  static class TextLexiconProcessor implements LineProcessor<RootLexicon> {
+  static class TextLexiconProcessor {
 
     static final TurkishAlphabet alphabet = TurkishAlphabet.INSTANCE;
 
     final RootLexicon rootLexicon;
-    List<LineData> lateEntries = Lists.newArrayList();
+    List<LineData> lateEntries = new ArrayList<>();
 
     public TextLexiconProcessor() {
       this(new RootLexicon());
@@ -357,8 +378,7 @@ public class TurkishDictionaryLoader {
           }
         }
       } else if (pronunciation.indexOf(',') >= 0) {
-        List<String> parts = ATTRIBUTE_SPLITTER.omitEmptyStrings()
-            .splitToList(pronunciation.toLowerCase(locale));
+        List<String> parts = splitTrimmed(pronunciation.toLowerCase(locale), ',', true);
         if (parts.isEmpty()) {
           throw new LexiconException("Empty pronunciation in: " + data.word);
         }
@@ -434,7 +454,7 @@ public class TurkishDictionaryLoader {
       } else {
         PrimaryPos primaryPos = null;
         SecondaryPos secondaryPos = null;
-        List<String> tokens = POS_SPLITTER.splitToList(posStr);
+        List<String> tokens = splitTrimmed(posStr, ',', false);
 
         if (tokens.size() > 2) {
           throw new RuntimeException("Only two POS tokens are allowed in data chunk:" + posStr);
@@ -507,7 +527,7 @@ public class TurkishDictionaryLoader {
         //  if (!posData.primaryPos.equals(PrimaryPos.Punctuation))
         inferMorphemicAttributes(word, posData, attributesList);
       } else {
-        for (String s : ATTRIBUTE_SPLITTER.split(data)) {
+        for (String s : splitTrimmed(data, ',', false)) {
           if (!RootAttribute.converter().enumExists(s)) {
             throw new RuntimeException(
                 "Unrecognized attribute data [" + s + "] in data chunk :[" + data + "]");

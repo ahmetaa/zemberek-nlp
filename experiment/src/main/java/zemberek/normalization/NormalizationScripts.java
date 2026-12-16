@@ -1,8 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Splitter;
-import com.google.common.collect.HashMultimap;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.Charset;
@@ -11,9 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionService;
@@ -116,7 +116,7 @@ public class NormalizationScripts {
         .loadFromUtf8File(noisyRoot.resolve("incorrect"), ' ');
     incorrectFromNoisy.removeSmaller(2);
 
-    HashMultimap<String, String> mmClean = HashMultimap.create();
+    Map<String, Set<String>> mmClean = new HashMap<>();
 
     for (String s : correctFromClean) {
       String a = TurkishAlphabet.INSTANCE.toAscii(s);
@@ -124,11 +124,11 @@ public class NormalizationScripts {
         continue;
       }
       if (correctFromClean.contains(a)) {
-        mmClean.put(a, s);
+        mmClean.computeIfAbsent(a, k -> new HashSet<>()).add(s);
       }
     }
 
-    HashMultimap<String, String> mm = HashMultimap.create();
+    Map<String, Set<String>> mm = new HashMap<>();
 
     for (String s : correctFromClean) {
       String a = TurkishAlphabet.INSTANCE.toAscii(s);
@@ -136,7 +136,7 @@ public class NormalizationScripts {
         continue;
       }
       if (incorrectFromNoisy.contains(a)) {
-        mm.put(a, s);
+        mm.computeIfAbsent(a, k -> new HashSet<>()).add(s);
       }
     }
 
@@ -146,7 +146,7 @@ public class NormalizationScripts {
         continue;
       }
       if (mmClean.containsKey(a)) {
-        mm.putAll(a, mmClean.get(a));
+        mm.computeIfAbsent(a, k -> new HashSet<>()).addAll(mmClean.get(a));
       }
     }
 
@@ -245,7 +245,7 @@ public class NormalizationScripts {
   }
 
   static void getQuestionSuffixes(Path in, Path out) throws IOException {
-    List<String> splitLines = Files.readAllLines(in, Charsets.UTF_8);
+    List<String> splitLines = Files.readAllLines(in, StandardCharsets.UTF_8);
     Histogram<String> endings = new Histogram<>();
     for (String splitLine : splitLines) {
       String[] tokens = splitLine.split("=");
@@ -472,7 +472,7 @@ public class NormalizationScripts {
           // identify and check morphology to be sure.
           String l = lid.identify(join);
           if (l.equals("tr")) {
-            List<String> words = Splitter.on(' ').splitToList(k);
+            List<String> words = Arrays.asList(k.split(" ", -1));
             int accepted = 0;
             for (String word : words) {
               WordAnalysis a = morphology.analyze(word);

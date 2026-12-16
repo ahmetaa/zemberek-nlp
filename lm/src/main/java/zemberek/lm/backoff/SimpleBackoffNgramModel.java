@@ -1,11 +1,10 @@
 package zemberek.lm.backoff;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Splitter;
-import com.google.common.io.Files;
-import com.google.common.io.LineProcessor;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -56,7 +55,16 @@ public class SimpleBackoffNgramModel extends BaseLanguageModel implements NgramL
           "Unigram weight must be between 0 and 1 but it is:" + unigramWeigth);
     }
     ArpaLoader converter = new ArpaLoader(unigramWeigth);
-    return Files.asCharSource(arpaModel, Charsets.UTF_8).readLines(converter);
+    try (BufferedReader reader = Files.newBufferedReader(
+        arpaModel.toPath(), StandardCharsets.UTF_8)) {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        if (!converter.processLine(line)) {
+          break;
+        }
+      }
+    }
+    return converter.getResult();
   }
 
   /**
@@ -218,7 +226,7 @@ public class SimpleBackoffNgramModel extends BaseLanguageModel implements NgramL
 
   }
 
-  private static class ArpaLoader implements LineProcessor<SimpleBackoffNgramModel> {
+  private static class ArpaLoader {
 
     public static final int DEFAULT_UNKNOWN_PROBABILITY = -20;
     private final Pattern SPLIT_PATTERN = Pattern.compile("\\s+");
@@ -258,11 +266,11 @@ public class SimpleBackoffNgramModel extends BaseLanguageModel implements NgramL
           } else if (started && clean.startsWith("ngram")) {
             started = true;
             int count = 0, i = 0;
-            for (String str : Splitter.on("=").trimResults().split(clean)) {
+            for (String str : clean.split("=", -1)) {
               if (i++ == 0) {
                 continue;
               }
-              count = Integer.parseInt(str);
+              count = Integer.parseInt(str.trim());
             }
             ngramCounts.add(count);
           } else if (started) {
@@ -285,7 +293,7 @@ public class SimpleBackoffNgramModel extends BaseLanguageModel implements NgramL
           if (clean.length() == 0 || clean.startsWith("\\")) {
             break;
           }
-          Iterator<String> it = Splitter.on(SPLIT_PATTERN).split(clean).iterator();
+          Iterator<String> it = Arrays.asList(SPLIT_PATTERN.split(clean, -1)).iterator();
           // parse probabilty
           float logProbability = (float) LogMath.log10ToLog(Double.parseDouble(it.next()));
           if (unigramWeight < 1) {
@@ -331,7 +339,7 @@ public class SimpleBackoffNgramModel extends BaseLanguageModel implements NgramL
           if (clean.length() == 0 || clean.startsWith("\\")) {
             break;
           }
-          Iterator<String> it2 = Splitter.on(SPLIT_PATTERN).split(clean).iterator();
+          Iterator<String> it2 = Arrays.asList(SPLIT_PATTERN.split(clean, -1)).iterator();
           logProbability = (float) LogMath.log10ToLog(Double.parseDouble(it2.next()));
 
           int[] ids = new int[_n];

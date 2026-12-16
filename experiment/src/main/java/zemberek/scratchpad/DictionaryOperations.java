@@ -1,6 +1,5 @@
 package zemberek.scratchpad;
 
-import com.google.common.collect.TreeMultimap;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.URLDecoder;
@@ -16,6 +15,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import zemberek.core.logging.Log;
@@ -200,7 +201,7 @@ public class DictionaryOperations {
     Pattern p1 = Pattern
         .compile("(<td> <a href=\"index\\.php\\?option=com_gts&amp;arama=gts&amp;kelime=)(.+?)(&)");
 
-    TreeMultimap<String, String> result = TreeMultimap.create();
+    Map<String, Set<String>> result = new TreeMap<>();
 
     List<Path> files = Files.walk(root, 2)
         .filter(s -> s.toString().endsWith(".html"))
@@ -213,7 +214,9 @@ public class DictionaryOperations {
       List<String> matches = Regexps.getMatchesForGroup(s, p1, 2);
       String name = URLDecoder.decode(file.toFile().getName().replaceAll("\\.html", ""), "utf-8");
       name = name.toLowerCase(TurkishAlphabet.TR);
-      result.putAll(name, matches);
+      if (!matches.isEmpty()) {
+        result.computeIfAbsent(name, k -> new TreeSet<>()).addAll(matches);
+      }
       if (matches.size() > 0) {
         System.out.println(file);
         System.out.println("---");

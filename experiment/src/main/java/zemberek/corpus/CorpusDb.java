@@ -1,7 +1,7 @@
 package zemberek.corpus;
 
-import com.google.common.io.Resources;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -65,8 +65,14 @@ public class CorpusDb {
   }
 
   public void generateTables() throws SQLException, IOException {
-    String query = Resources.toString(
-        Resources.getResource("corpus/corpus-schema.sql"), StandardCharsets.UTF_8);
+    String query;
+    try (InputStream is = CorpusDb.class.getClassLoader()
+        .getResourceAsStream("corpus/corpus-schema.sql")) {
+      if (is == null) {
+        throw new IOException("Resource not found: corpus/corpus-schema.sql");
+      }
+      query = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+    }
     try (Connection connection = connectionPool.getConnection()) {
       Statement s = connection.createStatement();
       s.execute(query);

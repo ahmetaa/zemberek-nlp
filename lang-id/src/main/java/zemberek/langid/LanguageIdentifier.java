@@ -1,16 +1,13 @@
 package zemberek.langid;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
-import com.google.common.io.Resources;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,7 +30,7 @@ public class LanguageIdentifier {
   private static Pattern whiteSpacePattern = Pattern
       .compile("\\s+", Pattern.DOTALL | Pattern.MULTILINE);
   public final int order;
-  private Map<String, CharNgramLanguageModel> models = Maps.newHashMap();
+  private Map<String, CharNgramLanguageModel> models = new HashMap<>();
   private String[] modelIdArray;
 
   private LanguageIdentifier(Map<String, CharNgramLanguageModel> models) {
@@ -56,22 +53,28 @@ public class LanguageIdentifier {
    * @throws IOException In case of an IO error.
    */
   public static LanguageIdentifier fromInternalModelGroup(String groupId) throws IOException {
-    Set<String> languages = Sets.newHashSet();
+    Set<String> languages = new HashSet<>();
     String languageList = "/models/" + groupId + "/langs.txt";
-    try (InputStream is = Resources.getResource(LanguageIdentifier.class, languageList)
-        .openStream()) {
+    InputStream langStream = LanguageIdentifier.class.getResourceAsStream(languageList);
+    if (langStream == null) {
+      throw new IllegalArgumentException("No internal resource found: " + languageList);
+    }
+    try (InputStream is = langStream) {
       String langLine = SimpleTextReader.trimmingReader(is, "utf-8").asString().trim();
-      for (String langStr : Splitter.on(",").omitEmptyStrings().trimResults().split(langLine)) {
-        languages.add(langStr);
+      for (String langStr : langLine.split(",")) {
+        String trimmed = langStr.trim();
+        if (!trimmed.isEmpty()) {
+          languages.add(trimmed);
+        }
       }
     }
     if (languages.size() == 0) {
       throw new IllegalArgumentException("No language is provided!");
     }
-    Map<String, CharNgramLanguageModel> map = Maps.newHashMap();
+    Map<String, CharNgramLanguageModel> map = new HashMap<>();
     for (String language : languages) {
       String resourceName = "/models/" + groupId + "/" + language + ".clm";
-      InputStream is = Resources.getResource(LanguageIdentifier.class, resourceName).openStream();
+      InputStream is = LanguageIdentifier.class.getResourceAsStream(resourceName);
       if (is == null) {
         throw new IllegalArgumentException("No internal model found: " + resourceName);
       }
@@ -89,11 +92,11 @@ public class LanguageIdentifier {
    */
   public static LanguageIdentifier fromInternalModels() throws IOException {
     String[] languages = Language.allLanguages();
-    Map<String, CharNgramLanguageModel> map = Maps.newHashMap();
-    Set<String> langs = Sets.newHashSet(languages);
+    Map<String, CharNgramLanguageModel> map = new HashMap<>();
+    Set<String> langs = new HashSet<>(Arrays.asList(languages));
     for (String language : langs) {
       String resourceName = "/models/compressed/" + language + ".clm";
-      InputStream is = Resources.getResource(LanguageIdentifier.class, resourceName).openStream();
+      InputStream is = LanguageIdentifier.class.getResourceAsStream(resourceName);
       if (is == null) {
         throw new IllegalArgumentException("No internal model found: " + resourceName);
       }
@@ -105,7 +108,7 @@ public class LanguageIdentifier {
 
   private static Map<String, CharNgramLanguageModel> getModelsFromDir(File dir, boolean compressed)
       throws IOException {
-    Map<String, CharNgramLanguageModel> map = Maps.newHashMap();
+    Map<String, CharNgramLanguageModel> map = new HashMap<>();
     if (!dir.exists()) {
       throw new IllegalArgumentException("Training data directory does not exist:" + dir);
     }
@@ -140,8 +143,8 @@ public class LanguageIdentifier {
 
   public static LanguageIdentifier generateFromCounts(File countModelsDir, String[] languages)
       throws IOException {
-    Map<String, File> modelFileMap = Maps.newHashMap();
-    Map<String, CharNgramLanguageModel> modelMap = Maps.newHashMap();
+    Map<String, File> modelFileMap = new HashMap<>();
+    Map<String, CharNgramLanguageModel> modelMap = new HashMap<>();
     File[] allFiles = countModelsDir.listFiles();
     int order = 3;
     if (allFiles == null || allFiles.length == 0) {
@@ -192,7 +195,7 @@ public class LanguageIdentifier {
   }
 
   public List<CharNgramLanguageModel> getModels() {
-    return Lists.newArrayList(models.values());
+    return new ArrayList<>(models.values());
   }
 
   private int[] getSequencial(String content) {
@@ -250,7 +253,7 @@ public class LanguageIdentifier {
    * @return The language id's that this identifier can detect.
    */
   public Set<String> getLanguages() {
-    Set<String> all = Sets.newHashSet(models.keySet());
+    Set<String> all = new HashSet<>(models.keySet());
     all.remove(BaseCharNgramModel.UNKNOWN);
     return all;
   }
@@ -425,7 +428,7 @@ public class LanguageIdentifier {
     } else {
       samplingPoints = getStepping(input, maxSampleCount);
     }
-    List<ModelScore> modelScores = Lists.newArrayListWithCapacity(modelIdArray.length);
+    List<ModelScore> modelScores = new ArrayList<>(modelIdArray.length);
     for (CharNgramLanguageModel model : models.values()) {
       modelScores.add(new ModelScore(model, 0));
     }
@@ -457,7 +460,7 @@ public class LanguageIdentifier {
     } else {
       samplingPoints = getStepping(input, maxSampleCount);
     }
-    List<ModelScore> modelScores = Lists.newArrayListWithCapacity(modelIdArray.length);
+    List<ModelScore> modelScores = new ArrayList<>(modelIdArray.length);
     for (CharNgramLanguageModel model : models.values()) {
       modelScores.add(new ModelScore(model, 0));
     }

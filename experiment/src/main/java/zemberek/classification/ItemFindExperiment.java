@@ -1,13 +1,12 @@
 package zemberek.classification;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -62,7 +61,7 @@ public class ItemFindExperiment {
 
     List<String> allLabeled = TextIO.loadLines(labeled);
     for (String s : allNone) {
-      ArrayList<String> tokens = new ArrayList<>(Splitter.on(" ").splitToList(s));
+      ArrayList<String> tokens = new ArrayList<>(Arrays.asList(s.split(" ", -1)));
       String rndLine = allLabeled.get(rnd.nextInt(allLabeled.size()));
       tokens.add(rnd.nextInt(tokens.size()), rndLine);
       test.add("__label__rec_notice " + String.join(" ", tokens));
@@ -82,7 +81,7 @@ public class ItemFindExperiment {
 
       List<String> all = Files.readAllLines(test);
       for (String s : all) {
-        List<String> tokens = Splitter.on(" ").splitToList(s);
+        List<String> tokens = Arrays.asList(s.split(" ", -1));
         List<String> rest = tokens.subList(1, tokens.size());
 
         List<String> grams = getGrams(rest, 7);
@@ -126,7 +125,7 @@ public class ItemFindExperiment {
   static List<String> getGrams(List<String> tokens, int gram) {
     if (gram > tokens.size()) {
       String s = String.join(" ", tokens);
-      return Lists.newArrayList(s);
+      return new ArrayList<>(List.of(s));
     }
     List<String> result = new ArrayList<>();
     for (int i = 0; i < tokens.size() - gram; i++) {

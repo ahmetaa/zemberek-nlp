@@ -1,6 +1,5 @@
 package zemberek.core.text;
 
-import com.google.common.base.Joiner;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -76,7 +75,7 @@ public abstract class TextSegmenter {
             if (buffer.size() == 0) {
               results.add(sub);
             } else {
-              results.add(Joiner.on(" ").join(buffer) + " " + sub);
+              results.add(String.join(" ", buffer) + " " + sub);
             }
             if (findSingle) {
               return;

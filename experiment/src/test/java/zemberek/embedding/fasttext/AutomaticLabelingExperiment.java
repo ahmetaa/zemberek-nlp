@@ -1,6 +1,5 @@
 package zemberek.embedding.fasttext;
 
-import com.google.common.base.Stopwatch;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import zemberek.core.ScoredItem;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.embeddings.Args;
 import zemberek.core.embeddings.FastText;

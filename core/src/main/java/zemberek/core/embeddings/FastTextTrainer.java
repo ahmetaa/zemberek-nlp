@@ -1,18 +1,19 @@
 package zemberek.core.embeddings;
 
-import com.google.common.base.Stopwatch;
-import com.google.common.eventbus.EventBus;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionService;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.IntVector;
 import zemberek.core.logging.Log;
 import zemberek.core.text.BlockTextLoader;
@@ -21,10 +22,10 @@ import zemberek.core.text.TextIO;
 
 public class FastTextTrainer {
 
-  private static EventBus eventBus = new EventBus();
+  private final List<Consumer<Progress>> progressListeners = new CopyOnWriteArrayList<>();
 
-  public EventBus getEventBus() {
-    return eventBus;
+  public void addProgressListener(Consumer<Progress> listener) {
+    progressListeners.add(listener);
   }
 
   private Args args_;
@@ -84,7 +85,8 @@ public class FastTextTrainer {
           stopwatch,
           dict_,
           args_,
-          tokenCount));
+          tokenCount,
+          progressListeners));
     }
     es.shutdown();
 
@@ -126,6 +128,7 @@ public class FastTextTrainer {
     Model model;
     Dictionary dictionary;
     Args args_;
+    List<Consumer<Progress>> progressListeners;
 
     TrainTask(int threadId,
         Path input,
@@ -134,7 +137,8 @@ public class FastTextTrainer {
         Stopwatch stopwatch,
         Dictionary dictionary,
         Args args_,
-        AtomicLong tokenCount) {
+        AtomicLong tokenCount,
+        List<Consumer<Progress>> progressListeners) {
       this.threadId = threadId;
       this.input = input;
       this.startCharIndex = startCharIndex;
@@ -143,6 +147,7 @@ public class FastTextTrainer {
       this.tokenCount = tokenCount;
       this.dictionary = dictionary;
       this.args_ = args_;
+      this.progressListeners = progressListeners;
     }
 
     private void printInfo(float progress, float loss) {
@@ -163,7 +168,9 @@ public class FastTextTrainer {
       p.total = args_.epoch * dictionary.ntokens();
       p.current = tokenCount.get();
 
-      eventBus.post(p);
+      for (Consumer<Progress> listener : progressListeners) {
+        listener.accept(p);
+      }
 
     }
 

@@ -1,12 +1,12 @@
 package zemberek.core.enums;
 
-import com.google.common.base.Strings;
-import com.google.common.collect.Collections2;
-import com.google.common.collect.ImmutableMap;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * This is a convenience class for enums that also are represented with strings. This classes can be
@@ -14,7 +14,7 @@ import java.util.Set;
  */
 public class StringEnumMap<T extends StringEnum> {
 
-  private final ImmutableMap<String, T> map;
+  private final Map<String, T> map;
   private final Class<T> clazz;
   private boolean ignoreCase;
 
@@ -24,7 +24,7 @@ public class StringEnumMap<T extends StringEnum> {
 
   private StringEnumMap(Class<T> clazz, boolean ignoreCase) {
     this.clazz = clazz;
-    final ImmutableMap.Builder<String, T> mapBuilder = new ImmutableMap.Builder<>();
+    final Map<String, T> mapBuilder = new LinkedHashMap<>();
     for (T senum : clazz.getEnumConstants()) {
       mapBuilder.put(senum.getStringForm(), senum);
       if (ignoreCase) {
@@ -34,7 +34,7 @@ public class StringEnumMap<T extends StringEnum> {
         }
       }
     }
-    this.map = mapBuilder.build();
+    this.map = Collections.unmodifiableMap(mapBuilder);
     this.ignoreCase = ignoreCase;
   }
 
@@ -43,7 +43,7 @@ public class StringEnumMap<T extends StringEnum> {
   }
 
   public T getEnum(String s) {
-    if (Strings.isNullOrEmpty(s)) {
+    if (s == null || s.isEmpty()) {
       throw new IllegalArgumentException("Input String must have content.");
     }
     T res = map.get(s);
@@ -62,7 +62,7 @@ public class StringEnumMap<T extends StringEnum> {
     if (strings == null || strings.isEmpty()) {
       return Collections.emptyList();
     } else {
-      return Collections2.transform(strings, this::getEnum);
+      return strings.stream().map(this::getEnum).collect(Collectors.toList());
     }
   }
 

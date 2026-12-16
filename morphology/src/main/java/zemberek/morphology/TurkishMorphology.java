@@ -1,11 +1,11 @@
 package zemberek.morphology;
 
-import com.google.common.base.Stopwatch;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import zemberek.core.Stopwatch;
 import zemberek.core.logging.Log;
 import zemberek.core.text.TextUtil;
 import zemberek.core.turkish.PrimaryPos;

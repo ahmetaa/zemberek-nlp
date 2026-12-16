@@ -1,6 +1,5 @@
 package zemberek.core.collections;
 
-import com.google.common.base.Joiner;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -268,23 +267,20 @@ abstract class HashBase<T> {
   }
 
   public String toString() {
-    String keys;
-    if (keyCount < 100) {
-      keys = Joiner.on(", ").join(this.iterator());
-    } else {
-      StringBuilder sb = new StringBuilder();
-      Iterator<T> it = iterator();
-      int i = 0;
-      while (it.hasNext() && i < 100) {
-        sb.append(it.next().toString());
-        if (i < 99) {
-          sb.append(", ");
-        }
-        i++;
+    StringBuilder sb = new StringBuilder();
+    Iterator<T> it = iterator();
+    int i = 0;
+    while (it.hasNext() && i < 100) {
+      if (i > 0) {
+        sb.append(", ");
       }
-      sb.append("...");
-      keys = sb.toString();
+      sb.append(it.next());
+      i++;
     }
+    if (keyCount >= 100) {
+      sb.append("...");
+    }
+    String keys = sb.toString();
     return "[ Size = " + size() + " Capacity = " + capacity() +
         " Remove Count = " + removeCount + " Modulo = " + modulo +
         " Keys = " + keys + " ]";

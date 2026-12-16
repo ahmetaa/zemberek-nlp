@@ -1,6 +1,5 @@
 package zemberek.langid.model;
 
-import com.google.common.collect.Lists;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -10,6 +9,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import zemberek.core.collections.Histogram;
 import zemberek.core.hash.IntHashKeyProvider;
@@ -74,7 +74,7 @@ public class CompressedCharNgramModel extends BaseCharNgramModel implements Char
         }
         Quantizer quantizer = BinningQuantizer.linearBinning(lookup, 8);
         lookups[i] = quantizer.getDequantizer();
-        List<String> keys = Lists.newArrayList(model.gramLogProbs[i].values.keySet());
+        List<String> keys = new ArrayList<>(model.gramLogProbs[i].values.keySet());
 
         int[] fingerprints = new int[keys.size()];
         int[] probabilityIndexes = new int[keys.size()];

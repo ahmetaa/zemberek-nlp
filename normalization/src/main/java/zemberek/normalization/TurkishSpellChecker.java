@@ -1,6 +1,5 @@
 package zemberek.normalization;
 
-import com.google.common.io.Resources;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -51,7 +50,8 @@ public class TurkishSpellChecker {
     this.morphology = morphology;
     StemEndingGraph graph = new StemEndingGraph(morphology);
     this.decoder = new CharacterGraphDecoder(graph.stemGraph);
-    try (InputStream is = Resources.getResource("lm-unigram.slm").openStream()) {
+    try (InputStream is =
+        TurkishSpellChecker.class.getClassLoader().getResource("lm-unigram.slm").openStream()) {
       unigramModel = SmoothLm.builder(is).build();
     }
   }

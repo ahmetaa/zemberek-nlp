@@ -1,7 +1,7 @@
 package zemberek.core.collections;
 
 
-import com.google.common.base.Stopwatch;
+import zemberek.core.Stopwatch;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;

@@ -1,16 +1,15 @@
 package zemberek.morphology.old_ambiguity;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.Maps;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.io.LineIterator;
 import zemberek.core.io.SimpleTextReader;
@@ -26,9 +25,15 @@ import zemberek.tokenization.TurkishTokenizer;
  */
 public class AmbiguityStats {
 
-  private static final Splitter splitter = Splitter.on(" ").omitEmptyStrings().trimResults();
   TurkishMorphology parser;
   TurkishTokenizer lexer = TurkishTokenizer.DEFAULT;
+
+  private static List<String> splitWords(String line) {
+    return Arrays.stream(line.split(" "))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .toList();
+  }
 
   public AmbiguityStats() throws IOException {
     parser = TurkishMorphology.createWithDefaults();
@@ -48,7 +53,7 @@ public class AmbiguityStats {
     LineIterator it = SimpleTextReader.trimmingUTF8Reader(file).getLineIterator();
     while (it.hasNext()) {
       String quotesHyphensNormalzied = TextUtil.normalizeQuotesHyphens(it.next());
-      lines.add(Joiner.on(" ").join(lexer.tokenizeToStrings(quotesHyphensNormalzied)));
+      lines.add(String.join(" ", lexer.tokenizeToStrings(quotesHyphensNormalzied)));
     }
     return lines;
   }
@@ -72,10 +77,10 @@ public class AmbiguityStats {
   public void ambiguousGroupStats(String filename) throws IOException {
     List<String> lines = readAll(filename);
     Histogram<String> uniques = new Histogram<>(1000000);
-    Map<String, Histogram<String>> ambiguityGroups = Maps.newHashMap();
+    Map<String, Histogram<String>> ambiguityGroups = new HashMap<>();
     int total = 0;
     for (String line : lines) {
-      for (String s : splitter.split(line)) {
+      for (String s : splitWords(line)) {
         WordAnalysis results = parser.analyze(s);
         if (++total % 50000 == 0) {
           System.out.println("Processed: " + total);
@@ -131,9 +136,8 @@ public class AmbiguityStats {
     List<String> lines = readAll(filename);
     Histogram<String> uniques = new Histogram<>(1000000);
     int total = 0;
-    Splitter splitter = Splitter.on(" ").omitEmptyStrings().trimResults();
     for (String line : lines) {
-      for (String s : splitter.split(line)) {
+      for (String s : splitWords(line)) {
         WordAnalysis results = parser.analyze(s);
         total++;
         if (total % 50000 == 0) {
@@ -165,9 +169,8 @@ public class AmbiguityStats {
     int total = 0;
     for (String file : filename) {
       List<String> lines = readAll(file);
-      Splitter splitter = Splitter.on(" ").omitEmptyStrings().trimResults();
       for (String line : lines) {
-        for (String s : splitter.split(line)) {
+        for (String s : splitWords(line)) {
           WordAnalysis results = parser.analyze(s);
           total++;
           if (total % 50000 == 0) {

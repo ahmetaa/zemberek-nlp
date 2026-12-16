@@ -1,7 +1,7 @@
 package zemberek.morphology.ambiguity.fast;
 
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -413,7 +413,7 @@ public class FastPerceptronAmbiguityResolver implements AmbiguityResolver {
     }
 
     private final Cache<TrigramKey, IntValueMap<String>> featureCache =
-        CacheBuilder.newBuilder()
+        Caffeine.newBuilder()
             .maximumSize(50_000)
             .build();
 

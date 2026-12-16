@@ -1,6 +1,5 @@
 package zemberek.core.collections;
 
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -120,7 +119,7 @@ public class Trie<T> {
 
   public List<T> getAll() {
     List<T> items = new ArrayList<>(size);
-    List<Node<T>> toWalk = Lists.newArrayList(root);
+    List<Node<T>> toWalk = List.of(root);
     while (!toWalk.isEmpty()) {
       List<Node<T>> n = new ArrayList<>();
       for (Node<T> tNode : toWalk) {

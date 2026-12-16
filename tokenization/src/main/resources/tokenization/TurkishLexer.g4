@@ -6,12 +6,12 @@ lexer grammar TurkishLexer;
 @header {
 package zemberek.tokenization.antlr;
 
-import com.google.common.base.Charsets;
-import com.google.common.collect.Sets;
-import com.google.common.io.Resources;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import zemberek.core.turkish.TurkishAlphabet;
@@ -46,11 +46,12 @@ public static boolean isAbbreviation(String wordWithDot) {
 }
 
 private static Set<String> loadAbbreviations() {
-  Set<String> set = Sets.newHashSet();
-  try {
-    List<String> lines = Resources.readLines(
-        Resources.getResource("tokenization/abbreviations.txt"), Charsets.UTF_8);
-    for (String line : lines) {
+  Set<String> set = new HashSet<>();
+  try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+      TurkishLexer.class.getResourceAsStream("/tokenization/abbreviations.txt"),
+      StandardCharsets.UTF_8))) {
+    String line;
+    while ((line = reader.readLine()) != null) {
       String trimmed = line.trim();
       if (trimmed.isEmpty()) {
         continue;

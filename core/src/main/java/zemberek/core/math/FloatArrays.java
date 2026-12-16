@@ -3,7 +3,6 @@ package zemberek.core.math;
 import static java.lang.Math.abs;
 import static java.lang.Math.sqrt;
 
-import com.google.common.base.Splitter;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -14,6 +13,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import zemberek.core.io.SimpleTextReader;
 import zemberek.core.text.Regexps;
+import zemberek.core.text.TextUtil;
 
 public class FloatArrays {
 
@@ -771,7 +771,7 @@ public class FloatArrays {
   }
 
   public static float[] fromString(String str, String delimiter) {
-    List<String> tokens = Splitter.on(delimiter).trimResults().omitEmptyStrings().splitToList(str);
+    List<String> tokens = TextUtil.splitTrimAndOmitEmpty(str, delimiter);
     float[] result = new float[tokens.size()];
     for (int i = 0; i < result.length; i++) {
       result[i] = Float.parseFloat(tokens.get(i));

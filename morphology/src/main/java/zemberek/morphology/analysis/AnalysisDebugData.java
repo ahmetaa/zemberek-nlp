@@ -2,8 +2,6 @@ package zemberek.morphology.analysis;
 
 import static java.lang.String.format;
 
-import com.google.common.collect.ArrayListMultimap;
-import com.google.common.collect.Multimap;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,7 +22,7 @@ public class AnalysisDebugData {
   public List<SearchPath> paths = new ArrayList<>();
   public Map<SearchPath, String> failedPaths = new HashMap<>();
   public Set<SearchPath> finishedPaths = new LinkedHashSet<>();
-  public Multimap<SearchPath, RejectedTransition> rejectedTransitions = ArrayListMultimap.create();
+  public Map<SearchPath, List<RejectedTransition>> rejectedTransitions = new HashMap<>();
   public List<SingleAnalysis> results = new ArrayList<>();
   public List<SearchPath> resultPaths = new ArrayList<>();
 

@@ -1,6 +1,5 @@
 package zemberek.core.process;
 
-import com.google.common.base.Joiner;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -17,7 +16,7 @@ public class ProcessRunner {
   }
 
   public void execute(ProcessBuilder pb) throws IOException, InterruptedException {
-    System.out.println(Joiner.on(" ").join(pb.command()));
+    System.out.println(String.join(" ", pb.command()));
     Process process = pb.redirectErrorStream(true).directory(processRoot).start();
     new AsyncPipe(process.getErrorStream(), System.err).start();
     new AsyncPipe(process.getInputStream(), System.out).start();
@@ -59,12 +58,12 @@ public class ProcessRunner {
 
   public void execute(ProcessBuilder pb, InputStream is, OutputStream os)
       throws IOException, InterruptedException {
-    System.out.println(Joiner.on(" ").join(pb.command()));
+    System.out.println(String.join(" ", pb.command()));
     execute(pb.directory(processRoot).start(), is, os);
   }
 
   public void execute(ProcessBuilder pb, OutputStream os) throws IOException, InterruptedException {
-    System.out.println(Joiner.on(" ").join(pb.command()));
+    System.out.println(String.join(" ", pb.command()));
     execute(pb.directory(processRoot).start(), os);
   }
 

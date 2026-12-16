@@ -1,6 +1,6 @@
 package zemberek.core.hash;
 
-import com.google.common.collect.Lists;
+import java.util.ArrayList;
 import java.util.List;
 
 public class StringHashKeyProvider implements IntHashKeyProvider {
@@ -12,7 +12,10 @@ public class StringHashKeyProvider implements IntHashKeyProvider {
   }
 
   public StringHashKeyProvider(Iterable<String> iterable) {
-    this.strings = Lists.newArrayList(iterable);
+    this.strings = new ArrayList<>();
+    for (String s : iterable) {
+      this.strings.add(s);
+    }
   }
 
   @Override

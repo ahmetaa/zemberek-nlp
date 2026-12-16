@@ -1,16 +1,18 @@
 package zemberek.tokenization;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.Assert;
 import org.junit.Test;
 
 public class TurkishSentenceExtractorTest {
 
   static List<String> getSentences(String pipeDelimited) {
-    return Splitter.on('|').trimResults().splitToList(pipeDelimited);
+    return Arrays.stream(pipeDelimited.split("\\|", -1))
+        .map(String::trim)
+        .collect(Collectors.toList());
   }
 
   @Test
@@ -69,18 +71,18 @@ public class TurkishSentenceExtractorTest {
 
   private String markBoundariesDocument(String input) {
     List<String> list = TurkishSentenceExtractor.DEFAULT.fromDocument(input);
-    return Joiner.on("|").join(list);
+    return String.join("|", list);
   }
 
 
   private String markBoundariesParagraph(String input) {
     List<String> list = TurkishSentenceExtractor.DEFAULT.fromParagraph(input);
-    return Joiner.on("|").join(list);
+    return String.join("|", list);
   }
 
   private String markBoundariesParagraph(TurkishSentenceExtractor extractor, String input) {
     List<String> list = extractor.fromParagraph(input);
-    return Joiner.on("|").join(list);
+    return String.join("|", list);
   }
 
   @Test

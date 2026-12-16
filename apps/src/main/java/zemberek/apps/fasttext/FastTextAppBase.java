@@ -1,7 +1,6 @@
 package zemberek.apps.fasttext;
 
 import com.beust.jcommander.Parameter;
-import com.google.common.eventbus.Subscribe;
 import java.util.Locale;
 import zemberek.apps.ConsoleApp;
 import zemberek.core.embeddings.FastTextTrainer;
@@ -29,7 +28,6 @@ public abstract class FastTextAppBase extends ConsoleApp {
       description = "Words with lower than this count will be ignored..")
   int minWordCount = WordVectorsTrainer.DEFAULT_MIN_WORD_COUNT;
 
-  @Subscribe
   public void trainingProgress(FastTextTrainer.Progress progress) {
 
     System.out.println(String.format(Locale.ENGLISH, "%d of %d,  lr: %.6f",

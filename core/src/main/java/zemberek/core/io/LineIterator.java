@@ -20,7 +20,6 @@
 
 package zemberek.core.io;
 
-import com.google.common.base.Preconditions;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 /**
  * An Iterator over the lines in a <code>Reader</code>.
@@ -68,12 +68,12 @@ public class LineIterator implements Iterator<String>, AutoCloseable {
   private List<Filter<String>> filters = new ArrayList<>();
 
   public LineIterator(InputStream is) {
-    Preconditions.checkNotNull(is, "InputStream cannot be null!");
+    Objects.requireNonNull(is, "InputStream cannot be null!");
     this.bufferedReader = IOs.getReader(is);
   }
 
   public LineIterator(Reader reader) {
-    Preconditions.checkNotNull(reader, "Reader cannot be null!");
+    Objects.requireNonNull(reader, "Reader cannot be null!");
     if (reader instanceof BufferedReader) {
       this.bufferedReader = (BufferedReader) reader;
     } else {
@@ -82,7 +82,7 @@ public class LineIterator implements Iterator<String>, AutoCloseable {
   }
 
   public LineIterator(Reader reader, boolean trim,List<Filter<String>> filters) {
-    Preconditions.checkNotNull(reader, "Reader cannot be null!");
+    Objects.requireNonNull(reader, "Reader cannot be null!");
     if (reader instanceof BufferedReader) {
       this.bufferedReader = (BufferedReader) reader;
     } else {

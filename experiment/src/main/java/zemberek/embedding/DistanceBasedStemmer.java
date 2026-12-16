@@ -1,6 +1,5 @@
 package zemberek.embedding;
 
-import com.google.common.collect.Lists;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -106,13 +105,13 @@ public class DistanceBasedStemmer {
       SentenceWordAnalysis swa = swaList.get(i);
 
       String s = swaList.get(i).getWordAnalysis().getInput();
-      List<String> bigramContext = Lists.newArrayList(
+      List<String> bigramContext = List.of(
           normalize(swaList.get(i - 1).getWordAnalysis().getInput()),
           normalize(swaList.get(i - 2).getWordAnalysis().getInput()),
           normalize(swaList.get(i + 1).getWordAnalysis().getInput()),
           normalize(swaList.get(i + 2).getWordAnalysis().getInput()));
 
-      List<String> unigramContext = Lists.newArrayList(
+      List<String> unigramContext = List.of(
           normalize(swaList.get(i - 1).getWordAnalysis().getInput()),
           normalize(swaList.get(i + 1).getWordAnalysis().getInput()));
 

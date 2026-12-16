@@ -16,8 +16,8 @@ public class SimpleTextWriterTest {
   File tmpFile;
 
   @Before
-  public void before() {
-    tmpDir = com.google.common.io.Files.createTempDir();
+  public void before() throws IOException {
+    tmpDir = java.nio.file.Files.createTempDirectory("simple-text-writer-test").toFile();
     tmpDir.deleteOnExit();
     tmpFile = new File(tmpDir, "jcaki.txt");
     tmpFile.deleteOnExit();

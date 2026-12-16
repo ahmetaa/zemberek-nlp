@@ -1,6 +1,6 @@
 package zemberek.core.collections;
 
-import com.google.common.base.Stopwatch;
+import zemberek.core.Stopwatch;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;

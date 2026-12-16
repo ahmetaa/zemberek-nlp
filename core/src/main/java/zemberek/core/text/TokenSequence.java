@@ -1,8 +1,5 @@
 package zemberek.core.text;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -33,15 +30,15 @@ public class TokenSequence {
   }
 
   public TokenSequence(String spaceSeparatedWords) {
-    this(Lists.newArrayList(separate(spaceSeparatedWords)));
+    this(separate(spaceSeparatedWords));
   }
 
   public static Builder builder() {
     return new Builder();
   }
 
-  private static Iterable<String> separate(String spaceSeparatedWords) {
-    return Splitter.on(" ").omitEmptyStrings().trimResults().split(spaceSeparatedWords);
+  private static List<String> separate(String spaceSeparatedWords) {
+    return TextUtil.splitTrimAndOmitEmpty(spaceSeparatedWords, ' ');
   }
 
   public static TokenSequence fromStartEndTaggedSequence(String spaceSeparatedWords) {
@@ -62,7 +59,7 @@ public class TokenSequence {
   }
 
   public String asString() {
-    return Joiner.on(" ").join(words);
+    return String.join(" ", words);
   }
 
   public int size() {
@@ -102,7 +99,9 @@ public class TokenSequence {
       return Collections.emptyList();
     }
     if (size < gramSize) {
-      return Lists.newArrayList(asString());
+      List<String> single = new ArrayList<>(1);
+      single.add(asString());
+      return single;
     }
     ArrayList<String> result = new ArrayList<>(size());
     for (int i = 0; i < words.length - gramSize + 1; i++) {

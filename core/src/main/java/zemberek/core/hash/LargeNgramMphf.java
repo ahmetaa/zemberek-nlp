@@ -1,6 +1,5 @@
 package zemberek.core.hash;
 
-import com.google.common.io.Files;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.Closeable;
@@ -67,7 +66,7 @@ public class LargeNgramMphf implements Mphf {
    * @throws IOException If an error occurs during file access.
    */
   public static LargeNgramMphf generate(File file, int chunkBits) throws IOException {
-    File tmp = Files.createTempDir();
+    File tmp = java.nio.file.Files.createTempDirectory("mphf").toFile();
     Splitter splitter = new Splitter(file, tmp, chunkBits);
     Log.info("Gram count: " + splitter.gramCount);
     Log.info("Segment count: " + splitter.pageCount);

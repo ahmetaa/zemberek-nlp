@@ -1,12 +1,9 @@
 package zemberek.lm.compression;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Splitter;
-import com.google.common.io.Closeables;
-import com.google.common.io.Files;
-import com.google.common.io.LineProcessor;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
+import java.io.Closeable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -15,8 +12,10 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import zemberek.core.SpaceTabTokenizer;
 import zemberek.core.logging.Log;
 import zemberek.core.quantization.DoubleLookup;
@@ -65,8 +64,17 @@ public class MultiFileUncompressedLm {
       java.nio.file.Files.createDirectories(dir.toPath());
     }
 
-    long elapsedTime = Files.asCharSource(arpaFile, Charset.forName(encoding)).readLines(
-        new ArpaToBinaryConverter(dir, fractionDigits));
+    ArpaToBinaryConverter converter = new ArpaToBinaryConverter(dir, fractionDigits);
+    try (BufferedReader reader = Files.newBufferedReader(
+        arpaFile.toPath(), Charset.forName(encoding))) {
+      String line;
+      while ((line = reader.readLine()) != null) {
+        if (!converter.processLine(line)) {
+          break;
+        }
+      }
+    }
+    long elapsedTime = converter.getResult();
     Log.info("Multi file uncompressed binary model is generated in " + (double) elapsedTime / 1000d
         + " seconds");
     if (!new File(dir, INFO_FILE_NAME).exists()) {
@@ -216,7 +224,7 @@ public class MultiFileUncompressedLm {
     return new File(dir, VOCAB_FILE_NAME);
   }
 
-  private static class ArpaToBinaryConverter implements LineProcessor<Long> {
+  private static class ArpaToBinaryConverter {
 
     public static final int DEFAULT_UNKNOWN_PROBABILTY = -20;
     int ngramCounter = 0;
@@ -292,11 +300,11 @@ public class MultiFileUncompressedLm {
           } else if (started && clean.startsWith("ngram")) {
             started = true;
             int count = 0, i = 0;
-            for (String str : Splitter.on("=").trimResults().split(clean)) {
+            for (String str : clean.split("=", -1)) {
               if (i++ == 0) {
                 continue;
               }
-              count = Integer.parseInt(str);
+              count = Integer.parseInt(str.trim());
             }
             ngramCounts.add(count);
           } else if (started) {
@@ -304,7 +312,9 @@ public class MultiFileUncompressedLm {
             newGramStream(1);
             newProbStream(1);
             newBackoffStream(1);
-            Log.info("Gram counts in Arpa file: " + Joiner.on(" ").join(ngramCounts));
+            Log.info("Gram counts in Arpa file: " + ngramCounts.stream()
+                .map(Object::toString)
+                .collect(Collectors.joining(" ")));
             Log.info("Writing unigrams.");
             _n++;
           }
@@ -416,14 +426,23 @@ public class MultiFileUncompressedLm {
           break;
 
         case VOCABULARY:
-          Closeables.close(gramOs, true);
-          Closeables.close(probOs, true);
-          Closeables.close(backoOffs, true);
+          closeQuietly(gramOs);
+          closeQuietly(probOs);
+          closeQuietly(backoOffs);
           Log.info("Writing model vocabulary.");
           lmVocabulary.saveBinary(new File(dir, VOCAB_FILE_NAME));
           return false; // we are done.
       }
       return true;
+    }
+
+    private static void closeQuietly(Closeable closeable) {
+      if (closeable != null) {
+        try {
+          closeable.close();
+        } catch (IOException ignored) {
+        }
+      }
     }
 
     // adds undefined specials token with default probability.

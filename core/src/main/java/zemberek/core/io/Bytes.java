@@ -1,9 +1,9 @@
 package zemberek.core.io;
 
-import com.google.common.base.Preconditions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Objects;
 
 /**
  * Byte related low level functions.
@@ -419,7 +419,7 @@ public class Bytes {
    * @throws NullPointerException if byte array is null
    */
   public static String toHex(byte[] bytes) {
-    Preconditions.checkNotNull(bytes, "byte array cannot be null.");
+    Objects.requireNonNull(bytes, "byte array cannot be null.");
     if (bytes.length == 0) {
       return Strings.EMPTY_STRING;
     }
@@ -455,7 +455,7 @@ public class Bytes {
    * @throws NullPointerException if byte array is null
    */
   public static String toHexWithZeros(byte[] bytes) {
-    Preconditions.checkNotNull(bytes, "byte array cannot be null.");
+    Objects.requireNonNull(bytes, "byte array cannot be null.");
     if (bytes.length == 0) {
       return Strings.EMPTY_STRING;
     }

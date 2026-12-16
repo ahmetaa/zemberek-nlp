@@ -3,7 +3,7 @@ package zemberek.core.collections;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.google.common.base.Stopwatch;
+import zemberek.core.Stopwatch;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;

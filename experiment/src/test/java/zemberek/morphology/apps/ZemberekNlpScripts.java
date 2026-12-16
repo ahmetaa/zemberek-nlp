@@ -1,11 +1,5 @@
 package zemberek.morphology.apps;
 
-import com.google.common.base.Splitter;
-import com.google.common.base.Stopwatch;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.LinkedHashMultimap;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Multimap;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.URLDecoder;
@@ -15,16 +9,21 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.Ignore;
 import org.junit.Test;
+import zemberek.core.Stopwatch;
 import zemberek.core.collections.Histogram;
 import zemberek.core.logging.Log;
 import zemberek.core.text.TextIO;
@@ -300,7 +299,7 @@ public class ZemberekNlpScripts {
     Path inPath = DATA_PATH.resolve("out").resolve("oflazer-analyses.txt");
     List<String> lines = Files.readAllLines(inPath, StandardCharsets.UTF_8);
     Log.info("Loaded.");
-    LinkedHashMultimap<String, String> map = LinkedHashMultimap.create(10, 10000);
+    Map<String, Set<String>> map = new LinkedHashMap<>();
 
     Set<String> secondaryPosKeys = SecondaryPos.converter().getKeysSet();
 
@@ -308,19 +307,24 @@ public class ZemberekNlpScripts {
       if (line.trim().length() == 0 || line.endsWith("+?")) {
         continue;
       }
-      List<String> parts = Splitter.on("\t").omitEmptyStrings().trimResults().splitToList(line);
+      List<String> parts = Arrays.stream(line.split("\t"))
+          .map(String::trim)
+          .filter(s -> !s.isEmpty())
+          .toList();
 
       // output sometimes combines root and morph part.
       if (parts.size() < 3) {
         int plusIndex = parts.get(1).indexOf("+");
         String value = parts.get(1).substring(0, plusIndex);
         String morph = parts.get(1).substring(plusIndex + 1);
-        parts = Lists.newArrayList(parts.get(0), value, morph);
+        parts = List.of(parts.get(0), value, morph);
       }
 
       String value = parts.get(1);
-      List<String> morphs = Splitter.on("+").omitEmptyStrings().trimResults()
-          .splitToList(parts.get(2));
+      List<String> morphs = Arrays.stream(parts.get(2).split("\\+"))
+          .map(String::trim)
+          .filter(s -> !s.isEmpty())
+          .toList();
 
       String primaryPos = morphs.get(0).replaceAll("\\^DB", "");
       String secondaryPos =
@@ -340,7 +344,7 @@ public class ZemberekNlpScripts {
 
       String key = secondaryPos.length() == 0 ? "[P:" + primaryPos + "]"
           : "[P:" + primaryPos + "," + secondaryPos + "]";
-      map.put(key, value);
+      map.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(value);
     }
 
     Path path = DATA_PATH.resolve("out").resolve("dictionary-from-analysis.txt");
@@ -580,7 +584,7 @@ public class ZemberekNlpScripts {
     TurkishMorphology morphology =
         TurkishMorphology.builder().setLexicon("elma").disableCache().build();
 
-    Multimap<String, String> res = HashMultimap.create(100000, 3);
+    Map<String, Set<String>> res = new HashMap<>(100000);
 
     int c = 0;
     for (String s : words) {
@@ -625,7 +629,7 @@ public class ZemberekNlpScripts {
           WordAnalysis analyze = morphology.analyze(s);
           for (SingleAnalysis wordAnalysis : analyze) {
             if (!wordAnalysis.isUnknown()) {
-              res.put(candidateRoot, s);
+              res.computeIfAbsent(candidateRoot, k -> new HashSet<>()).add(s);
             }
           }
           morphology.getMorphotactics().getStemTransitions().removeDictionaryItem(item);

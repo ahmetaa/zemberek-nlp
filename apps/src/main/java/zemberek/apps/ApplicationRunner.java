@@ -1,7 +1,5 @@
 package zemberek.apps;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -12,7 +10,8 @@ public class ApplicationRunner {
 
   public static void main(String[] args) {
     ServiceLoader<ConsoleApp> loader = ServiceLoader.load(ConsoleApp.class);
-    List<ConsoleApp> apps = Lists.newArrayList(loader);
+    List<ConsoleApp> apps = new ArrayList<>();
+    loader.forEach(apps::add);
     if (apps.size() == 0) {
       System.out.println("No applications found.");
       System.exit(0);
@@ -50,7 +49,7 @@ public class ApplicationRunner {
     if (s == null) {
       return "";
     }
-    List<String> paragrahs = Splitter.on("\n").splitToList(s);
+    String[] paragrahs = s.split("\n", -1);
     List<String> result = new ArrayList<>();
     for (String paragrah : paragrahs) {
       result.add(wrapParagraph(paragrah, lineLength));
@@ -61,7 +60,7 @@ public class ApplicationRunner {
   private static String wrapParagraph(String s, int lineLength) {
     List<String> lines = new ArrayList<>();
     StringBuilder sb = new StringBuilder();
-    for (String token : Splitter.on(" ").splitToList(s)) {
+    for (String token : s.split(" ", -1)) {
       sb.append(token).append(" ");
       if (sb.length() >= lineLength) {
         lines.add(sb.toString().trim());

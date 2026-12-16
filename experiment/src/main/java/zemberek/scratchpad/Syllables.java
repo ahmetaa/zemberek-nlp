@@ -1,12 +1,15 @@
 package zemberek.scratchpad;
 
-import com.google.common.collect.HashMultimap;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import zemberek.core.turkish.RootAttribute;
 import zemberek.core.turkish.SecondaryPos;
 import zemberek.core.turkish.Turkish;
@@ -18,7 +21,7 @@ import zemberek.morphology.lexicon.tr.TurkishDictionaryLoader;
 public class Syllables {
 
   public static void getTwoConsonantStartWords() throws IOException {
-    HashMultimap<String, String> map = HashMultimap.create();
+    Map<String, Set<String>> map = new HashMap<>();
 
     RootLexicon lexicon = TurkishDictionaryLoader.loadDefaultDictionaries();
     for (DictionaryItem item : lexicon) {
@@ -35,7 +38,7 @@ public class Syllables {
       }
       if (!TurkishAlphabet.INSTANCE.isVowel(lemma.charAt(0)) &&
           !TurkishAlphabet.INSTANCE.isVowel(lemma.charAt(1))) {
-        map.put(lemma.substring(0, 2), lemma);
+        map.computeIfAbsent(lemma.substring(0, 2), k -> new HashSet<>()).add(lemma);
       }
     }
     List<String> list = new ArrayList<>(map.keySet());

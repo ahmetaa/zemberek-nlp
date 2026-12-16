@@ -1,7 +1,5 @@
 package zemberek.morphology.morphotactics;
 
-import com.google.common.base.Preconditions;
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -37,15 +35,16 @@ public class SuffixTransition extends MorphemeTransition {
   }
 
   private SuffixTransition(Builder builder) {
-    Preconditions.checkNotNull(builder.from);
-    Preconditions.checkNotNull(builder.to);
+    Objects.requireNonNull(builder.from);
+    Objects.requireNonNull(builder.to);
     this.from = builder.from;
     this.to = builder.to;
     this.surfaceTemplate = builder.surfaceTemplate == null ? "" : builder.surfaceTemplate;
     this.condition = builder.condition;
     conditionsFromTemplate(this.surfaceTemplate);
-    this.tokenList = Lists
-        .newArrayList(new SuffixTemplateTokenizer(this.surfaceTemplate));
+    List<SuffixTemplateToken> tokens = new ArrayList<>();
+    new SuffixTemplateTokenizer(this.surfaceTemplate).forEachRemaining(tokens::add);
+    this.tokenList = tokens;
     this.lastTemplateToken = tokenList.isEmpty() ? null : tokenList.get(tokenList.size() - 1);
     this.emptySurfaceTransition = tokenList.isEmpty() ? new SurfaceTransition("", this) : null;
     this.conditionCount = countConditions();
@@ -139,9 +138,10 @@ public class SuffixTransition extends MorphemeTransition {
     }
 
     private void checkIfDefined(Object o, String name) {
-      Preconditions.checkArgument(
-          o == null,
-          "[%s = %s] is already defined.", name, o);
+      if (o != null) {
+        throw new IllegalArgumentException(
+            String.format("[%s = %s] is already defined.", name, o));
+      }
     }
 
     public Builder to(MorphemeState to) {

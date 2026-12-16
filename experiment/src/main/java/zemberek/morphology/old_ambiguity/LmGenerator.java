@@ -1,7 +1,5 @@
 package zemberek.morphology.old_ambiguity;
 
-import com.google.common.base.Joiner;
-import com.google.common.collect.Lists;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,7 +23,7 @@ public class LmGenerator {
     Files.createDirectories(parent.toPath());
     File externalProcessLog = new File(parent, "generate-lm-process");
 
-    List<String> params = Lists.newArrayList(
+    List<String> params = List.of(
         kenLmPath.toString(),
         "--text", corpus.getAbsolutePath(),
         "--order", String.valueOf(order),
@@ -34,7 +32,7 @@ public class LmGenerator {
         "--skip_symbols");
 
     ProcessBuilder pb = new ProcessBuilder(params);
-    Log.info("Running :%s", Joiner.on(" ").join(pb.command()));
+    Log.info("Running :%s", String.join(" ", pb.command()));
     if (!kenLmPath.toFile().setExecutable(true)) {
       throw new IllegalStateException("Cannot execute from " + kenLmPath);
     }

@@ -1,11 +1,11 @@
 package zemberek.lm.compression;
 
-import com.google.common.io.Files;
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.BitSet;
 import zemberek.core.hash.IntHashKeyProvider;
 import zemberek.core.hash.LargeNgramMphf;
@@ -104,11 +104,11 @@ public class UncompressedToSmoothLmConverter {
 
     // write rank lookup data (contains size+doubles)
     for (int i = 1; i <= order; i++) {
-      Files.copy(lm.getProbabilityLookupFile(i), dos);
+      Files.copy(lm.getProbabilityLookupFile(i).toPath(), dos);
     }
     for (int i = 1; i <= order; i++) {
       if (i < order) {
-        Files.copy(lm.getBackoffLookupFile(i), dos);
+        Files.copy(lm.getBackoffLookupFile(i).toPath(), dos);
       }
     }
 
@@ -180,12 +180,12 @@ public class UncompressedToSmoothLmConverter {
     }
 
     for (int i = 2; i <= order; i++) {
-      Files.copy(phfFiles[i], dos);
+      Files.copy(phfFiles[i].toPath(), dos);
     }
 
     // save vocabulary
     Log.info("Saving vocabulary.");
-    Files.copy(lm.getVocabularyFile(), dos);
+    Files.copy(lm.getVocabularyFile().toPath(), dos);
 
     dos.close();
 

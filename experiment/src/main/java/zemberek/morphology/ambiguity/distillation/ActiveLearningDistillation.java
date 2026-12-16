@@ -1,7 +1,6 @@
 package zemberek.morphology.ambiguity.distillation;
 
 import com.beust.jcommander.Parameter;
-import com.google.common.base.Stopwatch;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.BufferedInputStream;
@@ -35,6 +34,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.stream.Collectors;
 import zemberek.apps.ConsoleApp;
+import zemberek.core.Stopwatch;
 import zemberek.core.data.WeightLookup;
 import zemberek.core.logging.Log;
 import zemberek.core.text.TextUtil;
