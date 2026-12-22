@@ -1,6 +1,10 @@
 package zemberek.morphology;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Assert;
 import org.junit.Test;
@@ -12,6 +16,8 @@ import zemberek.morphology.analysis.SingleAnalysis;
 import zemberek.morphology.analysis.WordAnalysis;
 import zemberek.morphology.lexicon.RootLexicon;
 import zemberek.morphology.lexicon.tr.TurkishDictionaryLoader;
+import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
+import zemberek.morphology.morphotactics.TurkishMorphotactics;
 import zemberek.tokenization.Token;
 
 public class TurkishMorphologyFunctionalTests {
@@ -630,5 +636,54 @@ public class TurkishMorphologyFunctionalTests {
     Assert.assertSame(RootLexicon.getDefault(), morph.getLexicon());
     Assert.assertTrue(morph.analyze("kitaplar").isCorrect());
     Assert.assertTrue(morph.analyze("gidiyo").isCorrect());
+  }
+
+  @Test
+  public void setMorphotacticsSharesGraphAndGuardsTest() throws Exception {
+    RootLexicon lexicon = TurkishDictionaryLoader.load("sıra", "şıra", "yapmak");
+    InformalTurkishMorphotactics shared = new InformalTurkishMorphotactics(lexicon);
+    TurkishMorphology exact = TurkishMorphology.builder()
+        .setLexicon("kitap").setMorphotactics(shared).useInformalAnalysis()
+        .disableUnidentifiedTokenAnalyzer().disableCache().build();
+    TurkishMorphology ascii = TurkishMorphology.builder()
+        .setMorphotactics(shared).ignoreDiacriticsInAnalysis()
+        .disableUnidentifiedTokenAnalyzer().disableCache().build();
+
+    Assert.assertSame(shared, exact.getMorphotactics());
+    Assert.assertSame(shared, ascii.getMorphotactics());
+    Assert.assertSame(shared.getStemTransitions(), exact.getAnalyzer().getStemTransitions());
+    Assert.assertSame(shared.getStemTransitions(), ascii.getAnalyzer().getStemTransitions());
+    Assert.assertSame(lexicon, exact.getLexicon());
+    Assert.assertSame(lexicon, ascii.getLexicon());
+    Assert.assertFalse(exact.analyze("yapicam").isCorrect());
+    Assert.assertTrue(TurkishMorphology.builder().setLexicon("kitap").setMorphotactics(null)
+        .disableCache().build().analyze("kitaplar").isCorrect());
+    Assert.assertThrows(IllegalArgumentException.class, () -> TurkishMorphology.builder()
+        .setMorphotactics(new TurkishMorphotactics(lexicon)).useInformalAnalysis().build());
+    Assert.assertThrows(NullPointerException.class, () -> TurkishMorphology.builder()
+        .setMorphotactics(new TurkishMorphotactics() {}).build());
+
+    CountDownLatch start = new CountDownLatch(1);
+    try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+      Future<?>[] futures = new Future<?>[8];
+      for (int t = 0; t < futures.length; t++) {
+        boolean useAscii = (t % 2 == 0);
+        futures[t] = pool.submit(() -> {
+          start.await();
+          for (int i = 0; i < 200; i++) {
+            TurkishMorphology m = useAscii ? ascii : exact;
+            Assert.assertEquals(useAscii ? 2 : 0, m.analyze("sira").analysisCount());
+            Assert.assertTrue(m.analyze(useAscii ? "yapicam" : "yapıcam").isCorrect());
+            Assert.assertEquals(0, m.analyze("Xyzqwert'in").analysisCount());
+            Assert.assertEquals(0, m.analyze("#test123").analysisCount());
+          }
+          return null;
+        });
+      }
+      start.countDown();
+      for (Future<?> f : futures) {
+        f.get();
+      }
+    }
   }
 }
