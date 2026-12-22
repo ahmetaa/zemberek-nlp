@@ -4,6 +4,7 @@ import com.google.common.base.Stopwatch;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import zemberek.core.logging.Log;
@@ -49,13 +50,28 @@ public class TurkishMorphology {
 
   private TurkishMorphology(Builder builder) {
 
-    this.lexicon = builder.lexicon;
+    if (builder.morphotactics != null) {
+      if (builder.informalAnalysis
+          && !(builder.morphotactics instanceof InformalTurkishMorphotactics)) {
+        throw new IllegalArgumentException(
+            "useInformalAnalysis() requires an InformalTurkishMorphotactics instance when "
+                + "setMorphotactics() is used.");
+      }
+      this.lexicon = Objects.requireNonNull(
+          builder.morphotactics.getRootLexicon(),
+          "morphotactics root lexicon cannot be null");
+    } else {
+      this.lexicon = builder.lexicon;
+    }
     if (lexicon.isEmpty()) {
       Log.warn("TurkishMorphology class is being instantiated with empty root lexicon.");
     }
 
-    this.morphotactics = builder.informalAnalysis ?
-        new InformalTurkishMorphotactics(this.lexicon) : new TurkishMorphotactics(this.lexicon);
+    this.morphotactics = builder.morphotactics != null
+        ? builder.morphotactics
+        : (builder.informalAnalysis
+            ? new InformalTurkishMorphotactics(this.lexicon)
+            : new TurkishMorphotactics(this.lexicon));
 
     this.ignoreDiacriticsInAnalysis = builder.ignoreDiacriticsInAnalysis;
     this.analyzer = builder.ignoreDiacriticsInAnalysis ?
@@ -307,6 +323,7 @@ public class TurkishMorphology {
   public static class Builder {
 
     RootLexicon lexicon = new RootLexicon();
+    TurkishMorphotactics morphotactics;
     boolean useDynamicCache = true;
     boolean useUnidentifiedTokenAnalyzer = true;
     AnalysisCache cache;
@@ -332,6 +349,15 @@ public class TurkishMorphology {
 
     public Builder useInformalAnalysis() {
       this.informalAnalysis = true;
+      return this;
+    }
+
+    /**
+     * Reuses an existing {@link TurkishMorphotactics} instance and its {@link RootLexicon}.
+     * Call {@link #disableUnidentifiedTokenAnalyzer()} when sharing concurrently across instances.
+     */
+    public Builder setMorphotactics(TurkishMorphotactics morphotactics) {
+      this.morphotactics = morphotactics;
       return this;
     }
 

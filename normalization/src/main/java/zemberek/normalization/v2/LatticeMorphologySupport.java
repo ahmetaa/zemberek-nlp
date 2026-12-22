@@ -17,6 +17,7 @@ import zemberek.morphology.analysis.SentenceAnalysis;
 import zemberek.morphology.analysis.SingleAnalysis;
 import zemberek.morphology.generator.WordGenerator.Result;
 import zemberek.morphology.lexicon.DictionaryItem;
+import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
 import zemberek.morphology.morphotactics.Morpheme;
 import zemberek.morphology.morphotactics.TurkishMorphotactics;
 import zemberek.normalization.v2.NormalizationKnowledge.CleanWordLm;
@@ -80,7 +81,7 @@ final class LatticeMorphologySupport {
 
   final TurkishMorphology strictMorphology;
   final TurkishMorphology informalAsciiMorphology;
-  private final TurkishMorphology exactInformalMorphology;
+  final TurkishMorphology exactInformalMorphology;
   private final InformalAnalysisConverter informalConverter;
   private final NormalizationKnowledge knowledge;
 
@@ -96,18 +97,22 @@ final class LatticeMorphologySupport {
   LatticeMorphologySupport(TurkishMorphology strictMorphology, NormalizationKnowledge knowledge) {
     this.strictMorphology = strictMorphology;
     this.knowledge = knowledge;
+    TurkishMorphotactics informalMorphotactics =
+        strictMorphology.getMorphotactics() instanceof InformalTurkishMorphotactics
+            ? strictMorphology.getMorphotactics()
+            : new InformalTurkishMorphotactics(strictMorphology.getLexicon());
     this.exactInformalMorphology =
         TurkishMorphology.builder()
-            .setLexicon(strictMorphology.getLexicon())
-            .useInformalAnalysis()
+            .setMorphotactics(informalMorphotactics)
+            .disableUnidentifiedTokenAnalyzer()
             .setCache(AnalysisCache.builder().dynamicCacheSize(16_384, 65_536).build())
             .setAmbiguityResolver((s, a) -> new SentenceAnalysis(s, Collections.emptyList()))
             .build();
     this.informalAsciiMorphology =
         TurkishMorphology.builder()
-            .setLexicon(strictMorphology.getLexicon())
-            .useInformalAnalysis()
+            .setMorphotactics(informalMorphotactics)
             .ignoreDiacriticsInAnalysis()
+            .disableUnidentifiedTokenAnalyzer()
             .setCache(AnalysisCache.builder().dynamicCacheSize(16_384, 65_536).build())
             .setAmbiguityResolver((s, a) -> new SentenceAnalysis(s, Collections.emptyList()))
             .build();

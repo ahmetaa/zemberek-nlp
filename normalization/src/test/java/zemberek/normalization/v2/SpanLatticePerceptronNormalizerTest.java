@@ -15,6 +15,7 @@ import zemberek.lm.compression.MultiFileUncompressedLm;
 import zemberek.lm.compression.SmoothLm;
 import zemberek.lm.compression.UncompressedToSmoothLmConverter;
 import zemberek.morphology.TurkishMorphology;
+import zemberek.morphology.morphotactics.InformalTurkishMorphotactics;
 import zemberek.normalization.deasciifier.latticedeasciifier.QuantizedWeightTable;
 import zemberek.normalization.v2.NormV2Types.CasingShape;
 import zemberek.normalization.v2.NormV2Types.SentenceLattice;
@@ -183,5 +184,27 @@ public class SpanLatticePerceptronNormalizerTest {
           "Normalizer must not synthesize vulgar word '" + banned + "' in '" + nonVulgarOut + "'",
           nonVulgarOut.contains(banned));
     }
+  }
+
+  @Test
+  public void latticeMorphologySupportSharesInformalMorphotactics() {
+    var support = new LatticeMorphologySupport(morphology, NormalizationKnowledge.empty());
+    var exact = support.exactInformalMorphology;
+    var ascii = support.informalAsciiMorphology;
+    Assert.assertTrue(exact.getMorphotactics() instanceof InformalTurkishMorphotactics);
+    Assert.assertSame(exact.getMorphotactics(), ascii.getMorphotactics());
+    Assert.assertNotSame(morphology.getMorphotactics(), exact.getMorphotactics());
+    Assert.assertEquals(0, exact.analyze("Xyzqwert'in").analysisCount());
+    Assert.assertEquals(0, ascii.analyze("Xyzqwert'in").analysisCount());
+
+    TurkishMorphology informalStrict = TurkishMorphology.builder()
+        .setLexicon("gelmek", "yapmak").useInformalAnalysis().disableCache().build();
+    var shared = new LatticeMorphologySupport(informalStrict, NormalizationKnowledge.empty());
+    Assert.assertSame(
+        informalStrict.getMorphotactics(), shared.exactInformalMorphology.getMorphotactics());
+    Assert.assertSame(
+        informalStrict.getMorphotactics(), shared.informalAsciiMorphology.getMorphotactics());
+    Assert.assertEquals("geleceğim", shared.firstExactInformalOrNull("gelicem", "gelicem"));
+    Assert.assertEquals("yapacağım", shared.realizeValidWordOrNull("yapicam"));
   }
 }
