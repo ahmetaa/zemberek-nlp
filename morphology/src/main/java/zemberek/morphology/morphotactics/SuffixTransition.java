@@ -208,12 +208,18 @@ public class SuffixTransition extends MorphemeTransition {
       return false;
     }
     SuffixTransition that = (SuffixTransition) o;
-    String thisCondition = condition == null ? "" : condition.toString();
-    String otherCondition = that.condition == null ? "" : that.condition.toString();
-    return Objects.equals(surfaceTemplate, that.surfaceTemplate)
-        && Objects.equals(from, that.from)
-        && Objects.equals(to, that.to)
-        && Objects.equals(thisCondition, otherCondition);
+    if (!Objects.equals(surfaceTemplate, that.surfaceTemplate)
+        || !Objects.equals(from, that.from)
+        || !Objects.equals(to, that.to)) {
+      return false;
+    }
+    if (condition == that.condition) {
+      return true;
+    }
+    if (condition == null || that.condition == null) {
+      return false;
+    }
+    return Objects.equals(condition.toString(), that.condition.toString());
   }
 
   @Override
