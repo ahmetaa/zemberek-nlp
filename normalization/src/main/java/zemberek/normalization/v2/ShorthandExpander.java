@@ -177,7 +177,8 @@ final class ShorthandExpander {
         continue;
       }
       for (String cand : cands) {
-        if (isValidSkeletonCandidate(low, baseQuery, qAscii, qFirstAscii, cand)) {
+        if (isValidSkeletonCandidate(low, baseQuery, qAscii, qFirstAscii, cand)
+            && !morph.isVulgarOnly(cand)) {
           emitShorthand(
               slot, cand, NormV2Types.SRC_SHORTHAND | NormV2Types.SRC_FORMAL_MORPH, 0.80f);
           if (++emitted >= 3) {
@@ -267,9 +268,6 @@ final class ShorthandExpander {
 
     Map<String, List<String>> tmp = new HashMap<>(16_384);
     for (String w : topWords) {
-      if (morph.isVulgarOnly(w)) {
-        continue;
-      }
       String skExact = asciiConsonantSkeleton(w, false);
       String skNoSoftG = asciiConsonantSkeleton(w, true);
       String skCollapsed = SingleTokenRewriteGenerator.squeezeRuns(skExact, 1);
