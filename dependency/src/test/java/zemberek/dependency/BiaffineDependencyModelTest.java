@@ -482,11 +482,12 @@ public class BiaffineDependencyModelTest {
       Assert.assertEquals(raw.heads[dep - 1], td.head());
       Assert.assertEquals(raw.deprels[dep - 1], td.deprel());
 
-      // Independent arc softmax & runner-up check
+      // Independent arc softmax (over raw arcScores) & runner-up / margin check (over jointArcScores)
       double[] row = raw.arcScores[dep];
+      double[] jointRow = raw.jointArcScores[dep];
       double maxArc = Double.NEGATIVE_INFINITY;
       int expectedAltHead = -1;
-      double bestOther = Double.NEGATIVE_INFINITY;
+      double bestOtherJoint = Double.NEGATIVE_INFINITY;
       for (int h = 0; h <= n; h++) {
         if (h == dep) {
           continue;
@@ -494,8 +495,8 @@ public class BiaffineDependencyModelTest {
         if (row[h] > maxArc) {
           maxArc = row[h];
         }
-        if (h != td.head() && row[h] > bestOther) {
-          bestOther = row[h];
+        if (h != td.head() && jointRow[h] > bestOtherJoint) {
+          bestOtherJoint = jointRow[h];
           expectedAltHead = h;
         }
       }
@@ -510,7 +511,7 @@ public class BiaffineDependencyModelTest {
       Assert.assertEquals(expectedAltHead, td.altHead());
       Assert.assertNotEquals(dep, td.altHead());
       Assert.assertNotEquals(td.head(), td.altHead());
-      Assert.assertEquals((float) (row[td.head()] - bestOther), td.arcMargin(), 1e-5f);
+      Assert.assertEquals((float) (jointRow[td.head()] - bestOtherJoint), td.arcMargin(), 1e-5f);
       Assert.assertNotNull(td.altHeadDeprel());
       if (td.altHead() == 0) {
         Assert.assertEquals("root", td.altHeadDeprel());
@@ -548,6 +549,41 @@ public class BiaffineDependencyModelTest {
     }
     Assert.assertEquals(nonPunctCount, bDiag.uncertainContentCount(1e6f));
     Assert.assertEquals(0, bDiag.uncertainContentCount(-1e6f));
+
+    // 5. Legacy XPOS vocabulary remapping preserves output XPOS tags while feeding trained tags
+    Assert.assertEquals("Punc", bundled.resolveModelXpos("PUNCT", "Stop"));
+    Assert.assertEquals("Punc", bundled.resolveModelXpos("PUNCT", "Ques"));
+    Assert.assertEquals("Ques", bundled.resolveModelXpos("AUX", "Ques"));
+    Assert.assertEquals("_", bundled.resolveModelXpos("DET", "Det"));
+    Assert.assertEquals("_", bundled.resolveModelXpos("DET", "Indef"));
+    Assert.assertEquals("_", bundled.resolveModelXpos("CCONJ", "Conj"));
+
+    String newXposConllu =
+        "1\tBir\tbir\tDET\tIndef\t_\t0\t_\t_\t_\n"
+            + "2\tkitap\tkitap\tNOUN\t_\tCase=Nom|Number=Sing|Person=3\t0\t_\t_\t_\n"
+            + "3\tve\tve\tCCONJ\tConj\t_\t0\t_\t_\t_\n"
+            + "4\tdefter\tdefter\tNOUN\t_\tCase=Nom|Number=Sing|Person=3\t0\t_\t_\t_\n"
+            + "5\taldın\tal\tVERB\t_\tAspect=Perf|Number=Sing|Person=2|Polarity=Pos|Tense=Past\t0\t_\t_\t_\n"
+            + "6\tmı\tmi\tAUX\tQues\tAspect=Perf|Number=Sing|Person=3|Tense=Pres\t0\t_\t_\t_\n"
+            + "7\t?\t?\tPUNCT\tQues\t_\t0\t_\t_\t_\n";
+    String legacyXposConllu =
+        "1\tBir\tbir\tDET\t_\t_\t0\t_\t_\t_\n"
+            + "2\tkitap\tkitap\tNOUN\t_\tCase=Nom|Number=Sing|Person=3\t0\t_\t_\t_\n"
+            + "3\tve\tve\tCCONJ\t_\t_\t0\t_\t_\t_\n"
+            + "4\tdefter\tdefter\tNOUN\t_\tCase=Nom|Number=Sing|Person=3\t0\t_\t_\t_\n"
+            + "5\taldın\tal\tVERB\t_\tAspect=Perf|Number=Sing|Person=2|Polarity=Pos|Tense=Past\t0\t_\t_\t_\n"
+            + "6\tmı\tmi\tAUX\tQues\tAspect=Perf|Number=Sing|Person=3|Tense=Pres\t0\t_\t_\t_\n"
+            + "7\t?\t?\tPUNCT\tPunc\t_\t0\t_\t_\t_\n";
+    ConlluSentence sNew = ConlluSentence.parseAll(newXposConllu).getFirst();
+    ConlluSentence sLegacy = ConlluSentence.parseAll(legacyXposConllu).getFirst();
+    RawPredictions rNew = bundled.predictRaw(sNew);
+    RawPredictions rLegacy = bundled.predictRaw(sLegacy);
+    Assert.assertArrayEquals(rLegacy.heads, rNew.heads);
+    Assert.assertArrayEquals(rLegacy.deprels, rNew.deprels);
+    for (int d = 1; d <= sNew.size(); d++) {
+      Assert.assertArrayEquals(rLegacy.arcScores[d], rNew.arcScores[d], 0.0);
+    }
+    Assert.assertEquals("Ques", bundled.parse(sNew).nodeById(7).xpos());
   }
 
   private static BiaffineDependencyModel cloneWithRelBiaffine(
