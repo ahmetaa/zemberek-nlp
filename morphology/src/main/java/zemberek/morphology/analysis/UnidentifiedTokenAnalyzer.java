@@ -30,6 +30,9 @@ public class UnidentifiedTokenAnalyzer {
   public static final TurkishAlphabet ALPHABET = TurkishAlphabet.INSTANCE;
   private static Map<String, String> ordinalMap = TurkishNumbers.getOrdinalMap();
 
+  private static final Pattern THOUSANDS_CARDINAL =
+      Pattern.compile("^[+\\-]?[1-9]\\d{0,2}(?:\\.\\d{3})+$");
+
   private RuleBasedAnalyzer analyzer;
   private RootLexicon lexicon;
   private TurkishNumeralEndingMachine numeralEndingMachine = new TurkishNumeralEndingMachine();
@@ -236,7 +239,10 @@ public class UnidentifiedTokenAnalyzer {
     }
 
     List<SingleAnalysis> analyses = noQuotesParses.stream()
-        .filter(noQuotesParse -> noQuotesParse.getStem().equals(stemNormalized))
+        .filter(
+            noQuotesParse ->
+                noQuotesParse.getDictionaryItem().primaryPos == PrimaryPos.Noun
+                    && noQuotesParse.getStem().equals(stemNormalized))
         .collect(Collectors.toList());
 
     return analyses;
@@ -354,7 +360,9 @@ public class UnidentifiedTokenAnalyzer {
   private List<SingleAnalysis> tryNumeral(Token token) {
     String s = token.getText().toLowerCase(TurkishAlphabet.TR);
     StemAndEnding se = getFromNumeral(s);
-    List<SecondaryPos> secondaryPosList = classifyNumeral(se.stem);
+    boolean thousandsCardinal = THOUSANDS_CARDINAL.matcher(se.stem).matches();
+    List<SecondaryPos> secondaryPosList =
+        thousandsCardinal ? List.of(SecondaryPos.Cardinal) : classifyNonThousandsNumeral(se.stem);
     if (secondaryPosList.isEmpty()) {
       return Collections.emptyList();
     }
@@ -363,6 +371,8 @@ public class UnidentifiedTokenAnalyzer {
     if (se.stem.endsWith(".")) {
       String ss = se.stem.substring(0, se.stem.length() - 1);
       lemma = ordinalMap.get(numeralEndingMachine.find(ss));
+    } else if (thousandsCardinal) {
+      lemma = numeralEndingMachine.find(stripSignAndDots(se.stem));
     } else {
       lemma = numeralEndingMachine.find(se.stem);
     }
@@ -438,7 +448,24 @@ public class UnidentifiedTokenAnalyzer {
     }
   }
 
+  private static String stripSignAndDots(String stem) {
+    StringBuilder sb = new StringBuilder(stem.length());
+    for (int i = 0; i < stem.length(); i++) {
+      char c = stem.charAt(i);
+      if (c != '.' && c != '+' && c != '-') {
+        sb.append(c);
+      }
+    }
+    return sb.toString();
+  }
+
   static List<SecondaryPos> classifyNumeral(String stem) {
+    return THOUSANDS_CARDINAL.matcher(stem).matches()
+        ? List.of(SecondaryPos.Cardinal)
+        : classifyNonThousandsNumeral(stem);
+  }
+
+  private static List<SecondaryPos> classifyNonThousandsNumeral(String stem) {
     List<SecondaryPos> matches = new ArrayList<>(2);
     for (Numerals n : Numerals.values()) {
       if (n.pattern.matcher(stem).matches()) {

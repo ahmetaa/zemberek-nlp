@@ -51,13 +51,29 @@ public class NonTdkAndOptionalDictLexiconTest {
 
   @Test
   public void nonTdkInverseHarmonyDoublingLastVowelDropAndPrFixesShouldHold() {
-    // InverseHarmony
+    // InverseHarmony & dual stem variants / additions
     Assert.assertTrue(hasLexicalLemma("entegrali", "entegral"));
     Assert.assertTrue(hasLexicalLemma("fraktali", "fraktal"));
     Assert.assertTrue(hasLexicalLemma("yarıfinali", "yarıfinal"));
     Assert.assertTrue(hasLexicalLemma("izotermali", "izotermal"));
     Assert.assertTrue(hasLexicalLemma("zenaati", "zenaat"));
     Assert.assertTrue(hasLexicalLemma("düopolü", "düopol"));
+    Assert.assertFalse(hasLexicalLemma("adrenalin", "adrenal"));
+    Assert.assertTrue(hasLexicalLemma("adrenalın", "adrenal"));
+    Assert.assertTrue(hasLexicalLemma("emlaki", "emlak"));
+    Assert.assertTrue(hasLexicalLemma("emlakı", "emlak"));
+    Assert.assertTrue(hasLexicalLemma("müteahhidi", "müteahhit"));
+    Assert.assertTrue(hasLexicalLemma("müteahhiti", "müteahhit"));
+    Assert.assertTrue(hasLexicalLemma("büyükşehrin", "büyükşehir"));
+    Assert.assertTrue(hasLexicalLemma("büyükşehirin", "büyükşehir"));
+    for (String dualLemma : new String[] {"emlak", "müteahhit", "büyükşehir"}) {
+      long bareCount = morphology.analyze(dualLemma).getAnalysisResults().stream()
+          .filter(a -> dualLemma.equals(a.getDictionaryItem().lemma))
+          .count();
+      Assert.assertEquals("Expected single deduplicated bare parse for " + dualLemma, 1L, bareCount);
+    }
+    Assert.assertTrue(hasLexicalLemma("İçişleri", "içişleri"));
+    Assert.assertNotNull(lexicon.getItemById("yanısıra_Postp_PCGen"));
 
     // Doubling + NoVoicing
     Assert.assertTrue(hasLexicalLemma("anahattı", "anahat"));

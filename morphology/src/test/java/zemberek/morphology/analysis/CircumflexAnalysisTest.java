@@ -61,8 +61,19 @@ public class CircumflexAnalysisTest extends AnalyzerTestBase {
             a -> a.getDictionaryItem().lemma.equals("kar")
                 || a.getDictionaryItem().lemma.equals("kara")));
 
-    // Suffix carrying circumflex ("karâ") must be rejected.
-    Assert.assertEquals(0, defaultMorphology.analyze("karâ").analysisCount());
+    // Suffix carrying circumflex ("kardâ", or dative kar+â on "karâ") must be rejected.
+    Assert.assertEquals(0, defaultMorphology.analyze("kardâ").analysisCount());
+    Assert.assertFalse(
+        defaultMorphology.analyze("karâ").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("kar")));
+
+    // Words whose circumflex is missing in dictionary stems ("Usûl", "fâtıma") fall back to plain stems.
+    WordAnalysis usul = defaultMorphology.analyze("Usûl");
+    Assert.assertTrue(
+        usul.stream().anyMatch(a -> a.getDictionaryItem().lemma.equals("usul")));
+    WordAnalysis fatima = defaultMorphology.analyze("fâtıma");
+    Assert.assertTrue(
+        fatima.stream().anyMatch(a -> a.getDictionaryItem().lemma.equals("Fatıma")));
 
     // Apostrophe-inflected circumflex proper nouns ("Kâzım'ın") and OOV proper nouns ("Bâbıâli'de").
     WordAnalysis kazim = defaultMorphology.analyze("Kâzım'ın");

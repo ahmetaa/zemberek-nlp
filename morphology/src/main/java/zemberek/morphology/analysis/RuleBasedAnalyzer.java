@@ -132,13 +132,14 @@ public class RuleBasedAnalyzer {
     List<SearchPath> resultPaths = search(paths);
 
     // generate results from successful paths.
-    List<SingleAnalysis> result = new ArrayList<>(resultPaths.size());
-    for (int i = 0, n = resultPaths.size(); i < n; i++) {
-      SearchPath path = resultPaths.get(i);
-      if (checkCircumflex && !matchesCircumflex(path, input)) {
-        continue;
-      }
-      SingleAnalysis analysis = SingleAnalysis.fromSearchPath(path);
+    List<SearchPath> selectedPaths =
+        (checkCircumflex && !resultPaths.isEmpty())
+            ? filterCircumflexPaths(resultPaths, input)
+            : resultPaths;
+
+    List<SingleAnalysis> result = new ArrayList<>(selectedPaths.size());
+    for (int i = 0, n = selectedPaths.size(); i < n; i++) {
+      SingleAnalysis analysis = SingleAnalysis.fromSearchPath(selectedPaths.get(i));
       result.add(analysis);
       if (debugMode) {
         debugData.results.add(analysis);
@@ -152,6 +153,38 @@ public class RuleBasedAnalyzer {
       }
     }
     return result;
+  }
+
+  private static List<SearchPath> filterCircumflexPaths(
+      List<SearchPath> resultPaths, String input) {
+    List<SearchPath> filtered = new ArrayList<>(resultPaths.size());
+    for (int i = 0, n = resultPaths.size(); i < n; i++) {
+      SearchPath path = resultPaths.get(i);
+      if (matchesCircumflex(path, input)) {
+        filtered.add(path);
+      }
+    }
+    if (!filtered.isEmpty()) {
+      return filtered;
+    }
+    for (int i = 0, n = resultPaths.size(); i < n; i++) {
+      SearchPath path = resultPaths.get(i);
+      if (!hasCircumflexOnSuffix(path, input)) {
+        filtered.add(path);
+      }
+    }
+    return filtered;
+  }
+
+  private static boolean hasCircumflexOnSuffix(SearchPath path, String inputWithCircumflex) {
+    int stemLen = path.getStemTransition().surface.length();
+    for (int i = stemLen; i < inputWithCircumflex.length(); i++) {
+      char c = inputWithCircumflex.charAt(i);
+      if (TurkishAlphabet.INSTANCE.normalizeCircumflex(c) != c) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean matchesCircumflex(SearchPath path, String inputWithCircumflex) {
