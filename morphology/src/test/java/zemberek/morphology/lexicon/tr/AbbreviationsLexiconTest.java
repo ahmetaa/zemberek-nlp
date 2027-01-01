@@ -50,4 +50,53 @@ public class AbbreviationsLexiconTest {
       Assert.assertTrue("Expected lexical Abbreviation parse for: " + form, hasAbbrv);
     }
   }
+
+  @Test
+  public void spuriousHarvestArtifactsRemovedAndShortNamesMigratedToProper() {
+    TurkishMorphology morph = TurkishMorphology.builder()
+        .useDefaultLexicon()
+        .disableUnidentifiedTokenAnalyzer()
+        .build();
+
+    String[] removedAbbrvIds = {
+        "Abe_Noun_Abbrv", "Aç_Noun_Abbrv", "Eee_Noun_Abbrv", "Mi_Noun_Abbrv", "Mu_Noun_Abbrv",
+        "Ooo_Noun_Abbrv", "Tac_Noun_Abbrv", "Tıp_Noun_Abbrv", "Töbe_Noun_Abbrv", "Yaa_Noun_Abbrv",
+        "Cb_Noun_Abbrv", "Ha_Noun_Abbrv", "Hu_Noun_Abbrv", "Ku_Noun_Abbrv", "Mv_Noun_Abbrv",
+        "Cmylmz_Noun_Abbrv", "Fxtcr_Noun_Abbrv", "Jnrmnt_Noun_Abbrv", "Xx_Noun_Abbrv", "Xxx_Noun_Abbrv",
+        "Cup_Noun_Abbrv", "If_Noun_Abbrv", "Inn_Noun_Abbrv", "Ivy_Noun_Abbrv", "Ray_Noun_Abbrv",
+        "Las_Noun_Abbrv", "Los_Noun_Abbrv", "Sao_Noun_Abbrv", "Sri_Noun_Abbrv",
+        "Joe_Noun_Abbrv", "Poe_Noun_Abbrv", "Löw_Noun_Abbrv", "Mao_Noun_Abbrv", "Xi_Noun_Abbrv",
+        "Tümay_Noun_Abbrv", "Tümer_Noun_Abbrv"
+    };
+    for (String id : removedAbbrvIds) {
+      Assert.assertNull("Expected spurious Abbrv entry to be absent: " + id, morph.getLexicon().getItemById(id));
+    }
+
+    // Everyday Turkish words/particles (and bare "tac") must not receive spurious Abbrv analyses
+    for (String trWord : new String[] {"aç", "mi", "mu", "tıp", "tac", "ha", "hu", "abe", "le", "şe", "tu", "nev"}) {
+      boolean hasAbbrv = morph.analyze(trWord).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.getDictionaryItem().secondaryPos == SecondaryPos.Abbreviation);
+      Assert.assertFalse("Unexpected Abbreviation parse on Turkish word: " + trWord, hasAbbrv);
+    }
+
+    // Short foreign names with custom pronunciations/umlauts now resolve as ProperNoun, not Abbreviation
+    String[][] migratedProperForms = {
+        {"Joe'nun", "Joe"},
+        {"Poe'nun", "Poe"},
+        {"Xi'nin", "Xi"},
+        {"Xu'nun", "Xu"},
+        {"Löw'ün", "Löw"},
+        {"Mao'nun", "Mao"},
+        {"Ian'ın", "Ian"},
+        {"İan'ın", "Ian"},
+        {"Wii'de", "Wii"},
+    };
+    for (String[] pair : migratedProperForms) {
+      boolean hasProper = morph.analyze(pair[0]).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.isKnownLexical()
+              && sa.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun
+              && pair[1].equals(sa.getDictionaryItem().lemma));
+      Assert.assertTrue("Expected ProperNoun parse for migrated name: " + pair[0], hasProper);
+    }
+  }
 }
