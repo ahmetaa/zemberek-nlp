@@ -446,30 +446,35 @@ public class SingleAnalysis {
 
     if (groupBoundaries.length > 1) {
       String previousStem = getGroup(0).surfaceForm();
-      boolean trailingSoftGVoiced = false;
-      if (!previousStem.equals(item.root) && previousStem.endsWith("ğ")) {
-        previousStem = previousStem.substring(0, previousStem.length() - 1) + "k";
+      String bareStem = previousStem;
+      if (previousStem.endsWith("ğ") && (item.root.endsWith("k") || item.root.endsWith("g"))) {
+        bareStem =
+            previousStem.substring(0, previousStem.length() - 1)
+                + item.root.charAt(item.root.length() - 1);
       }
 
       for (int i = 1; i < groupBoundaries.length; i++) {
         MorphemeGroup ig = getGroup(i);
-        MorphemeData suffixData = ig.morphemes.get(0);
+        String surface = ig.morphemes.get(0).surface;
 
-        String surface = suffixData.surface;
-        boolean stemSoftGVoiced = surface.isEmpty() ? trailingSoftGVoiced : surface.endsWith("ğ");
-        String stem = previousStem + surface;
-        if (stemSoftGVoiced && stem.endsWith("ğ")) {
-          stem = stem.substring(0, stem.length() - 1) + "k";
+        String lemma;
+        if (!surface.isEmpty()) {
+          lemma = previousStem + surface;
+          if (surface.endsWith("ğ")) {
+            lemma = lemma.substring(0, lemma.length() - 1) + "k";
+          }
+        } else {
+          lemma = bareStem;
         }
-        if (!lemmas.contains(stem)) {
-          lemmas.add(stem);
+        if (!lemmas.contains(lemma)) {
+          lemmas.add(lemma);
         }
         if (i + 1 < groupBoundaries.length) {
           String igSurf = ig.surfaceForm();
-          trailingSoftGVoiced = igSurf.isEmpty()
-              ? trailingSoftGVoiced
-              : (igSurf.equals(surface) && surface.endsWith("ğ"));
-          previousStem = previousStem + igSurf;
+          if (!igSurf.isEmpty()) {
+            previousStem = previousStem + igSurf;
+            bareStem = igSurf.equals(surface) ? lemma : previousStem;
+          }
         }
       }
     }
