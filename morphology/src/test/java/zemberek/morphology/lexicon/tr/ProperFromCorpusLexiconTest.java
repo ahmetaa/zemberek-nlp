@@ -84,6 +84,15 @@ public class ProperFromCorpusLexiconTest {
         "İsaac_Noun_Prop", "İsrael_Noun_Prop", "İtalia_Noun_Prop"}) {
       Assert.assertNull("Expected hybrid İ-dupe to be absent: " + removedId, lexicon.getItemById(removedId));
     }
+
+    // Short English proper nouns must not collide with common Turkish words or İtalya via LocaleEn
+    Assert.assertFalse(hasLexicalProper("İtalya", "Italy"));
+    for (String trWord : new String[] {"ilan", "iman", "indi", "integral", "idol", "idea"}) {
+      boolean hasProp = morphology.analyze(trWord).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.isKnownLexical()
+              && sa.getDictionaryItem().secondaryPos == SecondaryPos.ProperNoun);
+      Assert.assertFalse("Unexpected ProperNoun collision on: " + trWord, hasProp);
+    }
   }
 
   @Test

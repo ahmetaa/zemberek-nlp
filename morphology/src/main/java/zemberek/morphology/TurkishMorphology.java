@@ -272,6 +272,10 @@ public class TurkishMorphology {
       }
     }
 
+    if (result.isEmpty() && rawNormalized.indexOf('\'') > 0) {
+      result = analyzeWordsWithInternalApostrophe(rawNormalized);
+    }
+
     if (result.size() == 1 && result.get(0).getDictionaryItem().isUnknown()) {
       result = Collections.emptyList();
     }
@@ -310,6 +314,25 @@ public class TurkishMorphology {
                         ? TurkishAlphabet.INSTANCE.equalsIgnoreDiacritics(a.getStem(), stem)
                         : a.getStem().equals(stem))))
         .collect(Collectors.toList());
+  }
+
+  private List<SingleAnalysis> analyzeWordsWithInternalApostrophe(String word) {
+    int index = word.indexOf('\'');
+    if (index <= 0 || index >= word.length() - 2 || word.indexOf('\'', index + 1) >= 0) {
+      return Collections.emptyList();
+    }
+    String withoutQuote = word.substring(0, index) + word.substring(index + 1);
+    List<SingleAnalysis> parses = analyzer.analyze(withoutQuote);
+    if (parses.isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<SingleAnalysis> matched = new ArrayList<>(parses.size());
+    for (SingleAnalysis a : parses) {
+      if (a.getStem().length() >= index + 2) {
+        matched.add(a);
+      }
+    }
+    return matched;
   }
 
   public List<WordAnalysis> analyzeSentence(String sentence) {

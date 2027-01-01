@@ -332,6 +332,30 @@ public class TurkishMorphologyFunctionalTests {
   }
 
   @Test
+  public void testInternalOttomanApostropheFallback() {
+    TurkishMorphology morphology = TurkishMorphology.createWithDefaults();
+    Assert.assertTrue(
+        morphology.analyze("san'at").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("sanat")));
+    Assert.assertTrue(
+        morphology.analyze("san'atı").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("sanat")));
+    Assert.assertTrue(
+        morphology.analyze("te'lif").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("telif")));
+    Assert.assertTrue(
+        morphology.analyze("i'lan").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("ilân")));
+    Assert.assertTrue(
+        morphology.analyze("Kur'an").stream()
+            .anyMatch(a -> a.getDictionaryItem().lemma.equals("Kuran")));
+
+    for (String foreign : new String[]{"Matt'in", "Levi's", "McDonald's", "Erdoğan'n"}) {
+      Assert.assertEquals("Expected no parse for " + foreign, 0, morphology.analyze(foreign).analysisCount());
+    }
+  }
+
+  @Test
   public void testAbbreviationWithAndWithoutDerivations() {
     TurkishMorphology morphology = getMorphology(
         "ABD [P:Abbrv; Pr:abede]",

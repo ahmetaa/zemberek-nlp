@@ -21,7 +21,7 @@ public class PersonNamesLexiconTest {
         "Onuralp'e", "Tuncalp'e", "Nuralp'e", "Uğuralp'e", "Yavuzalp'e",
         "Hilâl'e", "Meral'e", "Zülal'e", "İclâl'e", "İkbâl'e", "Şevval'e", "Hayal'e",
         "Nebâhat'e", "Nezâhat'e", "Sabâhat'e", "Liyâkat'e", "Sadakat'e", "Semahat'e",
-        "Makbul'e", "Makul'e", "Eflak'e", "Seyahat'e"
+        "Makbul'e", "Makul'e", "Eflak'e"
     };
     for (String form : frontDativeForms) {
       boolean hasProper = morph.analyze(form).getAnalysisResults().stream()
@@ -40,14 +40,14 @@ public class PersonNamesLexiconTest {
       Assert.assertTrue("Expected NounConsInsert_n on: " + lemma, hasAttr);
     }
 
-    // Removed spelling typos must not remain in lexicon
-    for (String typo : new String[] {"Kocyiğit", "Koksal", "Seyehât", "Tulün"}) {
-      boolean exists = morph.getLexicon().getMatchingItems(typo).stream()
-          .anyMatch(item -> item.lemma.equals(typo));
-      Assert.assertFalse("Removed typo should not exist in lexicon: " + typo, exists);
+    // Removed spelling typos and sentence-initial common-noun collision "Seyahat" must not be ProperNoun
+    for (String excluded : new String[] {"Kocyiğit", "Koksal", "Seyehât", "Tulün", "Seyahat"}) {
+      boolean exists = morph.getLexicon().getMatchingItems(excluded).stream()
+          .anyMatch(item -> item.secondaryPos == SecondaryPos.ProperNoun && item.lemma.equals(excluded));
+      Assert.assertFalse("Excluded ProperNoun should not exist in lexicon: " + excluded, exists);
     }
     // Canonical forms remain present
-    for (String canonical : new String[] {"Koçyiğit", "Köksal", "Seyahat", "Tülün"}) {
+    for (String canonical : new String[] {"Koçyiğit", "Köksal", "Tülün"}) {
       boolean exists = morph.getLexicon().getMatchingItems(canonical).stream()
           .anyMatch(item -> item.lemma.equals(canonical));
       Assert.assertTrue("Expected canonical lemma in lexicon: " + canonical, exists);

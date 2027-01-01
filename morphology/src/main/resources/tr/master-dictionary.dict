@@ -358,7 +358,7 @@ ağırlamak
 ağırlık
 ağırsamak
 ağırşak
-ağıt [A:NoVoicing]
+ağıt
 ağıtlama
 ağız [A:LastVowelDrop]
 ağız [Index:1]
@@ -1018,7 +1018,7 @@ anahtarlamak
 anakonda
 anakronik [P:Adj]
 anakronizm
-anal [P:Adj; A:InverseHarmony]
+anal [P:Adj]
 anal [P:Adv]
 analist [A:NoVoicing]
 analitik [P:Adj]
@@ -8248,7 +8248,7 @@ frak
 fraksiyon
 frambuaz
 francala
-frank [A:NoVoicing]
+frank
 fransiyum
 frapan [P:Adj]
 frekans
@@ -10666,6 +10666,7 @@ içbükey [P:Adj]
 içecek
 içeri [P:Adj]
 içeri [P:Adv]
+içeri [P:Postp,PCAbl]
 içerik
 içerlek [P:Adj]
 içerlemek
@@ -13534,7 +13535,7 @@ klâvye
 kleptoman
 kleptomani
 klerikalizm
-klik
+klik [A:Voicing]
 klima
 klimatolog
 klimatoloji
@@ -15498,7 +15499,7 @@ markizet [A:NoVoicing]
 markka
 markör
 marley
-marmelât [A:NoVoicing]
+marmelât
 marn
 marnlamak
 maroken
@@ -16774,7 +16775,7 @@ muhtıra
 muhzır
 muin
 muit
-mujik [A:NoVoicing]
+mujik
 mukaar [P:Adj]
 mukabele
 mukabil [P:Adj]
@@ -24542,7 +24543,6 @@ toprakçıl
 topraklamak
 toptan [P:Adj]
 toptan [P:Adv]
-topu [P:Pron, Quant]
 topuk
 topukdöven
 topuklamak
@@ -25985,6 +25985,7 @@ yapıntı
 yapışık [P:Adj]
 yapışkan [P:Adj]
 yapışmak
+yapıştırıcı
 yapıt [A:NoVoicing]
 yapmacık [P:Adj]
 yapmak
@@ -29143,7 +29144,7 @@ yıldıramak
 
 asıl [A:LastVowelDrop]
 affetmişsin [P:Interj]
-ayırt [A:NoVoicing]
+ayırt
 cc [Pr:cece]
 eprime
 he [P:Interj]

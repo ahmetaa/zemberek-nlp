@@ -159,12 +159,12 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
         .add(vFut_S_Inf2, "+yAcA");  // yap-aca-m oku-yaca-m
 
     s.verbRoot_VowelDrop_S
-        .add(vFut_S_Inf, "IycA~k")
-        .add(vFut_S_Inf, "IycA!ğ")
-        .add(vFut_S_Inf, "IcA~k")   // izl-icek ar-ıcak
-        .add(vFut_S_Inf, "IcA!ğ")
-        .add(vFut_S_Inf2, "IycA")
-        .add(vFut_S_Inf2, "IcA");   // bekl-ice-m anl-ıca-m
+        .add(vFut_S_Inf, "IycA~k", Conditions.STEM_HAS_VOWEL)
+        .add(vFut_S_Inf, "IycA!ğ", Conditions.STEM_HAS_VOWEL)
+        .add(vFut_S_Inf, "IcA~k", Conditions.STEM_HAS_VOWEL)   // izl-icek ar-ıcak (not sımak -> sıcak)
+        .add(vFut_S_Inf, "IcA!ğ", Conditions.STEM_HAS_VOWEL)
+        .add(vFut_S_Inf2, "IycA", Conditions.STEM_HAS_VOWEL)
+        .add(vFut_S_Inf2, "IcA", Conditions.STEM_HAS_VOWEL);   // bekl-ice-m anl-ıca-m
 
     vNeg_S_Inf
         .add(s.vFut_S, "yAcA~k")    // yap-mı-yacak-sın
@@ -226,10 +226,10 @@ public class InformalTurkishMorphotactics extends TurkishMorphotactics {
         .add(vFutPart_S_Inf, "+yIcA!ğ", notHave(PhoneticAttribute.LastLetterVowel));
 
     s.verbRoot_VowelDrop_S
-        .add(vFutPart_S_Inf, "IycA~k")
-        .add(vFutPart_S_Inf, "IycA!ğ")
-        .add(vFutPart_S_Inf, "IcA~k")
-        .add(vFutPart_S_Inf, "IcA!ğ");
+        .add(vFutPart_S_Inf, "IycA~k", Conditions.STEM_HAS_VOWEL)
+        .add(vFutPart_S_Inf, "IycA!ğ", Conditions.STEM_HAS_VOWEL)
+        .add(vFutPart_S_Inf, "IcA~k", Conditions.STEM_HAS_VOWEL)
+        .add(vFutPart_S_Inf, "IcA!ğ", Conditions.STEM_HAS_VOWEL);
 
     vNeg_S_Inf
         .add(vFutPart_S_Inf, "ycA~k")

@@ -144,12 +144,27 @@ public class SingleAnalysisTest extends AnalyzerTestBase {
 
   @Test
   public void getLemmasPreservesIntrinsicSoftGTest() {
-    RuleBasedAnalyzer analyzer = getAnalyzer("dağ", "sağ [P:Adj]", "yağ");
+    RuleBasedAnalyzer analyzer = getAnalyzer(
+        "dağ",
+        "sağ [P:Adj]",
+        "yağ",
+        "çocuk",
+        "psikolog [A:Voicing]",
+        "zeytinyağı [A:CompoundP3sg; Roots:zeytin-yağ]");
 
     Assert.assertEquals(toList("dağ"), analyzer.analyze("dağdı").get(0).getLemmas());
     Assert.assertEquals(toList("sağ"), analyzer.analyze("sağdı").get(0).getLemmas());
     Assert.assertEquals(toList("yağ"), analyzer.analyze("yağmış").get(0).getLemmas());
     Assert.assertEquals(toList("dağ", "dağcık"), analyzer.analyze("dağcığa").get(0).getLemmas());
+    Assert.assertEquals(
+        toList("çocuk", "çocuğumsu"), analyzer.analyze("çocuğumsu").get(0).getLemmas());
+    Assert.assertEquals(
+        toList("çocuk", "çocukluk", "çocukluğumsu"),
+        analyzer.analyze("çocukluğumsu").get(0).getLemmas());
+    Assert.assertEquals(
+        toList("psikolog", "psikoloğumsu"), analyzer.analyze("psikoloğumsu").get(0).getLemmas());
+    Assert.assertEquals(
+        toList("zeytinyağı", "zeytinyağlı"), analyzer.analyze("zeytinyağlı").get(0).getLemmas());
   }
 
   @Test

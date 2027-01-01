@@ -90,13 +90,20 @@ public final class BiaffineDependencyModel {
   }
 
   static final class RawPredictions {
-    final double[][] arcScores;  // [(N+1) x (N+1)] where arcScores[dep][head] is score(head -> dep)
-    final int[] heads;           // [N] 0-indexed for tokens 1..N (values in 0..N)
-    final String[] deprels;      // [N] predicted UD labels
-    final float[][] relLogits;   // [N][numLabels] logits on the winning (dep, head[dep]) pairs
+    final double[][] arcScores;      // [(N+1) x (N+1)] where arcScores[dep][head] is score(head -> dep)
+    final double[][] jointArcScores; // [(N+1) x (N+1)] joint arc + label compatibility scores used for MST
+    final int[] heads;               // [N] 0-indexed for tokens 1..N (values in 0..N)
+    final String[] deprels;          // [N] predicted UD labels
+    final float[][] relLogits;       // [N][numLabels] logits on the winning (dep, head[dep]) pairs
 
-    RawPredictions(double[][] arcScores, int[] heads, String[] deprels, float[][] relLogits) {
+    RawPredictions(
+        double[][] arcScores,
+        double[][] jointArcScores,
+        int[] heads,
+        String[] deprels,
+        float[][] relLogits) {
       this.arcScores = arcScores;
+      this.jointArcScores = jointArcScores;
       this.heads = heads;
       this.deprels = deprels;
       this.relLogits = relLogits;
@@ -107,9 +114,13 @@ public final class BiaffineDependencyModel {
    * Per-token arc and relation probability/margin diagnostics returned by
    * {@link #parseWithDiagnostics(ConlluSentence)}.
    *
-   * <p>When a token has no alternative head (single-token sentence), {@code altHead == -1},
-   * {@code altHeadDeprel == null}, and {@code arcMargin == Float.POSITIVE_INFINITY}. When a token
-   * attaches to {@code <ROOT>} ({@code head == 0}) and {@code root} is fixed, {@code relConf == 1.0f},
+   * <p>{@code arcConf} is the marginal softmax probability over raw arc logits, while
+   * {@code altHead} and {@code arcMargin} are computed from the joint arc + relation scores used by
+   * MST decoding (so {@code arcMargin} may be negative when single-root tree constraints override
+   * the local joint argmax). When a token has no alternative head (single-token sentence),
+   * {@code altHead == -1}, {@code altHeadDeprel == null}, and
+   * {@code arcMargin == Float.POSITIVE_INFINITY}. When a token attaches to {@code <ROOT>}
+   * ({@code head == 0}) and {@code root} is fixed, {@code relConf == 1.0f},
    * {@code relMargin == Float.POSITIVE_INFINITY}, and {@code altDeprel == null}.
    */
   public record TokenDiagnostic(
@@ -195,6 +206,7 @@ public final class BiaffineDependencyModel {
   private final UIntValueMap<String> xposToId;
   private final UIntValueMap<String> featToId;
   private final int rootLabelIndex;
+  private final boolean legacyXposVocab;
 
   // Embeddings & CharCNN
   final QuantizedMatrix lemmaEmb;    // [V_lemma, lemmaDim]
@@ -314,6 +326,7 @@ public final class BiaffineDependencyModel {
       }
     }
     this.rootLabelIndex = rootIdx;
+    this.legacyXposVocab = !this.xposToId.contains("Stop") && this.xposToId.contains("Punc");
 
     this.lemmaEmb = lemmaEmb;
     this.charEmb = charEmb;
@@ -366,7 +379,6 @@ public final class BiaffineDependencyModel {
 
     Scratch sc = scratchLocal.get();
     int[] topHeadIds = sc.topHeadIds;
-    float[] topRelLogits = sc.topRelLogits;
     int numLabels = labelVocab.length;
     int seqLen = n + 1;
 
@@ -392,12 +404,16 @@ public final class BiaffineDependencyModel {
         }
         arcConf = (float) (Math.exp(rawRow[head] - maxArc) / sumExp);
 
-        int altSlot = (bestArcHead == head) ? (depSlotBase + 1) : depSlotBase;
-        altHead = topHeadIds[altSlot];
-        arcMargin = (float) (rawRow[head] - rawRow[altHead]);
-        int altHeadLabelIdx = selectBestLabel(
-            topRelLogits, altSlot * numLabels, numLabels, altHead, rootLabelIndex);
-        altHeadDeprel = labelVocab[altHeadLabelIdx];
+        double[] jointRow = raw.jointArcScores[dep];
+        double bestAltJoint = Double.NEGATIVE_INFINITY;
+        for (int h = 0; h < seqLen; h++) {
+          if (h != dep && h != head && jointRow[h] > bestAltJoint) {
+            bestAltJoint = jointRow[h];
+            altHead = h;
+          }
+        }
+        arcMargin = (float) (jointRow[head] - jointRow[altHead]);
+        altHeadDeprel = labelVocab[bestLabelForHead(dep, altHead, Math.min(JOINT_DECODE_TOP_K, n), sc)];
       }
 
       float relConf = 1.0f;
@@ -603,7 +619,7 @@ public final class BiaffineDependencyModel {
       deprelsOut[dep - 1] = labelVocab[selectBestLabel(logits, 0, numLabels, head, rootLabelIndex)];
     }
 
-    return new RawPredictions(arcScores, headsOut, deprelsOut, relLogitsOut);
+    return new RawPredictions(arcScores, jointArcScores, headsOut, deprelsOut, relLogitsOut);
   }
 
   /**
@@ -641,6 +657,36 @@ public final class BiaffineDependencyModel {
       outHeads[outHeadOff + pos] = h;
     }
     return count;
+  }
+
+  private int bestLabelForHead(int dep, int head, int topK, Scratch sc) {
+    if (head == 0 && rootLabelIndex >= 0) {
+      return rootLabelIndex;
+    }
+    int numLabels = labelVocab.length;
+    int depSlotBase = dep * JOINT_DECODE_TOP_K;
+    for (int ci = 0; ci < topK; ci++) {
+      if (sc.topHeadIds[depSlotBase + ci] == head) {
+        return selectBestLabel(
+            sc.topRelLogits, (depSlotBase + ci) * numLabels, numLabels, head, rootLabelIndex);
+      }
+    }
+    int relDim1 = relMlpDim + 1;
+    System.arraycopy(sc.relDep, dep * relDim1, sc.uRel, 0, relDim1);
+    System.arraycopy(sc.relHead, head * relDim1, sc.vRel, 0, relDim1);
+    int bestLabel = 0;
+    float bestScore = Float.NEGATIVE_INFINITY;
+    for (int c = 0; c < numLabels; c++) {
+      if (c == rootLabelIndex && head != 0) {
+        continue;
+      }
+      float v = relBiaffine[c].bilinear(sc.uRel, sc.vRel);
+      if (v > bestScore) {
+        bestScore = v;
+        bestLabel = c;
+      }
+    }
+    return bestLabel;
   }
 
   private static int selectBestLabel(
@@ -718,7 +764,7 @@ public final class BiaffineDependencyModel {
 
       // UPOS & XPOS embeddings
       int uposId = lookupId(uposToId, tok.upos());
-      int xposId = lookupId(xposToId, tok.xpos());
+      int xposId = lookupId(xposToId, resolveModelXpos(tok.upos(), tok.xpos()));
       uposEmb.rowToFloat(uposId, raw, offUpos);
       xposEmb.rowToFloat(xposId, raw, offXpos);
 
@@ -887,6 +933,19 @@ public final class BiaffineDependencyModel {
     }
     String lower = normalizeNfc(lemma).toLowerCase(Turkish.LOCALE);
     return lower.indexOf('\u0307') >= 0 ? lower.replace("i\u0307", "i") : lower;
+  }
+
+  String resolveModelXpos(String upos, String xpos) {
+    if (!legacyXposVocab) {
+      return xpos;
+    }
+    if ("PUNCT".equals(upos)) {
+      return "Punc";
+    }
+    if ("Det".equals(xpos) || "Indef".equals(xpos) || "Conj".equals(xpos)) {
+      return "_";
+    }
+    return xpos;
   }
 
   private static int lookupId(UIntValueMap<String> map, String key) {
