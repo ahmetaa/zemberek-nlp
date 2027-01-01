@@ -361,4 +361,21 @@ public class InformalTurkishAnalysisTest extends AnalyzerTestBase {
     }
   }
 
+  @Test
+  public void testSingleVowelVerbStemsDoNotProduceVowellessInformalFutures() {
+    AnalysisTester t = getTester(
+        "sımak",
+        "sıcak [P:Adj]",
+        "yumak",
+        "komak",
+        "kucak [A:Voicing]",
+        "aramak");
+
+    t.expectAny("arıcak", matchesTailLex("Verb + Fut_Informal + A3sg"));
+    t.expectAny("sıyo", matchesTailLex("Verb + Prog1_Informal + A3sg"));
+    t.expectSingle("sıcak", matchesTailLex("Adj"));
+    t.expectSingle("kucak", matchesTailLex("Noun + A3sg"));
+    t.expectFail("yucak", "sıcam", "yucam", "yucağı");
+  }
+
 }

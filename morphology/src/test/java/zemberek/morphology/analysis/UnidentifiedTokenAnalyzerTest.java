@@ -16,6 +16,10 @@ public class UnidentifiedTokenAnalyzerTest {
     Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("42"));
     Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("+10"));
     Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("-7"));
+    Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("1.000"));
+    Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("58.008"));
+    Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("24.950.000"));
+    Assert.assertEquals(List.of(SecondaryPos.Cardinal), UnidentifiedTokenAnalyzer.classifyNumeral("-1.000"));
 
     // Ordinal (must not also emit Distribution)
     Assert.assertEquals(List.of(SecondaryPos.Ordinal), UnidentifiedTokenAnalyzer.classifyNumeral("1."));
@@ -28,11 +32,12 @@ public class UnidentifiedTokenAnalyzerTest {
     Assert.assertEquals(List.of(SecondaryPos.Ratio), UnidentifiedTokenAnalyzer.classifyNumeral("1/2"));
     Assert.assertEquals(List.of(SecondaryPos.Ratio), UnidentifiedTokenAnalyzer.classifyNumeral("-3/4"));
 
-    // Real (unambiguous)
+    // Real (unambiguous, including leading-zero decimals with 3 fractional digits)
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("1.5"));
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("12,5"));
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("-3.14"));
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("0.30"));
+    Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("0.125"));
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("24.00"));
     Assert.assertEquals(List.of(SecondaryPos.Real), UnidentifiedTokenAnalyzer.classifyNumeral("12.60"));
 
@@ -90,7 +95,10 @@ public class UnidentifiedTokenAnalyzerTest {
             "beş [P:Num,Card]",
             "beşinci [P:Num,Ord]",
             "yirmi [P:Num,Card]",
-            "sıfır [P:Num,Card]"))
+            "sıfır [P:Num,Card]",
+            "sekiz [P:Num,Card]",
+            "bin [P:Num,Card]",
+            "milyon [P:Num,Card]"))
         .disableCache()
         .build();
 
@@ -123,6 +131,27 @@ public class UnidentifiedTokenAnalyzerTest {
         dotTime.getAnalysisResults().stream()
             .map(a -> a.getDictionaryItem().secondaryPos)
             .toList());
+
+    // Turkish dot-separated thousands cardinals ("1.000'den" / "24.950.000'den" -> bin+den, "24.000.000'dan" -> milyon+dan)
+    WordAnalysis binAbl = morphology.analyze("1.000'den");
+    Assert.assertEquals(1, binAbl.analysisCount());
+    Assert.assertEquals(
+        "[1.000:Num,Card] 1.000:Num|Zero→Noun+A3sg+den:Abl",
+        binAbl.getAnalysisResults().get(0).formatLong());
+
+    WordAnalysis multiDotBin = morphology.analyze("24.950.000'den");
+    Assert.assertEquals(1, multiDotBin.analysisCount());
+    Assert.assertEquals(
+        "[24.950.000:Num,Card] 24.950.000:Num|Zero→Noun+A3sg+den:Abl",
+        multiDotBin.getAnalysisResults().get(0).formatLong());
+
+    WordAnalysis multiDotMilyon = morphology.analyze("24.000.000'dan");
+    Assert.assertEquals(1, multiDotMilyon.analysisCount());
+    Assert.assertEquals(
+        "[24.000.000:Num,Card] 24.000.000:Num|Zero→Noun+A3sg+dan:Abl",
+        multiDotMilyon.getAnalysisResults().get(0).formatLong());
+
+    Assert.assertEquals(1, morphology.analyze("58.008").analysisCount());
   }
 
   @Test
