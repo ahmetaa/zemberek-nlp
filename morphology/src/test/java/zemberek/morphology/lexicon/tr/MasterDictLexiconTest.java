@@ -34,8 +34,12 @@ public class MasterDictLexiconTest {
     Assert.assertFalse(hasLexicalLemma("opağı", "opak"));
     Assert.assertTrue(hasLexicalLemma("handikapı", "handikap"));
     Assert.assertFalse(hasLexicalLemma("handikabı", "handikap"));
-    Assert.assertTrue(hasLexicalLemma("frankı", "frank"));
-    Assert.assertFalse(hasLexicalLemma("frangı", "frank"));
+    Assert.assertTrue(hasLexicalLemma("frangı", "frank"));
+    Assert.assertFalse(hasLexicalLemma("frankı", "frank"));
+    Assert.assertTrue(hasLexicalLemma("ayırdında", "ayırt"));
+    Assert.assertTrue(hasLexicalLemma("ağıdı", "ağıt"));
+    Assert.assertTrue(hasLexicalLemma("marmelâdı", "marmelât"));
+    Assert.assertTrue(hasLexicalLemma("mujiği", "mujik"));
     Assert.assertTrue(hasLexicalLemma("drogu", "drog"));
     Assert.assertFalse(hasLexicalLemma("droğu", "drog"));
     Assert.assertTrue(hasLexicalLemma("beyti", "beyit"));
@@ -64,8 +68,8 @@ public class MasterDictLexiconTest {
     Assert.assertTrue(hasLexicalLemma("cehdi", "ceht"));
     Assert.assertTrue(hasLexicalLemma("seti", "set"));
     Assert.assertTrue(hasLexicalLemma("seddi", "set"));
-    Assert.assertTrue(hasLexicalLemma("kliki", "klik"));
-    Assert.assertFalse(hasLexicalLemma("kliği", "klik"));
+    Assert.assertTrue(hasLexicalLemma("kliği", "klik"));
+    Assert.assertFalse(hasLexicalLemma("kliki", "klik"));
     Assert.assertTrue(hasLexicalLemma("kalbi", "kalp"));
     Assert.assertFalse(hasLexicalLemma("kalbı", "kalp"));
   }
@@ -93,6 +97,7 @@ public class MasterDictLexiconTest {
     Assert.assertFalse(hasLexicalLemma("istihraçi", "istihraç"));
     Assert.assertTrue(hasLexicalLemma("pırnalı", "pırnal"));
     Assert.assertFalse(hasLexicalLemma("pırnali", "pırnal"));
+    Assert.assertFalse(hasLexicalLemma("analiz", "anal"));
     Assert.assertFalse(hasLexicalLemma("adler", "ad"));
     Assert.assertFalse(hasLexicalLemma("hakler", "hak"));
     Assert.assertFalse(hasLexicalLemma("katler", "kat"));
@@ -136,13 +141,14 @@ public class MasterDictLexiconTest {
     Assert.assertTrue(hasLexicalLemma("pH'ta", "pH"));
     Assert.assertTrue(hasLexicalLemma("stand-by'a", "stand-by"));
 
-    // Fixed Quant pronouns
-    Assert.assertNotNull(lexicon.getItemById("topu_Pron_Quant"));
+    // Fixed Quant pronouns & added master entries
     Assert.assertNotNull(lexicon.getItemById("umum_Pron_Quant"));
+    Assert.assertNotNull(lexicon.getItemById("içeri_Postp_PCAbl"));
+    Assert.assertTrue(hasLexicalLemma("yapıştırıcısı", "yapıştırıcı"));
 
     // Dead pronouns and artifacts removed
     for (String removedId : new String[]{
-        "âlem_Pron", "bazısı_Pron", "birileri_Pron", "cümle_Pron_Quant",
+        "topu_Pron_Quant", "âlem_Pron", "bazısı_Pron", "birileri_Pron", "cümle_Pron_Quant",
         "çokları_Pron_Quant", "kâinat_Pron", "kimisi_Pron", "öz_Pron",
         "balığıgiller_Noun", "çiçeğigiller_Noun", "otugiller_Noun", "sarmaşığıgiller_Noun",
         "minerolog_Noun", "müşteşrik_Noun", "buçukar_Num_Dist", "buçukuncu_Num_Ord",

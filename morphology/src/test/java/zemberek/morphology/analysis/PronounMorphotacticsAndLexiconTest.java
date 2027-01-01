@@ -213,15 +213,15 @@ public class PronounMorphotacticsAndLexiconTest extends AnalyzerTestBase {
           hasMatchById(defaultMorphology.analyze(tc[0]), "o_Pron_Demons_1", tc[1]));
     }
 
-    // Bare öbür must not leak as Pronoun
+    // Bare öbür and standalone topu ("Çocuk topu attı") must not leak as Pronoun in default lexicon
     Assert.assertTrue(
         defaultMorphology.analyze("öbür").getAnalysisResults().stream()
             .noneMatch(a -> a.getDictionaryItem().primaryPos == PrimaryPos.Pronoun));
+    Assert.assertTrue(
+        defaultMorphology.analyze("topu").getAnalysisResults().stream()
+            .noneMatch(a -> a.getDictionaryItem().primaryPos == PrimaryPos.Pronoun));
 
     String[][] quantCases = {
-        {"topu", "topu", "Pron + A3pl + P3pl"},
-        {"topumuz", "topu", "Pron + A1pl + P1pl"},
-        {"topumuza", "topu", "Pron + A1pl + P1pl + Dat"},
         {"umum", "umum", "Pron + A3pl"},
         {"umuma", "umum", "Pron + A3pl + Dat"},
         {"umumda", "umum", "Pron + A3pl + Loc"},

@@ -49,5 +49,12 @@ public class AbbreviationsLexiconTest {
               && sa.getDictionaryItem().secondaryPos == SecondaryPos.Abbreviation);
       Assert.assertTrue("Expected lexical Abbreviation parse for: " + form, hasAbbrv);
     }
+
+    // Short Turkish words must not receive spurious LocaleEn Abbreviation parses
+    for (String trWord : new String[] {"iki", "il", "ilk", "ip", "it", "in", "iyi", "ile"}) {
+      boolean hasAbbrv = morph.analyze(trWord).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.getDictionaryItem().secondaryPos == SecondaryPos.Abbreviation);
+      Assert.assertFalse("Unexpected Abbreviation parse on Turkish word: " + trWord, hasAbbrv);
+    }
   }
 }
