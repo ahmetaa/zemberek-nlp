@@ -49,5 +49,15 @@ public class AbbreviationsLexiconTest {
               && sa.getDictionaryItem().secondaryPos == SecondaryPos.Abbreviation);
       Assert.assertTrue("Expected lexical Abbreviation parse for: " + form, hasAbbrv);
     }
+
+    // Short Turkish words must not receive spurious LocaleEn Abbreviation parses, and bogus Iki/Il/Ilk are removed
+    for (String removedId : new String[] {"Iki_Noun_Abbrv", "Il_Noun_Abbrv", "Ilk_Noun_Abbrv"}) {
+      Assert.assertNull("Expected bogus abbreviation to be absent: " + removedId, morph.getLexicon().getItemById(removedId));
+    }
+    for (String trWord : new String[] {"iki", "il", "ilk", "ip", "it", "in", "iyi", "ile"}) {
+      boolean hasAbbrv = morph.analyze(trWord).getAnalysisResults().stream()
+          .anyMatch(sa -> sa.getDictionaryItem().secondaryPos == SecondaryPos.Abbreviation);
+      Assert.assertFalse("Unexpected Abbreviation parse on Turkish word: " + trWord, hasAbbrv);
+    }
   }
 }
