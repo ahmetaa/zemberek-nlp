@@ -132,22 +132,10 @@ public class RuleBasedAnalyzer {
     List<SearchPath> resultPaths = search(paths);
 
     // generate results from successful paths.
-    List<SearchPath> selectedPaths = resultPaths;
-    if (checkCircumflex && !resultPaths.isEmpty()) {
-      List<SearchPath> exactCircumflex = new ArrayList<>(resultPaths.size());
-      List<SearchPath> stemCircumflexFallback = new ArrayList<>(resultPaths.size());
-      for (int i = 0, n = resultPaths.size(); i < n; i++) {
-        SearchPath path = resultPaths.get(i);
-        if (hasCircumflexOnSuffix(path, input)) {
-          continue;
-        }
-        stemCircumflexFallback.add(path);
-        if (matchesCircumflex(path, input)) {
-          exactCircumflex.add(path);
-        }
-      }
-      selectedPaths = !exactCircumflex.isEmpty() ? exactCircumflex : stemCircumflexFallback;
-    }
+    List<SearchPath> selectedPaths =
+        (checkCircumflex && !resultPaths.isEmpty())
+            ? filterCircumflexPaths(resultPaths, input)
+            : resultPaths;
 
     List<SingleAnalysis> result = new ArrayList<>(selectedPaths.size());
     for (int i = 0, n = selectedPaths.size(); i < n; i++) {
@@ -165,6 +153,27 @@ public class RuleBasedAnalyzer {
       }
     }
     return result;
+  }
+
+  private static List<SearchPath> filterCircumflexPaths(
+      List<SearchPath> resultPaths, String input) {
+    List<SearchPath> filtered = new ArrayList<>(resultPaths.size());
+    for (int i = 0, n = resultPaths.size(); i < n; i++) {
+      SearchPath path = resultPaths.get(i);
+      if (matchesCircumflex(path, input)) {
+        filtered.add(path);
+      }
+    }
+    if (!filtered.isEmpty()) {
+      return filtered;
+    }
+    for (int i = 0, n = resultPaths.size(); i < n; i++) {
+      SearchPath path = resultPaths.get(i);
+      if (!hasCircumflexOnSuffix(path, input)) {
+        filtered.add(path);
+      }
+    }
+    return filtered;
   }
 
   private static boolean hasCircumflexOnSuffix(SearchPath path, String inputWithCircumflex) {
