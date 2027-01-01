@@ -66,6 +66,12 @@ public class NonTdkAndOptionalDictLexiconTest {
     Assert.assertTrue(hasLexicalLemma("müteahhiti", "müteahhit"));
     Assert.assertTrue(hasLexicalLemma("büyükşehrin", "büyükşehir"));
     Assert.assertTrue(hasLexicalLemma("büyükşehirin", "büyükşehir"));
+    for (String dualLemma : new String[] {"emlak", "müteahhit", "büyükşehir"}) {
+      long bareCount = morphology.analyze(dualLemma).getAnalysisResults().stream()
+          .filter(a -> dualLemma.equals(a.getDictionaryItem().lemma))
+          .count();
+      Assert.assertEquals("Expected single deduplicated bare parse for " + dualLemma, 1L, bareCount);
+    }
     Assert.assertTrue(hasLexicalLemma("İçişleri", "içişleri"));
     Assert.assertNotNull(lexicon.getItemById("yanısıra_Postp_PCGen"));
 
