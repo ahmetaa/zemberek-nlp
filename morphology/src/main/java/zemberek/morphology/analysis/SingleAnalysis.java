@@ -3,10 +3,12 @@ package zemberek.morphology.analysis;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.RootAttribute;
 import zemberek.core.turkish.StemAndEnding;
+import zemberek.morphology.analysis.mwe.MweType;
 import zemberek.morphology.lexicon.DictionaryItem;
 import zemberek.morphology.morphotactics.Morpheme;
 import zemberek.morphology.morphotactics.TurkishMorphotactics;
@@ -28,6 +30,9 @@ public class SingleAnalysis {
   // groupBoundaries holds the index values of morphemes.
   private final int[] groupBoundaries;
 
+  // Non-null when this analysis represents a merged multi-word expression (Layer 1).
+  private final MweType mweType;
+
   // cached hash value.
   private final int hash;
 
@@ -35,10 +40,32 @@ public class SingleAnalysis {
       DictionaryItem item,
       List<MorphemeData> morphemeDataList,
       int[] groupBoundaries) {
+    this(item, morphemeDataList, groupBoundaries, null);
+  }
+
+  public SingleAnalysis(
+      DictionaryItem item,
+      List<MorphemeData> morphemeDataList,
+      int[] groupBoundaries,
+      MweType mweType) {
     this.item = item;
     this.morphemeDataList = morphemeDataList;
     this.groupBoundaries = groupBoundaries;
-    this.hash = 31 * item.hashCode() + morphemeDataList.hashCode();
+    this.mweType = mweType;
+    int baseHash = 31 * item.hashCode() + morphemeDataList.hashCode();
+    this.hash = mweType == null ? baseHash : 31 * baseHash + mweType.hashCode();
+  }
+
+  /**
+   * Returns the {@link MweType} when this analysis represents a merged Layer-1 Multi-Word
+   * Expression, or {@code null} for ordinary single-word analyses.
+   */
+  public MweType getMweType() {
+    return mweType;
+  }
+
+  public boolean isMwe() {
+    return mweType != null;
   }
 
   public static SingleAnalysis unknown(String input) {
@@ -390,12 +417,16 @@ public class SingleAnalysis {
    * @param stem new stem
    * @return new SingleAnalysis object with given DictionaryItem and stem.
    */
-  SingleAnalysis copyFor(DictionaryItem item, String stem) {
+  public SingleAnalysis copyFor(DictionaryItem item, String stem) {
+    return copyFor(item, stem, this.mweType);
+  }
+
+  public SingleAnalysis copyFor(DictionaryItem item, String stem, MweType mweType) {
     // copy morpheme-surface list.
     List<MorphemeData> data = new ArrayList<>(morphemeDataList);
     // replace the stem surface. it is in the first morpheme.
     data.set(0, new MorphemeData(data.get(0).morpheme, stem));
-    return new SingleAnalysis(item, data, groupBoundaries.clone());
+    return new SingleAnalysis(item, data, groupBoundaries.clone(), mweType);
   }
 
   /**
@@ -526,6 +557,9 @@ public class SingleAnalysis {
       return false;
     }
     if (!item.equals(that.item)) {
+      return false;
+    }
+    if (!Objects.equals(mweType, that.mweType)) {
       return false;
     }
     return morphemeDataList.equals(that.morphemeDataList);

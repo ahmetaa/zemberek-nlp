@@ -155,6 +155,46 @@ public class RuleBasedAnalyzer {
     return result;
   }
 
+  /**
+   * Runs morphological analysis using caller-supplied {@link StemTransition} candidates without
+   * mutating the analyzer's {@link StemTransitions} or {@link RootLexicon}.
+   */
+  public List<SingleAnalysis> analyzeWithCandidates(
+      String input, List<StemTransition> candidates) {
+    if (candidates == null || candidates.isEmpty()) {
+      return List.of();
+    }
+    var searchInput = TurkishAlphabet.INSTANCE.normalizeCircumflex(input);
+    boolean checkCircumflex = (searchInput != input) && !asciiTolerant;
+
+    var paths = new ArrayList<SearchPath>(candidates.size());
+    for (var candidate : candidates) {
+      var surface = candidate.surface;
+      boolean matches = asciiTolerant
+          ? TurkishAlphabet.INSTANCE.startsWithIgnoreDiacritics(searchInput, surface)
+          : searchInput.startsWith(surface);
+      if (matches) {
+        paths.add(SearchPath.initialPath(candidate, searchInput, surface.length()));
+      }
+    }
+    if (paths.isEmpty()) {
+      return List.of();
+    }
+
+    var resultPaths = search(paths);
+    var selectedPaths = (checkCircumflex && !resultPaths.isEmpty())
+        ? filterCircumflexPaths(resultPaths, input)
+        : resultPaths;
+    var result = new ArrayList<SingleAnalysis>(selectedPaths.size());
+    for (var path : selectedPaths) {
+      result.add(SingleAnalysis.fromSearchPath(path));
+    }
+    if (result.size() > 1) {
+      deduplicateAnalyses(result);
+    }
+    return result;
+  }
+
   private static List<SearchPath> filterCircumflexPaths(
       List<SearchPath> resultPaths, String input) {
     List<SearchPath> filtered = new ArrayList<>(resultPaths.size());

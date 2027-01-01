@@ -1,0 +1,118 @@
+## Zemberek Starter Layer-1 Multi-Word Expression (MWE) Dictionary
+##
+## Format:
+##   w1 w2 [w3 ...] [P:Pos[,SecPos]; A:Attr1,Attr2; HeadRoot:root; Pr:pron1,pron2; Mwe:Type]
+##
+## Metadata fields:
+##   P        : PrimaryPos (and optional SecondaryPos) of the MWE as a whole.
+##              Defaults to Noun (or Noun, Prop if capitalized).
+##   A        : Comma-separated RootAttributes applied to the head (last) token
+##              (e.g. NoVoicing, Voicing, CompoundP3sg, InverseHarmony, ImplicitPlural, LocaleEn).
+##   HeadRoot : Unpossessed base root of the head token when A:CompoundP3sg is present
+##              (e.g. "son" for "hafta sonu", "ad" for "kod adı", "kurum" for "Türk Dil Kurumu").
+##   Pr       : Optional explicit pronunciation(s) for the head (last) word to guide suffix harmony/voicing
+##              (e.g. "stoks" for "Navier Stokes", "karlo" for "Monte Carlo").
+##   Mwe      : Semantic MWE category: Redup | Compound | Fixed | Proper
+
+## --- Class I: Fixed Reduplications (ikilemeler) ---
+abur cubur [P:Noun; Mwe:Redup]
+ıvır zıvır [P:Noun; Mwe:Redup]
+pılı pırtı [P:Noun; Mwe:Redup]
+çer çöp [P:Noun; Mwe:Redup]
+tefek tüfek [P:Noun; Mwe:Redup]
+börtü böcek [P:Noun; Mwe:Redup]
+çoluk çocuk [P:Noun; Mwe:Redup]
+apar topar [P:Adv; Mwe:Redup]
+paldır küldür [P:Adv; Mwe:Redup]
+tıkır tıkır [P:Adv; Mwe:Redup]
+harıl harıl [P:Adv; Mwe:Redup]
+fıkır fıkır [P:Adv; Mwe:Redup]
+abuk sabuk [P:Adj; A:NoVoicing; Mwe:Redup]
+allak bullak [P:Adj; Mwe:Redup]
+eğri büğrü [P:Adj; Mwe:Redup]
+eski püskü [P:Adj; Mwe:Redup]
+kırık dökük [P:Adj; Mwe:Redup]
+deli dolu [P:Adj; Mwe:Redup]
+sıkı fıkı [P:Adj; Mwe:Redup]
+süslü püslü [P:Adj; Mwe:Redup]
+yalan yanlış [P:Adj; Mwe:Redup]
+yarım yamalak [P:Adj; Mwe:Redup]
+
+## --- Class III: Spaced Nominal & Verb-Derived Compounds (TDK-compliant spacing) ---
+gel git [P:Noun; Mwe:Compound]
+vur kaç [P:Noun; Mwe:Compound]
+al ver [P:Noun; Mwe:Compound]
+ön yargı [P:Noun; Mwe:Compound]
+sosyal medya [P:Noun; Mwe:Compound]
+yüksek lisans [P:Noun; Mwe:Compound]
+genel kurul [P:Noun; Mwe:Compound]
+genel müdürlük [P:Noun; Mwe:Compound]
+hafta sonu [P:Noun; A:CompoundP3sg; HeadRoot:son; Mwe:Compound]
+hafta içi [P:Noun; A:CompoundP3sg; HeadRoot:iç; Mwe:Compound]
+doğum günü [P:Noun; A:CompoundP3sg; HeadRoot:gün; Mwe:Compound]
+iş günü [P:Noun; A:CompoundP3sg; HeadRoot:gün; Mwe:Compound]
+iş birliği [P:Noun; A:CompoundP3sg; HeadRoot:birlik; Mwe:Compound]
+el birliği [P:Noun; A:CompoundP3sg; HeadRoot:birlik; Mwe:Compound]
+ana dili [P:Noun; A:CompoundP3sg; HeadRoot:dil; Mwe:Compound]
+el işi [P:Noun; A:CompoundP3sg; HeadRoot:iş; Mwe:Compound]
+kod adı [P:Noun; A:CompoundP3sg; HeadRoot:ad; Mwe:Compound]
+göz önü [P:Noun; A:CompoundP3sg; HeadRoot:ön; Mwe:Compound]
+göz altı [P:Noun; A:CompoundP3sg; HeadRoot:alt; Mwe:Compound]
+yer altı [P:Noun; A:CompoundP3sg; HeadRoot:alt; Mwe:Compound]
+yurt dışı [P:Noun; A:CompoundP3sg; HeadRoot:dış; Mwe:Compound]
+yurt içi [P:Noun; A:CompoundP3sg; HeadRoot:iç; Mwe:Compound]
+gece yarısı [P:Noun; A:CompoundP3sg; HeadRoot:yarı; Mwe:Compound]
+yönetim kurulu [P:Noun; A:CompoundP3sg; HeadRoot:kurul; Mwe:Compound]
+insan hakları [P:Noun; A:CompoundP3sg; HeadRoot:hak; Mwe:Compound]
+kalp krizi [P:Noun; A:CompoundP3sg; HeadRoot:kriz; Mwe:Compound]
+hayal kırıklığı [P:Noun; A:CompoundP3sg; HeadRoot:kırıklık; Mwe:Compound]
+baş ağrısı [P:Noun; A:CompoundP3sg; HeadRoot:ağrı; Mwe:Compound]
+söz konusu [P:Adj; Mwe:Compound]
+söz konusu [P:Noun; A:CompoundP3sg; HeadRoot:konu; Mwe:Compound]
+
+## --- Class III: Fixed Function Words, Postpositions & Conjunctions ---
+ya da [P:Conj; Mwe:Fixed]
+hem de [P:Conj; Mwe:Fixed]
+ne var ki [P:Conj; Mwe:Fixed]
+her ne kadar [P:Conj; Mwe:Fixed]
+yanı sıra [P:Postp, PCGen; Mwe:Fixed]
+bunun yanı sıra [P:Adv; Mwe:Fixed]
+olmak üzere [P:Postp; Mwe:Fixed]
+dahil olmak üzere [P:Postp; Mwe:Fixed]
+öte yandan [P:Adv; Mwe:Fixed]
+diğer yandan [P:Adv; Mwe:Fixed]
+aynı zamanda [P:Adv; Mwe:Fixed]
+söz gelimi [P:Adv; Mwe:Fixed]
+en azından [P:Adv; Mwe:Fixed]
+en fazla [P:Adv; Mwe:Fixed]
+ilk olarak [P:Adv; Mwe:Fixed]
+genel olarak [P:Adv; Mwe:Fixed]
+daha sonra [P:Adv; Mwe:Fixed]
+daha önce [P:Adv; Mwe:Fixed]
+bir kere [P:Adv; Mwe:Fixed]
+bir kez daha [P:Adv; Mwe:Fixed]
+herhangi bir [P:Det; Mwe:Fixed]
+pek çok [P:Det; Mwe:Fixed]
+pek çok [P:Adv; Mwe:Fixed]
+
+## --- Class IV: Multi-Word Proper Nouns & Technical Eponyms (Starter Gazetteer) ---
+Runge Kutta [P:Noun, Prop; Mwe:Proper]
+Navier Stokes [P:Noun, Prop; A:LocaleEn; Pr:stoks; Mwe:Proper]
+Gauss Seidel [P:Noun, Prop; A:LocaleEn; Pr:zaydel,saydel; Mwe:Proper]
+Monte Carlo [P:Noun, Prop; Pr:karlo; Mwe:Proper]
+Euler Lagrange [P:Noun, Prop; Pr:lagranj; Mwe:Proper]
+Kuhn Tucker [P:Noun, Prop; Pr:takır; Mwe:Proper]
+Black Scholes [P:Noun, Prop; Pr:şols; Mwe:Proper]
+New York [P:Noun, Prop; Pr:york; Mwe:Proper]
+Los Angeles [P:Noun, Prop; Pr:encılıs,anceles; Mwe:Proper]
+San Francisco [P:Noun, Prop; A:LocaleEn; Pr:fransisko; Mwe:Proper]
+Hong Kong [P:Noun, Prop; Pr:kong; Mwe:Proper]
+Sri Lanka [P:Noun, Prop; A:LocaleEn; Mwe:Proper]
+Suudi Arabistan [P:Noun, Prop; Mwe:Proper]
+Birleşik Krallık [P:Noun, Prop; Mwe:Proper]
+Resmî Gazete [P:Noun, Prop; Mwe:Proper]
+Birleşmiş Milletler [P:Noun, Prop; A:ImplicitPlural; Mwe:Proper]
+Türk Dil Kurumu [P:Noun, Prop; A:CompoundP3sg; HeadRoot:kurum; Mwe:Proper]
+Boğaziçi Üniversitesi [P:Noun, Prop; A:CompoundP3sg; HeadRoot:üniversite; Mwe:Proper]
+Avrupa Birliği [P:Noun, Prop; A:CompoundP3sg; HeadRoot:birlik; Mwe:Proper]
+Türkiye Büyük Millet Meclisi [P:Noun, Prop; A:CompoundP3sg; HeadRoot:meclis; Mwe:Proper]

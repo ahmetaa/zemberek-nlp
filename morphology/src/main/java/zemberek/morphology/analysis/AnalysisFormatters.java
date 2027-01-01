@@ -286,6 +286,9 @@ public class AnalysisFormatters {
       if (item.secondaryPos != SecondaryPos.None) {
         sb.append(',').append(item.secondaryPos.shortForm);
       }
+      if (analysis.isMwe()) {
+        sb.append(';').append(analysis.getMweType().getStringForm());
+      }
       sb.append("] ");
 
       // root and suffix formatting
