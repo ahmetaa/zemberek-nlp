@@ -114,9 +114,13 @@ public final class BiaffineDependencyModel {
    * Per-token arc and relation probability/margin diagnostics returned by
    * {@link #parseWithDiagnostics(ConlluSentence)}.
    *
-   * <p>When a token has no alternative head (single-token sentence), {@code altHead == -1},
-   * {@code altHeadDeprel == null}, and {@code arcMargin == Float.POSITIVE_INFINITY}. When a token
-   * attaches to {@code <ROOT>} ({@code head == 0}) and {@code root} is fixed, {@code relConf == 1.0f},
+   * <p>{@code arcConf} is the marginal softmax probability over raw arc logits, while
+   * {@code altHead} and {@code arcMargin} are computed from the joint arc + relation scores used by
+   * MST decoding (so {@code arcMargin} may be negative when single-root tree constraints override
+   * the local joint argmax). When a token has no alternative head (single-token sentence),
+   * {@code altHead == -1}, {@code altHeadDeprel == null}, and
+   * {@code arcMargin == Float.POSITIVE_INFINITY}. When a token attaches to {@code <ROOT>}
+   * ({@code head == 0}) and {@code root} is fixed, {@code relConf == 1.0f},
    * {@code relMargin == Float.POSITIVE_INFINITY}, and {@code altDeprel == null}.
    */
   public record TokenDiagnostic(
@@ -375,7 +379,6 @@ public final class BiaffineDependencyModel {
 
     Scratch sc = scratchLocal.get();
     int[] topHeadIds = sc.topHeadIds;
-    float[] topRelLogits = sc.topRelLogits;
     int numLabels = labelVocab.length;
     int seqLen = n + 1;
 
@@ -410,40 +413,7 @@ public final class BiaffineDependencyModel {
           }
         }
         arcMargin = (float) (jointRow[head] - jointRow[altHead]);
-
-        int topK = Math.min(JOINT_DECODE_TOP_K, n);
-        int altCachedSlot = -1;
-        for (int ci = 0; ci < topK; ci++) {
-          if (topHeadIds[depSlotBase + ci] == altHead) {
-            altCachedSlot = depSlotBase + ci;
-            break;
-          }
-        }
-        int altHeadLabelIdx;
-        if (altCachedSlot >= 0) {
-          altHeadLabelIdx = selectBestLabel(
-              topRelLogits, altCachedSlot * numLabels, numLabels, altHead, rootLabelIndex);
-        } else if (altHead == 0 && rootLabelIndex >= 0) {
-          altHeadLabelIdx = rootLabelIndex;
-        } else {
-          int relDim1 = relMlpDim + 1;
-          System.arraycopy(sc.relDep, dep * relDim1, sc.uRel, 0, relDim1);
-          System.arraycopy(sc.relHead, altHead * relDim1, sc.vRel, 0, relDim1);
-          int bestC = 0;
-          float bestL = Float.NEGATIVE_INFINITY;
-          for (int c = 0; c < numLabels; c++) {
-            if (c == rootLabelIndex && altHead != 0) {
-              continue;
-            }
-            float v = relBiaffine[c].bilinear(sc.uRel, sc.vRel);
-            if (v > bestL) {
-              bestL = v;
-              bestC = c;
-            }
-          }
-          altHeadLabelIdx = bestC;
-        }
-        altHeadDeprel = labelVocab[altHeadLabelIdx];
+        altHeadDeprel = labelVocab[bestLabelForHead(dep, altHead, Math.min(JOINT_DECODE_TOP_K, n), sc)];
       }
 
       float relConf = 1.0f;
@@ -687,6 +657,36 @@ public final class BiaffineDependencyModel {
       outHeads[outHeadOff + pos] = h;
     }
     return count;
+  }
+
+  private int bestLabelForHead(int dep, int head, int topK, Scratch sc) {
+    if (head == 0 && rootLabelIndex >= 0) {
+      return rootLabelIndex;
+    }
+    int numLabels = labelVocab.length;
+    int depSlotBase = dep * JOINT_DECODE_TOP_K;
+    for (int ci = 0; ci < topK; ci++) {
+      if (sc.topHeadIds[depSlotBase + ci] == head) {
+        return selectBestLabel(
+            sc.topRelLogits, (depSlotBase + ci) * numLabels, numLabels, head, rootLabelIndex);
+      }
+    }
+    int relDim1 = relMlpDim + 1;
+    System.arraycopy(sc.relDep, dep * relDim1, sc.uRel, 0, relDim1);
+    System.arraycopy(sc.relHead, head * relDim1, sc.vRel, 0, relDim1);
+    int bestLabel = 0;
+    float bestScore = Float.NEGATIVE_INFINITY;
+    for (int c = 0; c < numLabels; c++) {
+      if (c == rootLabelIndex && head != 0) {
+        continue;
+      }
+      float v = relBiaffine[c].bilinear(sc.uRel, sc.vRel);
+      if (v > bestScore) {
+        bestScore = v;
+        bestLabel = c;
+      }
+    }
+    return bestLabel;
   }
 
   private static int selectBestLabel(
