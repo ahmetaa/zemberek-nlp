@@ -13,6 +13,7 @@ import zemberek.core.turkish.PhoneticAttribute;
 import zemberek.core.turkish.PrimaryPos;
 import zemberek.core.turkish.RootAttribute;
 import zemberek.core.turkish.SecondaryPos;
+import zemberek.core.turkish.TurkishAlphabet;
 import zemberek.morphology.analysis.SearchPath;
 import zemberek.morphology.lexicon.DictionaryItem;
 
@@ -26,6 +27,7 @@ class Conditions {
   static final Condition CURRENT_GROUP_NOT_EMPTY = new NoSurfaceAfterDerivation().not();
   static final Condition HAS_DERIVATION = new HasDerivation();
   static final Condition HAS_NO_DERIVATION = not(new HasDerivation());
+  static final Condition STEM_HAS_VOWEL = new StemSurfaceHasVowel();
 
 
   static Condition has(RootAttribute attribute) {
@@ -875,6 +877,19 @@ class Conditions {
     public boolean accept(SearchPath path) {
       MorphemeState previousState = path.getPreviousState();
       return previousState != null && states.contains(previousState);
+    }
+  }
+
+  private static class StemSurfaceHasVowel extends AbstractCondition {
+
+    @Override
+    public boolean accept(SearchPath visitor) {
+      return TurkishAlphabet.INSTANCE.containsVowel(visitor.getStemTransition().surface);
+    }
+
+    @Override
+    public String toString() {
+      return "StemSurfaceHasVowel";
     }
   }
 
